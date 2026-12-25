@@ -22,6 +22,10 @@
 		@internal path_regexp internal ^/api/[a-z]+/internal(/|$)
 		respond @internal 404
 
+		# The alert list lives at the root of its service: /api/notifications?filter=unread.
+		# handle_path only matches with the slash, so add it (the query is kept).
+		rewrite /api/notifications /api/notifications/
+
 		handle_path /api/users/* {
 			reverse_proxy user:4001
 		}
