@@ -328,6 +328,19 @@ function internal(ctx: ServiceContext, sql: ServiceContext['sql']) {
     return { average: r?.average ?? null, sessions: r?.sessions ?? 0 };
   });
 
+  /* Headcounts of past classes in a date range, for room utilisation and room-level forecasts. Counts only, no names. */
+  app.post('/internal/occurrence-history', svc, async (req) => {
+    const b = ctx.parse(z.object({ from: z.iso.date(), to: z.iso.date() }).refine((x) => x.from <= x.to), req.body);
+    return {
+      items: await sql`
+        select o.session_id, o.room_id, o.held_on::text as held_on, o.ad_hoc,
+               (select count(*)::int from records r where r.occurrence_id = o.id and r.status = 'present') as present
+        from occurrences o
+        where o.held_on between ${b.from}::date and ${b.to}::date and o.starts_at < now()
+        order by o.held_on desc`,
+    };
+  });
+
   /* getPeakAttendance(sessionId) — FR 14.12 */
   app.get<{ Params: { id: string } }>('/internal/sessions/:id/peaks', svc, async (req) => ({
     items: await sql`
