@@ -64,6 +64,7 @@ export function navFor(role: Role): NavGroup[] {
             { href: '/requests', label: 'requests', icon: 'inbox' },
             { href: '/lab-access', label: 'labAccess', icon: 'flask' },
             { href: '/incidents', label: 'incidents', icon: 'siren' },
+            { href: '/rooms', label: 'roomInsight', icon: 'chart' },
             { href: '/reports', label: 'reports', icon: 'file' },
           ],
         },
@@ -87,6 +88,7 @@ export function navFor(role: Role): NavGroup[] {
           items: [
             { href: '/twin', label: 'twin', icon: 'map' },
             { href: '/energy', label: 'energy', icon: 'zap' },
+            { href: '/rooms', label: 'roomInsight', icon: 'chart' },
             { href: '/reports', label: 'reports', icon: 'file' },
           ],
         },
