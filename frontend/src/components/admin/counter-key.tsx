@@ -16,7 +16,7 @@ const PATH = '/api/occupancy/counters/report';
 export function CounterAddress() {
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
-  return <code dir="ltr">POST {origin}{PATH}</code>;
+  return <code dir="ltr" style={{ overflowWrap: 'anywhere' }}>POST {origin}{PATH}</code>;
 }
 
 /** Creates the private key of one people counter and shows it a single time. */
