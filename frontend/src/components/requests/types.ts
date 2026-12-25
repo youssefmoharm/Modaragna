@@ -1,0 +1,45 @@
+import type { Weekday } from '@/lib/types';
+
+export type RequestRoom = { id: string; name: string; nameAr: string | null; building: string; capacity: number; kind: string; status: string } | null;
+export type PriorityPart = { factor: 'emergency' | 'capacity' | 'current_room' | 'academic' | 'time'; points: number; detail: Record<string, number | string | boolean | null> };
+export type RoomRequest = {
+  id: string;
+  seq: number;
+  kind: 'one_off' | 'permanent';
+  status: 'pending' | 'approved' | 'rejected' | 'alternative_offered' | 'cancelled';
+  course: { id: string; code: string; title: string; titleAr: string | null; enrolled: number } | null;
+  requester: { id: string; role: string; fullName: string; fullNameAr: string | null };
+  date: string | null;
+  weekday: Weekday;
+  startTime: string;
+  endTime: string;
+  expectedSize: number;
+  roomKind: 'classroom' | 'laboratory' | 'any';
+  equipment: string[];
+  reasonCategory: string;
+  purpose: string;
+  emergency: boolean;
+  reason: string;
+  notes: string | null;
+  priority: number;
+  priorityDetail: { score: number; parts: PriorityPart[] };
+  currentRoom: RequestRoom;
+  requestedRoom: RequestRoom;
+  offeredRoom: RequestRoom;
+  assignedRoom: RequestRoom;
+  decisionNote: string | null;
+  decidedBy: { fullName: string; fullNameAr: string | null } | null;
+  decidedAt: string | null;
+  createdAt: string;
+};
+export type Recommendation = {
+  roomId: string;
+  name: string;
+  nameAr: string | null;
+  building: string;
+  capacity: number;
+  kind: string;
+  score: number;
+  reasons: { code: string; params: Record<string, string | number> }[];
+};
+export type Recommendations = { items: Recommendation[]; considered: number; excluded: Record<string, number> };

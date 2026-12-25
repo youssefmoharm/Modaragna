@@ -1,0 +1,63 @@
+const en = {
+  departments: {
+    title: 'Departments',
+    lead: 'Academic departments. People, buildings and rooms belong to one, and laboratory access rules use it.',
+    add: 'Add department',
+    editTitle: 'Edit department',
+    codeHint: 'The code is short and in capitals, for example CS or ENG.',
+    code: 'Code',
+    name: 'Name',
+    nameAr: 'Arabic name',
+    people: 'People',
+    empty: 'No departments yet.',
+    deleteTitle: 'Delete {code}?',
+    deleteBody: 'A department that still has people, buildings or rooms cannot be deleted.',
+  },
+  equipment: {
+    title: 'Equipment',
+    lead: 'Types of equipment rooms can have. Room requests and recommendations match on these.',
+    add: 'Add equipment type',
+    editTitle: 'Edit equipment type',
+    codeHint: 'The code is short and in lower case, for example projector or fume_hood.',
+    code: 'Code',
+    name: 'Name',
+    nameAr: 'Arabic name',
+    rooms: 'Rooms',
+    empty: 'No equipment types yet.',
+    deleteTitle: 'Delete {code}?',
+    deleteBody: 'Only equipment that no room lists can be deleted.',
+  },
+};
+
+const ar: typeof en = {
+  departments: {
+    title: 'الأقسام',
+    lead: 'الأقسام الأكاديمية. ينتمي إليها الأشخاص والمباني والقاعات، وتعتمد عليها قواعد دخول المعامل.',
+    add: 'إضافة قسم',
+    editTitle: 'تعديل القسم',
+    codeHint: 'الرمز قصير وبأحرف إنجليزية كبيرة، مثل CS أو ENG.',
+    code: 'الرمز',
+    name: 'الاسم',
+    nameAr: 'الاسم بالعربية',
+    people: 'الأشخاص',
+    empty: 'لا توجد أقسام بعد.',
+    deleteTitle: 'حذف {code}؟',
+    deleteBody: 'لا يمكن حذف قسم ما زال له أشخاص أو مبانٍ أو قاعات.',
+  },
+  equipment: {
+    title: 'التجهيزات',
+    lead: 'أنواع التجهيزات التي يمكن أن تحتويها القاعات. تُطابَق طلبات القاعات والتوصيات عليها.',
+    add: 'إضافة نوع تجهيز',
+    editTitle: 'تعديل نوع التجهيز',
+    codeHint: 'الرمز قصير وبأحرف إنجليزية صغيرة، مثل projector أو fume_hood.',
+    code: 'الرمز',
+    name: 'الاسم',
+    nameAr: 'الاسم بالعربية',
+    rooms: 'القاعات',
+    empty: 'لا توجد أنواع تجهيزات بعد.',
+    deleteTitle: 'حذف {code}؟',
+    deleteBody: 'يمكن حذف التجهيزات التي لا تذكرها أي قاعة فقط.',
+  },
+};
+
+export const org = { en, ar };
