@@ -18,6 +18,7 @@ type Staff = { id: string; fullName: string; fullNameAr: string | null; role: st
 type Area = { areaId: string; buildingId: string; capacity: number; count: number | null };
 type Attempts = { spaceId: string; userId: string; decision: 'allowed' | 'denied'; day: string; n: number };
 type Incident = { id: string; spaceId: string; userId: string; severity: 'low' | 'medium' | 'high'; status: string };
+type Ticket = { id: string; spaceId: string; equipmentId: string | null; priority: 'low' | 'medium' | 'high'; status: string; createdAt: string | Date };
 type RequestRow = {
   id: string; requesterId: string; requesterRole: string; status: string; priority: number; roomKind: string; createdAt: Date;
   currentRoomId: string | null; requestedRoomId: string | null; assignedRoomId: string | null; preferredBuildingId: string | null;
@@ -56,7 +57,7 @@ export function dashboardRoutes(ctx: ServiceContext) {
     if (from > to) throw badRequest('end_before_start', 'The end date is before the start date.');
     if (datesBetween(from, to).length > 92) throw badRequest('range_too_long', 'Choose at most 92 days.');
 
-    const [allSpaces, buildings, staff, sessions, bookings, requests, held, lab, areas] = await Promise.all([
+    const [allSpaces, buildings, staff, sessions, bookings, requests, held, lab, areas, tickets] = await Promise.all([
       call<{ items: Space[] }>('campus', '/internal/spaces').then((r) => r.items),
       call<{ items: Building[] }>('campus', '/internal/buildings').then((r) => r.items),
       call<{ items: Staff[] }>('user', '/internal/users/lookup', { body: { roles: ['instructor', 'teaching_assistant'] } }).then((r) => r.items),
@@ -72,6 +73,7 @@ export function dashboardRoutes(ctx: ServiceContext) {
       call<{ attempts: Attempts[]; incidents: Incident[] }>('campus', '/internal/lab-access/stats', { body: { from, to } }),
       // Live shared-area counts are best effort: the dashboard still loads if the occupancy service is down.
       call<{ items: Area[] }>('occupancy', '/internal/current').then((r) => r.items, () => null),
+      call<{ items: Ticket[] }>('campus', '/internal/maintenance/stats', { body: { from, to } }).then((r) => r.items),
     ]);
 
     /* ---------- which rooms, people and records the filters keep ---------- */
@@ -232,6 +234,24 @@ export function dashboardRoutes(ctx: ServiceContext) {
         },
         deniedPerDay: perDay((d) => sum(denied.filter((a) => a.day === d))),
       },
+      maintenance: (() => {
+        // Tickets follow the room filters only (any kind of room can have a fault); open ones count whenever they were reported.
+        const placeOk = (id: string) => {
+          const sp = allSpaces.find((x) => x.id === id);
+          return !!sp && (!f.buildingId || sp.buildingId === f.buildingId) && (!f.departmentId || sp.effectiveDepartmentId === f.departmentId) &&
+            (!f.roomKind || sp.kind === f.roomKind) && (!f.labId || sp.id === f.labId);
+        };
+        const mine = tickets.filter((t) => placeOk(t.spaceId));
+        const open = mine.filter((t) => t.status !== 'resolved');
+        const reported = mine.filter((t) => { const d = campusToday(new Date(t.createdAt)); return d >= from && d <= to; });
+        return {
+          open: open.length,
+          inProgress: open.filter((t) => t.status === 'in_progress').length,
+          byPriority: { high: open.filter((t) => t.priority === 'high').length, medium: open.filter((t) => t.priority === 'medium').length, low: open.filter((t) => t.priority === 'low').length },
+          reported: reported.length,
+          resolved: reported.filter((t) => t.status === 'resolved').length,
+        };
+      })(),
       buildings: perBuilding,
       activity: activity.slice(0, 25),
       rooms: use.map((u) => ({ ...u, state: stateOf(rooms.find((r) => r.id === u.roomId)!) })),

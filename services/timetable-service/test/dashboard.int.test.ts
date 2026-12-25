@@ -62,6 +62,18 @@ describe.skipIf(!hasDb)('Operations dashboard with a real database', () => {
         ],
         incidents: [{ id: 'i1', spaceId: R.lab, userId: U.ta, severity: 'high', status: 'open' }],
       },
+      '/internal/maintenance/stats': {
+        items: [
+          { id: 'm1', spaceId: R.e101, equipmentId: null, priority: 'high', status: 'open', createdAt: new Date().toISOString() },
+          { id: 'm2', spaceId: R.s120, equipmentId: null, priority: 'low', status: 'in_progress', createdAt: '2020-01-01T10:00:00Z' },
+          { id: 'm3', spaceId: R.e101, equipmentId: null, priority: 'medium', status: 'resolved', createdAt: new Date().toISOString() },
+        ],
+      },
+      '/internal/patterns': {
+        labUsage: [{ spaceId: R.lab, count: 40, mean: 10, limit: 22 }],
+        repeatViolators: [{ userId: U.ta, count: 3 }],
+        repeatFaults: [{ spaceId: R.e101, equipmentId: null, count: 3 }],
+      },
       '/internal/current': { items: [{ areaId: 'a1', buildingId: B.eng, capacity: 200, count: 50 }] },
     });
     for (const name of ['USER', 'CAMPUS', 'NOTIFICATION', 'ATTENDANCE', 'OCCUPANCY']) process.env[`${name}_SERVICE_URL`] = peers.url;
@@ -104,6 +116,26 @@ describe.skipIf(!hasDb)('Operations dashboard with a real database', () => {
     const hana = d.activity.find((a: { userId: string }) => a.userId === U.hana);
     expect(hana).toMatchObject({ requests: 2, classesHeld: 2, labEntries: 2, labDenied: 0 });
     expect(d.labs[0]).toMatchObject({ roomId: R.lab, deniedInPeriod: 3, entriesInPeriod: 2, openIncidents: 1 });
+    // Open tickets count whenever reported; reported and resolved count within the period.
+    expect(d.maintenance).toEqual({ open: 2, inProgress: 1, byPriority: { high: 1, medium: 0, low: 1 }, reported: 2, resolved: 1 });
+    expect((await get(`/dashboard?buildingId=${B.sci}`, t.admin!)).json().maintenance.open).toBe(1);
+  });
+
+  it('lists unusual patterns with their rule, and records repeated booking conflicts', async () => {
+    const [rq] = await ctx.sql`select id from room_requests limit 1`;
+    for (let i = 0; i < 3; i++)
+      await ctx.sql`insert into booking_conflicts (room_id, request_id, on_date, weekday, start_min, end_min) values (${R.e101}, ${rq!.id as string}, ${today}, 'sun', 600, 690)`;
+    await expect(ctx.sql`delete from booking_conflicts`).rejects.toThrow(/append-only/);
+    const res = await get('/patterns', t.admin!);
+    expect(res.statusCode).toBe(200);
+    const p = res.json();
+    expect(p.rules).toMatchObject({ conflictCount: 3, labUsageSigma: 3, violatorIncidents: 3 });
+    expect(p.bookingConflicts).toEqual([expect.objectContaining({ roomId: R.e101, count: 3, building: 'ENG' })]);
+    expect(p.overCapacity).toEqual([]);
+    expect(p.labUsage[0]).toMatchObject({ roomId: R.lab, count: 40, limit: 22 });
+    expect(p.repeatViolators[0]).toMatchObject({ userId: U.ta, count: 3, person: { fullName: 'Mohamed' } });
+    expect(p.repeatFaults[0]).toMatchObject({ roomId: R.e101, name: 'E101', count: 3 });
+    expect((await get('/patterns', t.ins!)).statusCode).toBe(403);
   });
 
   it('narrows by building, department, room type, instructor and lab', async () => {

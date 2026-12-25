@@ -33,7 +33,7 @@ const load = (rel: string) => import(/* webpackIgnore: true */ /* turbopackIgnor
 
 const SCHEMAS = ['users', 'campus', 'occupancy', 'twin', 'prediction', 'energy', 'lecture', 'minutes', 'search', 'notification', 'report', 'timetable', 'attendance', 'externals'];
 /** Bump to rebuild the demo database from scratch on the next cold start. */
-const LAYOUT_VERSION = 5;
+const LAYOUT_VERSION = 6;
 let adminUrl = '';
 
 function prepareEnv() {

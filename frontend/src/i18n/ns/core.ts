@@ -66,6 +66,9 @@ const en = {
     signOut: 'Sign out',
   },
   nav: {
+    maintenance: 'Maintenance',
+    assistant: 'Operations assistant',
+    patterns: 'Unusual patterns',
     dashboard: 'Dashboard',
     overview: 'Overview',
     roomInsight: 'Room use and forecast',
@@ -118,6 +121,9 @@ const en = {
   days: { sat: 'Saturday', sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday' },
   daysShort: { sat: 'Sat', sun: 'Sun', mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri' },
   errors: {
+    space_has_maintenance_history: 'This room has maintenance records, which are kept. Mark it unavailable instead.',
+    equipment_has_maintenance_history: 'This equipment has maintenance records, which are kept.',
+    equipment_not_in_room: 'That equipment is not listed in this room.',
     end_before_start: 'The end must be after the start.',
     range_too_long: 'Choose at most 62 days.',
     already_requested: 'You already have an open request for this laboratory.',
@@ -264,6 +270,9 @@ const ar: typeof en = {
     signOut: 'تسجيل الخروج',
   },
   nav: {
+    maintenance: 'الصيانة',
+    assistant: 'مساعد العمليات',
+    patterns: 'أنماط غير معتادة',
     dashboard: 'لوحة المتابعة',
     overview: 'نظرة عامة',
     roomInsight: 'استخدام القاعات والتوقعات',
@@ -316,6 +325,9 @@ const ar: typeof en = {
   days: { sat: 'السبت', sun: 'الأحد', mon: 'الاثنين', tue: 'الثلاثاء', wed: 'الأربعاء', thu: 'الخميس', fri: 'الجمعة' },
   daysShort: { sat: 'سبت', sun: 'أحد', mon: 'اثنين', tue: 'ثلاثاء', wed: 'أربعاء', thu: 'خميس', fri: 'جمعة' },
   errors: {
+    space_has_maintenance_history: 'لهذه القاعة سجلات صيانة محفوظة. اجعلها غير متاحة بدلًا من ذلك.',
+    equipment_has_maintenance_history: 'لهذه المعدات سجلات صيانة محفوظة.',
+    equipment_not_in_room: 'هذه المعدات غير مسجلة في هذه القاعة.',
     end_before_start: 'يجب أن تكون النهاية بعد البداية.',
     range_too_long: 'اختر 62 يومًا على الأكثر.',
     already_requested: 'لديك بالفعل طلب مفتوح لهذا المعمل.',
