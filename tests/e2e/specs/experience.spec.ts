@@ -4,9 +4,12 @@ import { ACCOUNTS, apiAs, useSession } from './helpers';
 test('Ctrl+K finds a page and a course and opens them', async ({ page }) => {
   await useSession(page, ACCOUNTS.it);
   await page.goto('/users');
-  await page.keyboard.press('Control+k');
   const box = page.getByPlaceholder('Search pages, rooms, courses, people…');
-  await expect(box).toBeFocused();
+  // The shortcut only works once the page is interactive, so press again if the first press came too early.
+  await expect(async () => {
+    await page.keyboard.press('Control+k');
+    await expect(box).toBeFocused({ timeout: 1000 });
+  }).toPass();
   await box.fill('audit');
   await expect(page.getByRole('option', { name: /Audit log/ })).toBeVisible();
   await page.keyboard.press('Enter');
@@ -57,7 +60,7 @@ test('choosing a building in the campus model shows its areas', async ({ page })
   await model.getByRole('button', { name: /^Student Center/ }).press('Enter');
   await expect(model.getByRole('button', { name: /^Student Center/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Student Center' })).toBeVisible();
-  await expect(page.getByText('Cafeteria', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Campus plan' }).getByText('Cafeteria', { exact: true })).toBeVisible();
   await page.getByRole('group', { name: 'Buildings' }).getByRole('button', { name: 'LIB' }).click();
   await expect(page.getByRole('heading', { name: 'Central Library' })).toBeVisible();
 });
