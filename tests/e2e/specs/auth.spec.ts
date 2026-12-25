@@ -12,10 +12,10 @@ test('an unknown email gets the same message as a wrong password', async ({ page
 test('each role lands on its own home page', async ({ page }) => {
   const homes: [string, RegExp][] = [
     [ACCOUNTS.student, /\/today$/],
-    [ACCOUNTS.instructor, /\/teaching$/],
-    [ACCOUNTS.administrator, /\/twin$/],
-    [ACCOUNTS.ta, /\/timetable$/],
-    [ACCOUNTS.it, /\/campus\/cameras$/],
+    [ACCOUNTS.instructor, /\/overview$/],
+    [ACCOUNTS.administrator, /\/dashboard$/],
+    [ACCOUNTS.ta, /\/overview$/],
+    [ACCOUNTS.it, /\/dashboard$/],
   ];
   for (const [email, home] of homes) {
     await page.context().clearCookies();

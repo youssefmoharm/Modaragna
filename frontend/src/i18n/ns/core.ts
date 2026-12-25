@@ -66,6 +66,8 @@ const en = {
     signOut: 'Sign out',
   },
   nav: {
+    dashboard: 'Dashboard',
+    overview: 'Overview',
     roomInsight: 'Room use and forecast',
     labAccess: 'Lab access',
     incidents: 'Access incidents',
@@ -261,6 +263,8 @@ const ar: typeof en = {
     signOut: 'تسجيل الخروج',
   },
   nav: {
+    dashboard: 'لوحة المتابعة',
+    overview: 'نظرة عامة',
     roomInsight: 'استخدام القاعات والتوقعات',
     labAccess: 'دخول المعامل',
     incidents: 'حوادث الدخول',
