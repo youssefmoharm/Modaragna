@@ -20,7 +20,8 @@ test('IT can read accounts but not create one, and the attempt is refused and au
 
 test('a teaching assistant sees only the classes they assist and no admin screens', async ({ page }) => {
   await signIn(page, ACCOUNTS.ta);
-  await expect(page).toHaveURL(/\/timetable$/);
+  await expect(page).toHaveURL(/\/overview$/);
+  await page.goto('/timetable');
   await expect(page.getByText('CSE471').first()).toBeVisible();
   await expect(page.getByText('CSE331')).toHaveCount(0);
   await page.goto('/users');

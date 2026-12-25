@@ -4,6 +4,7 @@ import { admin } from './ns/admin';
 import { auth } from './ns/auth';
 import { campus } from './ns/campus';
 import { core } from './ns/core';
+import { dash } from './ns/dash';
 import { insight } from './ns/insight';
 import { instructor } from './ns/instructor';
 import { labs } from './ns/labs';
@@ -18,6 +19,7 @@ export const en = {
   ...auth.en,
   ...campus.en,
   ...core.en,
+  ...dash.en,
   ...insight.en,
   ...instructor.en,
   ...labs.en,

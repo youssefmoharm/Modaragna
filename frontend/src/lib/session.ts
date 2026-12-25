@@ -21,9 +21,9 @@ export async function requireRole(...roles: Role[]): Promise<Me> {
 /** The page each role lands on after signing in. */
 export const HOME_BY_ROLE: Record<Role, string> = {
   student: '/today',
-  instructor: '/teaching',
-  teaching_assistant: '/timetable',
-  administrator: '/twin',
+  instructor: '/overview',
+  teaching_assistant: '/overview',
+  administrator: '/dashboard',
   facility_manager: '/twin',
-  it_administrator: '/campus/cameras',
+  it_administrator: '/dashboard',
 };
