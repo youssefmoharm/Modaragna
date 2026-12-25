@@ -39,6 +39,11 @@ export const PERMISSIONS = {
   'rooms.insight': ['administrator', 'facility_manager'],
   /* Campus operations dashboard (phase 5): the administrator sees everything, IT the same figures for its work. */
   'dashboard.read': ['administrator', 'it_administrator'],
+  /* Maintenance (phase 6): staff report faults, IT works them. */
+  'maintenance.report': ['instructor', 'teaching_assistant', 'administrator', 'facility_manager', 'it_administrator'],
+  'maintenance.manage': ['it_administrator'],
+  /* Administrator assistant (phase 6): answers only from records the asker may already read. */
+  'assistant.ask': ['administrator', 'it_administrator'],
   /* Laboratory access (phase 3). Door events are simulated until hardware is integrated. */
   'labaccess.attempt': ['instructor', 'teaching_assistant'],
   'labaccess.request': ['instructor'],

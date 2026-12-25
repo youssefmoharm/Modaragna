@@ -8,6 +8,7 @@ import { dash } from './ns/dash';
 import { insight } from './ns/insight';
 import { instructor } from './ns/instructor';
 import { labs } from './ns/labs';
+import { ops } from './ns/ops';
 import { org } from './ns/org';
 import { requests } from './ns/requests';
 import { student } from './ns/student';
@@ -24,6 +25,7 @@ export const ar: Messages = {
   ...insight.ar,
   ...instructor.ar,
   ...labs.ar,
+  ...ops.ar,
   ...org.ar,
   ...requests.ar,
   ...student.ar,

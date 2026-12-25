@@ -13,6 +13,8 @@ const en = {
     settings: 'Choose which alerts you get',
   },
   settings: {
+    type_maintenance: 'Maintenance',
+    type_pattern_alert: 'Unusual patterns',
     type_lab_access_alert: 'Lab access alerts',
     type_lab_access_grant: 'Lab access',
     type_room_request: 'Room requests',
@@ -66,6 +68,8 @@ const ar: typeof en = {
     settings: 'اختر التنبيهات التي تصلك',
   },
   settings: {
+    type_maintenance: 'الصيانة',
+    type_pattern_alert: 'الأنماط غير المعتادة',
     type_lab_access_alert: 'تنبيهات دخول المعامل',
     type_lab_access_grant: 'صلاحيات المعامل',
     type_room_request: 'طلبات القاعات',

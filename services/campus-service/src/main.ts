@@ -5,6 +5,7 @@ import { buildingInput, cameraInput, equipmentInput, spaceEquipmentInput, spaceI
 import { badRequest, conflict, createService, HttpError, loadConfig, notFound, start, type ServiceContext, type Sql } from '@modaragna/service-kit';
 
 import { labAccessRoutes } from './lab-access.js';
+import { maintenanceRoutes } from './maintenance.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const simulate = () => process.env.SIMULATE_EXTERNALS !== 'false';
@@ -195,6 +196,9 @@ export async function buildApp() {
     const [access] = await sql`select count(*)::int as n from lab_access_attempts where space_id = ${id}`;
     if ((access?.n as number) > 0)
       throw conflict('space_has_access_history', 'This laboratory has a record of access attempts, which is kept. Mark it unavailable instead.', { attempts: access!.n });
+    const [tickets] = await sql`select count(*)::int as n from maintenance_tickets where space_id = ${id}`;
+    if ((tickets?.n as number) > 0)
+      throw conflict('space_has_maintenance_history', 'This room has maintenance records, which are kept. Mark it unavailable instead.', { tickets: tickets!.n });
     const cams = await sql`select id from cameras where space_id = ${id}`;
     await sql`delete from spaces where id = ${id}`;
     for (const c of cams) await call('externals', `/internal/cameras/${c.id}`, { method: 'DELETE' }).catch(() => {});
@@ -222,6 +226,8 @@ export async function buildApp() {
     const id = ctx.parse(z.uuid(), req.params.id);
     const [used] = await sql`select count(*)::int as n from space_equipment where equipment_id = ${id}`;
     if ((used?.n as number) > 0) throw conflict('equipment_in_use', 'Remove this equipment from its rooms first.', { rooms: used!.n });
+    const [tickets] = await sql`select count(*)::int as n from maintenance_tickets where equipment_id = ${id}`;
+    if ((tickets?.n as number) > 0) throw conflict('equipment_has_maintenance_history', 'This equipment has maintenance records, which are kept.', { tickets: tickets!.n });
     const [row] = await sql`delete from equipment where id = ${id} returning code`;
     if (!row) throw notFound('equipment');
     await audit(req, 'equipment_deleted', { id, code: row.code });
@@ -312,6 +318,7 @@ export async function buildApp() {
   /* ---------------- ICampus for other services ---------------- */
   internal(ctx, spaceSelect);
   labAccessRoutes(ctx);
+  maintenanceRoutes(ctx);
 
   return ctx;
 }

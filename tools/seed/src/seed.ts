@@ -286,6 +286,21 @@ async function main() {
     values (${spaceIds['Networks Lab E301']!}, ${ids.omar!}, 'requested', 'Joint sensor-network project with CSE; need the network racks for two weeks.', ${ids.omar!})`;
   log('1 lab access grant and 1 open lab access request');
 
+  /* ---------- maintenance: a projector reported three times (a repeat fault), one lab fault in progress, one fixed ---------- */
+  const ticket = (room: string, item: string | null, by: string, daysAgo: number, title: string, description: string, priority: string, extra: { status?: string; resolution?: string } = {}) =>
+    db.campus!`
+      insert into maintenance_tickets (space_id, equipment_id, title, description, priority, status, reported_by, assigned_to, resolution, resolved_by, resolved_at, created_at, updated_at)
+      values (${spaceIds[room]!}, ${item ? equipmentIds[item]! : null}, ${title}, ${description}, ${priority}, ${extra.status ?? 'open'}, ${by},
+        ${extra.status && extra.status !== 'open' ? ids.it! : null}, ${extra.resolution ?? null}, ${extra.resolution ? ids.it! : null},
+        ${extra.resolution ? new Date(nowMin - (daysAgo - 1) * 86_400_000) : null}, ${new Date(nowMin - daysAgo * 86_400_000)}, now())`;
+  await ticket('E101', 'projector', ids.hana!, 12, 'Projector image flickers', 'The image flickers every few seconds during lectures; reseating the HDMI cable did not help.', 'medium',
+    { status: 'resolved', resolution: 'Replaced the HDMI cable and updated the projector firmware.' });
+  await ticket('E101', 'projector', ids.karim!, 5, 'Projector flickering again', 'Flicker is back, worse after about 20 minutes of use.', 'medium');
+  await ticket('E101', 'projector', ids.mohamed!, 1, 'Projector shuts down', 'The projector switched itself off twice in the lab session; the fan sounds loud.', 'high');
+  await ticket('Computing Lab S210', 'workstation', ids.aya!, 3, 'Four workstations will not boot', 'Stations 12 to 15 stop at a disk error on start-up.', 'high', { status: 'in_progress' });
+  await ticket('S120', 'microphone', ids.facility!, 8, 'Microphone battery drains fast', 'The wireless microphone lasts under an hour on a full charge.', 'low');
+  log('5 maintenance tickets (one repeat fault)');
+
   let occCount = 0;
   let recCount = 0;
   for (let d = 42; d >= 1; d--) {
