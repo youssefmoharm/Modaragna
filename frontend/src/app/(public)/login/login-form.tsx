@@ -22,7 +22,7 @@ export function LoginForm({ next, demo }: { next?: string; demo: { email: string
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const pwRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +53,6 @@ export function LoginForm({ next, demo }: { next?: string; demo: { email: string
           <div className={s.passwordRow}>
             <Input
               id="password"
-              ref={pwRef}
               type={show ? 'text' : 'password'}
               autoComplete="current-password"
               required
@@ -66,7 +65,7 @@ export function LoginForm({ next, demo }: { next?: string; demo: { email: string
             </Button>
           </div>
         </Field>
-        <Button type="submit" variant="primary" busy={busy} disabled={!email || !password}>
+        <Button ref={submitRef} type="submit" variant="primary" busy={busy} disabled={!email || !password}>
           {busy ? m.auth.submitting : m.auth.submit}
         </Button>
         <div className={s.links}>
@@ -74,29 +73,30 @@ export function LoginForm({ next, demo }: { next?: string; demo: { email: string
         </div>
       </form>
       {demo.length ? (
-        <details className={s.demo}>
-          <summary>{m.auth.demoTitle}</summary>
-          <div className={s.demoBody}>
+        <section className={s.demo} aria-labelledby="demo-title">
+          <div>
+            <h2 id="demo-title">{m.auth.demoTitle}</h2>
             <p>{m.auth.demoBody}</p>
-            <ul className={s.demoList}>
-              {demo.map((d) => (
-                <li key={d.email}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail(d.email);
-                      setPassword('Modaragna-2026');
-                      pwRef.current?.focus();
-                    }}
-                  >
-                    <span dir="ltr">{d.email}</span>
-                    <span>{d.role}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
           </div>
-        </details>
+          <ul className={s.demoList}>
+            {demo.map((d) => (
+              <li key={d.email}>
+                <button
+                  type="button"
+                  aria-pressed={email === d.email}
+                  title={d.email}
+                  onClick={() => {
+                    setEmail(d.email);
+                    setPassword('Modaragna-2026');
+                    submitRef.current?.focus();
+                  }}
+                >
+                  {d.role}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
     </>
   );

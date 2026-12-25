@@ -165,5 +165,16 @@ export function Stat({ label, value, note }: { label: ReactNode; value: ReactNod
   );
 }
 
+/** Initials in a circle beside a person's name. Titles such as "Dr." are left out. */
+export function Avatar({ name }: { name: string }) {
+  const parts = name.split(/\s+/).filter((x) => x && !x.endsWith('.'));
+  const initials = [parts[0], parts.length > 1 ? parts[parts.length - 1] : undefined].map((x) => (x ? [...x][0] : '')).join('\u200c');
+  return (
+    <span className={s.avatar} aria-hidden>
+      {initials}
+    </span>
+  );
+}
+
 export const ui = s;
 export { cx };

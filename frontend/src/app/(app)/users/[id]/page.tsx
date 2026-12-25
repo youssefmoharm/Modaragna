@@ -57,7 +57,7 @@ export default async function UserPage({ params, searchParams }: { params: Promi
         </Panel>
         <Panel title={m.users.courses} flush>
           {data.courses.length === 0 ? (
-            <p className={s.muted} style={{ padding: '1rem 1.25rem' }}>{m.users.noCourses}</p>
+            <p className={s.muted} style={{ padding: '0 1.5rem 1.5rem' }}>{m.users.noCourses}</p>
           ) : (
             <ul className={s.list}>
               {data.courses.map((c) => (

@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { BookOpen, MessageSquareText } from 'lucide-react';
+import { ArrowRight, BookOpen, MessageSquareText } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { serverFetch } from '@/lib/api-server';
+import { courseColor } from '@/lib/course-color';
 import { fill, clip } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import type { Course, PublishedMinutesItem } from '@/lib/types';
@@ -28,7 +29,7 @@ export async function StudentLectures({ course }: { course?: string }) {
           </ButtonLink>
         }
       />
-      <nav className={ui.segmented} aria-label={m.lectures.filterCourse} style={{ marginBlockEnd: '1rem', flexWrap: 'wrap' }}>
+      <nav className={ui.segmented} aria-label={m.lectures.filterCourse} style={{ marginBlockEnd: '1.25rem', flexWrap: 'wrap' }}>
         <Link href="/lectures" aria-current={!course ? 'page' : undefined}>
           {m.lectures.allCourses}
         </Link>
@@ -38,33 +39,36 @@ export async function StudentLectures({ course }: { course?: string }) {
           </Link>
         ))}
       </nav>
-      <Panel flush>
-        {items.length === 0 ? (
+      {items.length === 0 ? (
+        <Panel flush>
           <Empty icon={<BookOpen size={28} aria-hidden />} title={m.lectures.empty} />
-        ) : (
-          <ul className={s.list}>
-            {items.map((x) => {
-              const c = byId.get(x.courseId);
-              return (
-                <li key={x.id}>
-                  <Link href={`/lectures/minutes/${x.id}`} className={s.itemLink}>
-                    <div className={s.spread}>
-                      <div className={s.itemTitle}>{x.lectureTitle}</div>
-                      <span className={s.muted}>{f.date(x.lectureDate)}</span>
-                    </div>
-                    <div className={s.itemMeta}>
-                      {c ? `${c.code} · ${pick(locale, c.title, c.titleAr)}` : ''} · {fill(m.lectures.quizCount, { n: x.quizCount })}
-                    </div>
-                    <p className={s.small} style={{ marginBlockStart: 6, color: 'var(--text-2)' }}>
-                      {clip(x.excerpt, 220)}
-                    </p>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Panel>
+        </Panel>
+      ) : (
+        <ul className={s.lectures}>
+          {items.map((x) => {
+            const c = byId.get(x.courseId);
+            return (
+              <li key={x.id}>
+                <Link href={`/lectures/minutes/${x.id}`} className={s.lecture} style={courseColor(c?.code)}>
+                  <div className={s.lectureSide}>
+                    <span className={s.courseCode}>{c?.code}</span>
+                    <span className={s.muted}>{f.date(x.lectureDate)}</span>
+                  </div>
+                  <div>
+                    <h2>{x.lectureTitle}</h2>
+                    <span className={s.itemMeta}>
+                      {c ? `${pick(locale, c.title, c.titleAr)} · ` : ''}
+                      {fill(m.lectures.quizCount, { n: x.quizCount })}
+                    </span>
+                    <p>{clip(x.excerpt, 220)}</p>
+                  </div>
+                  <ArrowRight size={22} aria-hidden className="flip-rtl" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }

@@ -71,7 +71,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         {doc.tables.map((t) => (
           <Panel key={t.title} title={locale === 'ar' ? (m.reports.tableTitle[t.title] ?? t.title) : t.title} flush>
             {t.rows.length === 0 ? (
-              <p className={s.muted} style={{ padding: '1rem 1.25rem' }}>{m.reports.noRows}</p>
+              <p className={s.muted} style={{ padding: '0 1.5rem 1.5rem' }}>{m.reports.noRows}</p>
             ) : (
               <div className={ui.tableWrap} tabIndex={0}>
                 <table className={ui.table}>

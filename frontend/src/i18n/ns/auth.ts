@@ -25,7 +25,7 @@ const en = {
   backToSignIn: 'Back to sign in',
   artLine: 'Occupancy, lectures and attendance for the whole campus, in one place.',
   demoTitle: 'Demo accounts',
-  demoBody: 'All demo accounts use the password Modaragna-2026.',
+  demoBody: 'Pick a role to fill in its account, then sign in.',
 };
 const ar: typeof en = {
   signInTitle: 'تسجيل الدخول',
@@ -54,6 +54,6 @@ const ar: typeof en = {
   backToSignIn: 'العودة لتسجيل الدخول',
   artLine: 'الإشغال والمحاضرات والحضور للحرم الجامعي كله في مكان واحد.',
   demoTitle: 'حسابات تجريبية',
-  demoBody: 'كل الحسابات التجريبية تستخدم كلمة المرور Modaragna-2026.',
+  demoBody: 'اختر دورًا لملء بيانات حسابه ثم سجّل الدخول.',
 };
 export const auth = { en: { auth: en }, ar: { auth: ar } as { auth: typeof en } };

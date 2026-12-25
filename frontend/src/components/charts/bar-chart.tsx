@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { ui } from '@/components/ui';
-import { useSeenOnce } from '@/lib/motion';
+import { useSeenOnce, useWidth } from '@/lib/motion';
 import s from './chart.module.css';
 
 /** Single-series vertical bars with a hover tooltip and a table view. */
@@ -28,8 +28,8 @@ export function BarChart({
   const ref = useRef<SVGSVGElement>(null);
   const titleId = useId();
   const { ref: seenRef, seen } = useSeenOnce<HTMLDivElement>();
-  if (!data.length) return <div className={s.empty}>{m.common.notAvailable}</div>;
-  const W = 720;
+  const W = useWidth(seenRef);
+  if (!data.some((d) => d.v !== null)) return <div ref={seenRef} className={s.empty}>{m.common.notAvailable}</div>;
   const H = height;
   const pad = { l: 44, r: 8, t: 10, b: 26 };
   const max = Math.max(1, ...data.map((d) => d.v ?? 0)) * 1.1;
@@ -38,7 +38,7 @@ export function BarChart({
   const bw = (W - pad.l - pad.r) / data.length;
   const barW = Math.max(2, Math.min(28, bw - 2));
   const y = (v: number) => pad.t + (1 - v / yMax) * (H - pad.t - pad.b);
-  const every = Math.ceil(data.length / 8);
+  const every = Math.ceil(data.length / Math.max(2, Math.floor((W - pad.l) / 62)));
 
   return (
     <div className={s.wrap} ref={seenRef} data-seen={seen}>

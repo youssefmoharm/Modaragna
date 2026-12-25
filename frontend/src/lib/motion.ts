@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 /** True when the person asked their device to reduce motion. Follows changes live. */
 export function useReducedMotion() {
@@ -74,4 +74,17 @@ export function useSeenOnce<T extends Element>() {
     return () => io.disconnect();
   }, [seen]);
   return { ref, seen };
+}
+
+/** The element's width in pixels, so an SVG chart is drawn at its real size and its text never scales. */
+export function useWidth<T extends Element>(ref: RefObject<T | null>, initial = 720) {
+  const [width, setWidth] = useState(initial);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => e && setWidth(Math.max(260, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return width;
 }

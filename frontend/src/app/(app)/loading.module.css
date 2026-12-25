@@ -15,9 +15,8 @@
 .card,
 .panel {
   background: var(--paper);
-  border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 1rem 1.25rem;
+  padding: 1.25rem 1.5rem;
   display: grid;
   gap: 0.625rem;
 }

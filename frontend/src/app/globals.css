@@ -1,201 +1,230 @@
 /*
  * Modaragna design tokens.
- * Colours come from the logo: ink navy, steel blue and cool greys.
+ * Navy and sky come from the logo; the page ground is the warm grey of the logo's building.
  * Amber and red are reserved for alerts and occupancy status, never decoration.
- * Series colours were checked with the dataviz palette validator (light surface, all pairs).
+ * Type: Alexandria (the logo's own geometric shapes, Latin and Arabic) for headings and figures,
+ * IBM Plex Sans Arabic for everything else.
  */
 :root {
   color-scheme: light;
 
-  --ink: #13294b;
-  --ink-2: #1f3a63;
-  --steel: #3d6a9e;
-  --steel-soft: #dce6f2;
-  --mist: #f3f5f8;
+  --ink: #06224a;
+  --ink-2: #123a73;
+  --steel: #1757b8;
+  --steel-soft: #e1ecfa;
+  --mist: #f4f4f1;
   --paper: #ffffff;
-  --line: #dde2ea;
-  --line-strong: #c3ccd8;
-  --text: #13294b;
-  --text-2: #4d5d74;
-  --text-3: #5a687d;
+  --line: #e3e3dd;
+  --line-strong: #c6c8c6;
+  --text: #0c1a30;
+  --text-2: #435067;
+  --text-3: #5a6476;
 
-  /* status: always paired with an icon and a label */
-  --ok: #276b4d;
-  --ok-bg: #e5f2ec;
-  --warn: #875706;
-  --warn-fill: #c98a1b;
-  --warn-bg: #fbf1de;
-  --bad: #b4322e;
-  --bad-bg: #f9e5e4;
-  --idle: #9aa7b8;
+  /* the filled action colour, and the fixed navy used behind the navigation, heroes and the campus model */
+  --accent: #1757b8;
+  --accent-2: #0f469c;
+  --on-accent: #ffffff;
+  --brand: #06224a;
+  --brand-2: #0e3368;
+  --brand-line: #22487f;
+  --on-brand: #ffffff;
+  --on-brand-2: #b9cdea;
+  --sky: #a9cdf3;
 
-  /* occupancy levels on the campus plan */
-  --occ-empty: #e9edf2;
-  --occ-normal: #a9bfd9;
-  --occ-near: #e2b866;
-  --occ-full: #c9524e;
-  --occ-unavailable: #f3f5f8;
+  /* status: always paired with an icon or a label */
+  --ok: #1d6b4a;
+  --ok-bg: #e3f3ea;
+  --warn: #85530a;
+  --warn-fill: #d68f16;
+  --warn-bg: #fcf0d9;
+  --bad: #b22a2a;
+  --bad-bg: #fbe5e3;
+  --idle: #97a0ad;
+
+  /* occupancy levels, drawn on the navy campus model in both themes */
+  --occ-empty: #dfe3e8;
+  --occ-normal: #a9cdf3;
+  --occ-near: #f0b545;
+  --occ-full: #ea6a60;
+  --occ-unavailable: #52709b;
 
   /* categorical chart series, fixed order */
   --series-1: #2e6bb8;
   --series-2: #d0681a;
   --series-3: #0f8f80;
 
-  --radius: 6px;
-  --radius-sm: 4px;
-  --focus: 0 0 0 3px rgb(61 106 158 / 0.35);
+  /* courses: one hue each, the same on every screen */
+  --course-1: #1757b8;
+  --course-2: #46607c;
+  --course-3: #6a45bd;
+  --course-4: #a02f78;
+  --course-5: #56700f;
+  --course-6: #0a746e;
 
-  --font: 'Readex Pro', system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --radius: 12px;
+  --radius-sm: 7px;
+  --focus: 0 0 0 3px rgb(23 87 184 / 0.4);
+
+  --font: 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --display: 'Alexandria', 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-  --step--1: 0.8125rem;
-  --step-0: 0.9375rem;
+  --step--1: 0.875rem;
+  --step-0: 1rem;
   --step-1: 1.125rem;
   --step-2: 1.375rem;
-  --step-3: 1.75rem;
-  --step-4: 2.5rem;
+  --step-3: 1.875rem;
+  --step-4: 2.75rem;
 
-  --nav-w: 248px;
+  --nav-w: 256px;
 
   /* surfaces and lines used by components (dark values below) */
   --on-ink: #ffffff;
-  --surface-2: #fafbfd;
-  --surface-3: #f5f8fc;
-  --surface-4: #f8fafd;
-  --surface-5: #f8fafc;
-  --surface-6: #fbfcfd;
-  --ok-line: #c4e0d3;
-  --warn-line: #efd8ae;
-  --bad-line: #eec3c1;
-  --info-line: #c5d4e7;
-  --info-bg: #f0f4f9;
-  --ok-text: #1f5a41;
-  --warn-text: #6f4806;
-  --bad-text: #8a2421;
-  --bad-border: #e3b5b3;
-  --input-border: #a9b5c5;
-  --quiz-ok-line: #9fcdb7;
-  --quiz-bad-line: #e7b2b0;
-  --slot-line: #b9cbe2;
-  --scrim: rgb(19 41 75 / 0.35);
-  --scrim-nav: rgb(19 41 75 / 0.3);
-  --plan-grid: #eef1f5;
-  --plan-grid-2: #e2e7ee;
+  --surface-2: #f8f8f6;
+  --surface-3: #eef4fc;
+  --surface-4: #f3f7fd;
+  --surface-5: #f3f7fd;
+  --surface-6: #fafaf8;
+  --ok-line: #bfe0cf;
+  --warn-line: #efd6a4;
+  --bad-line: #f0c2be;
+  --info-line: #c3d8f3;
+  --info-bg: #edf4fd;
+  --ok-text: #17573c;
+  --warn-text: #6c4408;
+  --bad-text: #8c2020;
+  --bad-border: #e5b0ac;
+  --input-border: #8f98a6;
+  --quiz-ok-line: #97cfb3;
+  --quiz-bad-line: #e9aca7;
+  --slot-line: #b6cdeb;
+  --scrim: rgb(6 20 44 / 0.5);
+  --scrim-nav: rgb(6 20 44 / 0.5);
+  --shadow: 0 16px 48px rgb(6 24 54 / 0.18);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 /*
- * Dark theme: chosen in Settings (cookie mod_theme) or following the device.
- * Contrast was checked with the same axe scan as the light theme.
+ * Dark theme: chosen in Settings (cookie mod_theme) or following the device. Keep the two blocks the same.
  */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ink: #e3ebf6;
-  --ink-2: #c4d3e8;
-  --steel: #8db4e4;
-  --steel-soft: #1d3250;
-  --mist: #0d1521;
-  --paper: #141e2c;
-  --line: #263446;
-  --line-strong: #3a4b61;
-  --text: #e3ebf6;
-  --text-2: #b4c1d3;
-  --text-3: #9eacc0;
-  --ok: #6fd0a0;
+  --ink: #e9f0fa;
+  --ink-2: #c6d6ec;
+  --steel: #8ebcf7;
+  --steel-soft: #17335a;
+  --mist: #0b1220;
+  --paper: #131c2c;
+  --line: #263349;
+  --line-strong: #3d4d67;
+  --text: #e9f0fa;
+  --text-2: #b7c4d8;
+  --text-3: #9dabc1;
+  --accent: #8ebcf7;
+  --accent-2: #aed0fb;
+  --on-accent: #06182f;
+  --brand: #0a1c38;
+  --brand-2: #12305c;
+  --brand-line: #25446f;
+  --ok: #72d3a4;
   --ok-bg: #11302a;
-  --warn: #efbb5c;
-  --warn-fill: #c98a1b;
-  --warn-bg: #30250f;
-  --bad: #f28c86;
-  --bad-bg: #3a1a1d;
+  --warn: #f2bf62;
+  --warn-bg: #33270f;
+  --bad: #f5928b;
+  --bad-bg: #3d1b1e;
   --idle: #728198;
-  --occ-empty: #202d3e;
-  --occ-normal: #3d6496;
-  --occ-near: #b58831;
-  --occ-full: #b8443f;
-  --occ-unavailable: #18212e;
   --series-1: #5b97e0;
   --series-2: #dd803c;
   --series-3: #2cb19f;
-  --focus: 0 0 0 3px rgb(141 180 228 / 0.5);
-  --on-ink: #0d1b2e;
-  --surface-2: #182433;
-  --surface-3: #1a2738;
-  --surface-4: #182433;
-  --surface-5: #182433;
-  --surface-6: #111a27;
+  --course-1: #86b6f5;
+  --course-2: #a5bad3;
+  --course-3: #b9a0f5;
+  --course-4: #ee94c9;
+  --course-5: #b4cc6a;
+  --course-6: #5cc9bf;
+  --focus: 0 0 0 3px rgb(142 188 247 / 0.55);
+  --on-ink: #06182f;
+  --surface-2: #182336;
+  --surface-3: #182a45;
+  --surface-4: #16243a;
+  --surface-5: #16243a;
+  --surface-6: #101929;
   --ok-line: #24594a;
   --warn-line: #69501f;
   --bad-line: #6b2f2e;
-  --info-line: #2e4a6c;
-  --info-bg: #172739;
-  --ok-text: #8fdcb6;
-  --warn-text: #f2ca7d;
-  --bad-text: #f6a49f;
-  --bad-border: #6b2f2e;
-  --input-border: #4b5d73;
+  --info-line: #2c4b75;
+  --info-bg: #14273f;
+  --ok-text: #92dfba;
+  --warn-text: #f4cd84;
+  --bad-text: #f8aaa4;
+  --bad-border: #7a3734;
+  --input-border: #5a6c87;
   --quiz-ok-line: #2f7058;
   --quiz-bad-line: #7c3533;
   --slot-line: #35557d;
-  --scrim: rgb(0 0 0 / 0.55);
-  --scrim-nav: rgb(0 0 0 / 0.5);
-  --plan-grid: #1a2535;
-  --plan-grid-2: #223044;
+  --scrim: rgb(0 0 0 / 0.6);
+  --scrim-nav: rgb(0 0 0 / 0.6);
+  --shadow: 0 16px 48px rgb(0 0 0 / 0.5);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --ink: #e3ebf6;
-    --ink-2: #c4d3e8;
-    --steel: #8db4e4;
-    --steel-soft: #1d3250;
-    --mist: #0d1521;
-    --paper: #141e2c;
-    --line: #263446;
-    --line-strong: #3a4b61;
-    --text: #e3ebf6;
-    --text-2: #b4c1d3;
-    --text-3: #9eacc0;
-    --ok: #6fd0a0;
+    --ink: #e9f0fa;
+    --ink-2: #c6d6ec;
+    --steel: #8ebcf7;
+    --steel-soft: #17335a;
+    --mist: #0b1220;
+    --paper: #131c2c;
+    --line: #263349;
+    --line-strong: #3d4d67;
+    --text: #e9f0fa;
+    --text-2: #b7c4d8;
+    --text-3: #9dabc1;
+    --accent: #8ebcf7;
+    --accent-2: #aed0fb;
+    --on-accent: #06182f;
+    --brand: #0a1c38;
+    --brand-2: #12305c;
+    --brand-line: #25446f;
+    --ok: #72d3a4;
     --ok-bg: #11302a;
-    --warn: #efbb5c;
-    --warn-fill: #c98a1b;
-    --warn-bg: #30250f;
-    --bad: #f28c86;
-    --bad-bg: #3a1a1d;
+    --warn: #f2bf62;
+    --warn-bg: #33270f;
+    --bad: #f5928b;
+    --bad-bg: #3d1b1e;
     --idle: #728198;
-    --occ-empty: #202d3e;
-    --occ-normal: #3d6496;
-    --occ-near: #b58831;
-    --occ-full: #b8443f;
-    --occ-unavailable: #18212e;
     --series-1: #5b97e0;
     --series-2: #dd803c;
     --series-3: #2cb19f;
-    --focus: 0 0 0 3px rgb(141 180 228 / 0.5);
-    --on-ink: #0d1b2e;
-    --surface-2: #182433;
-    --surface-3: #1a2738;
-    --surface-4: #182433;
-    --surface-5: #182433;
-    --surface-6: #111a27;
+    --course-1: #86b6f5;
+    --course-2: #a5bad3;
+    --course-3: #b9a0f5;
+    --course-4: #ee94c9;
+    --course-5: #b4cc6a;
+    --course-6: #5cc9bf;
+    --focus: 0 0 0 3px rgb(142 188 247 / 0.55);
+    --on-ink: #06182f;
+    --surface-2: #182336;
+    --surface-3: #182a45;
+    --surface-4: #16243a;
+    --surface-5: #16243a;
+    --surface-6: #101929;
     --ok-line: #24594a;
     --warn-line: #69501f;
     --bad-line: #6b2f2e;
-    --info-line: #2e4a6c;
-    --info-bg: #172739;
-    --ok-text: #8fdcb6;
-    --warn-text: #f2ca7d;
-    --bad-text: #f6a49f;
-    --bad-border: #6b2f2e;
-    --input-border: #4b5d73;
+    --info-line: #2c4b75;
+    --info-bg: #14273f;
+    --ok-text: #92dfba;
+    --warn-text: #f4cd84;
+    --bad-text: #f8aaa4;
+    --bad-border: #7a3734;
+    --input-border: #5a6c87;
     --quiz-ok-line: #2f7058;
     --quiz-bad-line: #7c3533;
     --slot-line: #35557d;
-    --scrim: rgb(0 0 0 / 0.55);
-    --scrim-nav: rgb(0 0 0 / 0.5);
-    --plan-grid: #1a2535;
-    --plan-grid-2: #223044;
+    --scrim: rgb(0 0 0 / 0.6);
+    --scrim-nav: rgb(0 0 0 / 0.6);
+    --shadow: 0 16px 48px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -216,7 +245,6 @@ body {
   line-height: 1.55;
   color: var(--text);
   background: var(--mist);
-  font-feature-settings: 'tnum' 0;
 }
 
 h1,
@@ -224,9 +252,12 @@ h2,
 h3,
 h4 {
   margin: 0;
-  font-weight: 500;
+  font-family: var(--display);
+  font-weight: 600;
   line-height: 1.25;
-  letter-spacing: -0.01em;
+}
+:root:lang(en) :is(h1, h2, h3) {
+  letter-spacing: -0.015em;
 }
 h1 {
   font-size: var(--step-3);

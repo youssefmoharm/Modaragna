@@ -1,22 +1,49 @@
 .page {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   background: var(--paper);
 }
 .formSide {
   display: flex;
   flex-direction: column;
-  padding: 2.5rem clamp(1.5rem, 6vw, 5rem);
+  padding: 2rem clamp(1.25rem, 5vw, 5rem);
 }
-.logo {
-  width: 200px;
+.top,
+.foot {
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+}
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.logo img {
+  display: block;
+  width: 176px;
   height: auto;
+}
+/* The logo is navy on transparent, so it needs its own white ground in the dark theme. */
+:global(:root[data-theme='dark']) .logo {
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 0.75rem;
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .logo {
+    background: #fff;
+    border-radius: var(--radius);
+    padding: 0.75rem;
+  }
 }
 .formWrap {
   margin-block: auto;
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
+  margin-inline: auto;
   display: grid;
   gap: 1.5rem;
   padding-block: 2rem;
@@ -50,88 +77,72 @@
   font-size: var(--step--1);
 }
 .foot {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-3);
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  justify-content: space-between;
 }
 .art {
   position: relative;
-  background: var(--ink);
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 2.5rem;
+  background: var(--brand);
   overflow: hidden;
 }
-.artPlan {
+.hall {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 3rem;
-}
-.artPlan svg {
-  max-width: 620px;
+  width: 100%;
+  height: 100%;
 }
 .artText {
-  position: relative;
-  max-width: 30ch;
-  font-size: var(--step-2);
-  font-weight: 300;
-  line-height: 1.35;
-  color: #e6edf6;
-}
-.artSmall {
-  position: relative;
-  font-size: var(--step--1);
-  color: rgb(230 237 246 / 0.7);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  padding: 3rem 3rem 5rem;
+  font-family: var(--display);
+  font-size: clamp(1.5rem, 2.3vw, 2.125rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  text-wrap: balance;
+  background: linear-gradient(var(--brand) 55%, transparent);
 }
 .demo {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  font-size: var(--step--1);
-}
-.demo summary {
-  cursor: pointer;
-  padding: 0.625rem 0.875rem;
-  color: var(--text-2);
-}
-.demo[open] summary {
-  border-block-end: 1px solid var(--line);
-}
-.demoBody {
-  padding: 0.75rem 0.875rem;
   display: grid;
-  gap: 0.5rem;
+  gap: 0.75rem;
+  padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--line);
+}
+.demo h2 {
+  font-size: var(--step-0);
+}
+.demo p {
+  font-size: var(--step--1);
+  color: var(--text-2);
 }
 .demoList {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
 }
 .demoList button {
   width: 100%;
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  border: 0;
-  background: none;
-  padding: 0.375rem 0.5rem;
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
+  background: none;
+  padding: 0.375rem 0.75rem;
   cursor: pointer;
   text-align: start;
+  font-size: var(--step--1);
+  font-weight: 500;
 }
 .demoList button:hover {
-  background: var(--mist);
+  border-color: var(--steel);
 }
-.demoList span:last-child {
-  color: var(--text-3);
+.demoList button[aria-pressed='true'] {
+  border-color: var(--steel);
+  background: var(--steel-soft);
 }
 @media (max-width: 900px) {
   .page {

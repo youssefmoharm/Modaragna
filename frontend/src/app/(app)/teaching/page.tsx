@@ -6,6 +6,7 @@ import { requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import { campusNow, toMinutes } from '@/lib/clock';
 import { fill } from '@/lib/format';
+import { courseColor } from '@/lib/course-color';
 import { pick } from '@/lib/pick';
 import type { Course, TimetableSession } from '@/lib/types';
 import { Empty, PageHeader, Panel, Tag, ui } from '@/components/ui';
@@ -121,7 +122,12 @@ export default async function TeachingPage() {
                           <div>{f.date(o.startsAt)}</div>
                           <div className={ui.cellSub}>{f.time(o.startsAt)}</div>
                         </td>
-                        <td>{title(x)}</td>
+                        <td>
+                          <div className={s.row}>
+                            <span className={s.courseCode} style={courseColor(x?.course.code)}>{x?.course.code}</span>
+                            {x ? pick(locale, x.course.title, x.course.titleAr) : ''}
+                          </div>
+                        </td>
                         <td>{m.teaching[`method_${o.method}`]}</td>
                         <td className={ui.num}>
                           {o.present} / {total}

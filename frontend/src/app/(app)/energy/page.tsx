@@ -78,7 +78,7 @@ export default async function EnergyPage({ searchParams }: { searchParams: Promi
           </Panel>
           <Panel title={m.energy.uploads} flush>
             {uploads.items.length === 0 ? (
-              <p className={s.muted} style={{ padding: '1rem 1.25rem' }}>{m.energy.noUploads}</p>
+              <p className={s.muted} style={{ padding: '0 1.5rem 1.5rem' }}>{m.energy.noUploads}</p>
             ) : (
               <ul className={s.list}>
                 {uploads.items.map((u) => (

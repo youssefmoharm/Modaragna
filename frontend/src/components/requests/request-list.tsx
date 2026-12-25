@@ -6,6 +6,7 @@ import { AlertTriangle, Inbox } from "lucide-react";
 import { useI18n } from "@/i18n/client";
 import { api, ApiError } from "@/lib/api-client";
 import { fill } from "@/lib/format";
+import { courseColor } from "@/lib/course-color";
 import { pick } from "@/lib/pick";
 import {
   Button,
@@ -21,6 +22,7 @@ import { Dialog, DialogActions } from "@/components/ui/dialog";
 import { useSubmit } from "@/components/ui/use-submit";
 import { Breakdown, Score, Suggestions, roomLabel, whenText } from "./parts";
 import type { Recommendations, RoomRequest } from "./types";
+import page from "@/app/(app)/pages.module.css";
 import s from "./requests.module.css";
 
 const STATUS_TONE: Record<RoomRequest["status"], Tone> = {
@@ -83,7 +85,7 @@ export function RequestList({
                   <Score value={r.priority} />
                 </td>
                 <td>
-                  <span className={ui.cellMain}>{r.course?.code ?? "—"}</span>
+                  <span className={page.courseCode} style={courseColor(r.course?.code)}>{r.course?.code ?? "—"}</span>
                   <span className={ui.cellSub}>
                     {fill(m.requests.people, { n: r.expectedSize })}
                   </span>

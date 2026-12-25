@@ -6,7 +6,8 @@ import { useI18n } from '@/i18n/client';
 import { api } from '@/lib/api-client';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
-import { Button, Field, Input, Notice, Panel, Tag, Textarea, ui } from '@/components/ui';
+import { Avatar, Button, Field, Input, Notice, Panel, Tag, Textarea, ui } from '@/components/ui';
+import { SeatMap } from '@/components/plan/tiers';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { useErrorText } from '@/components/ui/use-error';
 import s from './roster.module.css';
@@ -139,10 +140,11 @@ export function Roster({ initial }: { initial: RosterData }) {
       <div className={s.main}>
         {flash ? <Notice tone={flash.tone} live>{flash.text}</Notice> : null}
         <div className={s.summary}>
-          <div>
-            <span className={s.big}>{data.present}</span>
-            <span className={s.of}> / {data.enrolled}</span>
-          </div>
+          <div className={s.count}>
+            <div>
+              <span className={s.big}>{data.present}</span>
+              <span className={s.of}> / {data.enrolled}</span>
+            </div>
           <div className={s.summaryMeta}>
             {open ? (
               <Tag tone="info">{m.teaching.live}</Tag>
@@ -152,6 +154,8 @@ export function Roster({ initial }: { initial: RosterData }) {
             <span>{m.teaching[`method_${data.occurrence.method}`]}</span>
             {data.occurrence.method === 'face_recognition' && data.occurrence.peakDetected ? <span>{fill(m.teaching.peakDetected, { n: data.occurrence.peakDetected })}</span> : null}
           </div>
+          </div>
+          <SeatMap className={s.seats} present={data.present} total={data.enrolled} label={fill(m.home.seats, { present: data.present, enrolled: data.enrolled })} />
           <div className={ui.pageActions}>
             {open && data.occurrence.method === 'qr_code' ? (
               <Button onClick={() => setShowQr((v) => !v)} aria-expanded={showQr}>
@@ -196,8 +200,13 @@ export function Roster({ initial }: { initial: RosterData }) {
                 {rows.map((x) => (
                   <tr key={x.studentId}>
                     <td>
-                      <div className={ui.cellMain}>{pick(locale, x.fullName, x.fullNameAr)}</div>
-                      <div className={ui.cellSub}>{x.studentNumber}</div>
+                      <div className={ui.person}>
+                        <Avatar name={pick(locale, x.fullName, x.fullNameAr)} />
+                        <div>
+                          <div className={ui.cellMain}>{pick(locale, x.fullName, x.fullNameAr)}</div>
+                          <div className={ui.cellSub}>{x.studentNumber}</div>
+                        </div>
+                      </div>
                     </td>
                     <td>
                       {x.status === 'present' ? (
@@ -218,7 +227,7 @@ export function Roster({ initial }: { initial: RosterData }) {
               </tbody>
             </table>
           </div>
-          {open ? <p className={ui.hint} style={{ padding: '0.75rem 1rem' }}>{m.teaching.autoRefresh}</p> : null}
+          {open ? <p className={ui.hint} style={{ padding: '0.75rem 1.5rem' }}>{m.teaching.autoRefresh}</p> : null}
         </Panel>
       </div>
 

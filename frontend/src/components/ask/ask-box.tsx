@@ -134,7 +134,7 @@ export function AskBox({ courses, history: initial }: { courses: { id: string; l
 
       <Panel title={m.ask.history} flush>
         {history.length === 0 ? (
-          <p className={ui.hint} style={{ padding: '1rem 1.25rem' }}>
+          <p className={ui.hint} style={{ padding: '0 1.5rem 1.5rem' }}>
             {m.ask.noHistory}
           </p>
         ) : (

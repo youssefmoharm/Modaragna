@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { campusNow, TEACHING_WEEK, toMinutes, WEEK } from '@/lib/clock';
+import { courseColor } from '@/lib/course-color';
 import { pick } from '@/lib/pick';
 import type { TimetableSession, Weekday } from '@/lib/types';
 import s from './timetable.module.css';
@@ -51,7 +52,7 @@ export function WeekGrid({ sessions, onSelect }: { sessions: TimetableSession[];
   const from = Math.floor(first / 60) * 60;
   const to = Math.ceil(last / 60) * 60;
   const hours = Array.from({ length: (to - from) / 60 }, (_, i) => from / 60 + i);
-  const hourPx = 56;
+  const hourPx = 60;
   const y = (min: number) => ((min - from) / 60) * hourPx;
 
   const blockBody = (x: TimetableSession) => (
@@ -59,7 +60,10 @@ export function WeekGrid({ sessions, onSelect }: { sessions: TimetableSession[];
       <strong>{x.course.code}</strong>
       <span>{pick(locale, x.course.title, x.course.titleAr)}</span>
       <span>
-        {x.startTime}–{x.endTime} · {x.room.building} {pick(locale, x.room.name, x.room.nameAr)}
+        {x.startTime}–{x.endTime}
+      </span>
+      <span>
+        {x.room.building} {pick(locale, x.room.name, x.room.nameAr)}
       </span>
     </>
   );
@@ -71,7 +75,7 @@ export function WeekGrid({ sessions, onSelect }: { sessions: TimetableSession[];
           <div className={s.corner} />
           {days.map((d) => (
             <div key={d} className={s.head} data-today={now?.weekday === d}>
-              {m.days[d]}
+              <span>{m.days[d]}</span>
             </div>
           ))}
           <div className={s.hours}>
@@ -89,6 +93,7 @@ export function WeekGrid({ sessions, onSelect }: { sessions: TimetableSession[];
                   height: y(toMinutes(x.endTime)) - y(toMinutes(x.startTime)) - 4,
                   ['--lane' as string]: x.lane,
                   ['--lanes' as string]: x.lanes,
+                  ...courseColor(x.course.code),
                 };
                 return onSelect ? (
                   <button key={x.id} type="button" className={s.block} style={style} onClick={() => onSelect(x)} aria-label={`${m.days[d]} ${x.startTime} ${x.course.code}`}>
@@ -117,11 +122,11 @@ export function WeekGrid({ sessions, onSelect }: { sessions: TimetableSession[];
                   .sort((a, b) => a.startTime.localeCompare(b.startTime))
                   .map((x) =>
                     onSelect ? (
-                      <button key={x.id} type="button" className={s.block} style={{ position: 'static', width: '100%' }} onClick={() => onSelect(x)}>
+                      <button key={x.id} type="button" className={s.block} style={{ position: 'static', width: '100%', ...courseColor(x.course.code) }} onClick={() => onSelect(x)}>
                         {blockBody(x)}
                       </button>
                     ) : (
-                      <div key={x.id} className={s.block} style={{ position: 'static', width: '100%' }}>
+                      <div key={x.id} className={s.block} style={{ position: 'static', width: '100%', ...courseColor(x.course.code) }}>
                         {blockBody(x)}
                       </div>
                     ),

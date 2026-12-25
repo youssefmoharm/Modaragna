@@ -7,7 +7,7 @@ import { requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
-import { Button, ButtonLink, Empty, Input, PageHeader, Panel, Select, Tag, ui } from '@/components/ui';
+import { Avatar, Button, ButtonLink, Empty, Input, PageHeader, Panel, Select, Tag, ui } from '@/components/ui';
 import { UserCreate } from '@/components/admin/user-create';
 import type { Department } from '@/lib/departments';
 import s from '../pages.module.css';
@@ -104,8 +104,13 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   return (
                     <tr key={u.id}>
                       <td>
-                        <Link href={`/users/${u.id}`} className={ui.cellMain}>{pick(locale, u.fullName, u.fullNameAr)}</Link>
-                        <span className={ui.cellSub} dir="ltr">{u.email}{u.studentNumber ? ` · ${u.studentNumber}` : ''}</span>
+                        <div className={ui.person}>
+                          <Avatar name={pick(locale, u.fullName, u.fullNameAr)} />
+                          <div>
+                            <Link href={`/users/${u.id}`} className={ui.cellMain}>{pick(locale, u.fullName, u.fullNameAr)}</Link>
+                            <span className={ui.cellSub}><bdi dir="ltr">{u.email}{u.studentNumber ? ` · ${u.studentNumber}` : ''}</bdi></span>
+                          </div>
+                        </div>
                       </td>
                       <td>{m.roles[u.role]}</td>
                       <td>{u.departmentCode ?? <span className={s.muted}>—</span>}</td>

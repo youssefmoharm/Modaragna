@@ -45,12 +45,12 @@ export function Recommendations({ open, history, names }: { open: Recommendation
     <div className={s.recWrap}>
       <Panel title={m.energy.open} flush>
         {flash ? (
-          <div style={{ padding: '0.75rem 1.25rem 0' }}>
+          <div style={{ padding: '0 1.5rem 0.75rem' }}>
             <Notice tone={flash.tone} live>{flash.text}</Notice>
           </div>
         ) : null}
         {open.length === 0 ? (
-          <p className={ui.hint} style={{ padding: '1rem 1.25rem' }}>{m.energy.noOpen}</p>
+          <p className={ui.hint} style={{ padding: '0 1.5rem 1.5rem' }}>{m.energy.noOpen}</p>
         ) : (
           <ul className={s.recs}>
             {open.map((r) => {
@@ -87,7 +87,7 @@ export function Recommendations({ open, history, names }: { open: Recommendation
       </Panel>
       <Panel title={m.energy.history} flush>
         {history.length === 0 ? (
-          <p className={ui.hint} style={{ padding: '1rem 1.25rem' }}>—</p>
+          <p className={ui.hint} style={{ padding: '0 1.5rem 1.5rem' }}>—</p>
         ) : (
           <ul className={s.recs}>
             {history.map((r) => (

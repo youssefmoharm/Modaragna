@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BookOpen, CalendarX2, CheckCircle2, Clock, QrCode, Video } from 'lucide-react';
+import { BookOpen, CalendarX2, CheckCircle2, MapPin, QrCode, UserRound, Video } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
-import { campusNow, toMinutes } from '@/lib/clock';
+import { campusNow, TEACHING_WEEK, toMinutes, WEEK } from '@/lib/clock';
+import { courseColor } from '@/lib/course-color';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import type { AttendanceRecord, Course, OpenOccurrence, PublishedMinutesItem, TimetableSession } from '@/lib/types';
-import { ButtonLink, Empty, PageHeader, Panel, Tag } from '@/components/ui';
+import { ButtonLink, Empty, Panel, Tag } from '@/components/ui';
+import { AttendanceDots } from '@/components/attendance/dots';
 import s from '../pages.module.css';
+import d from './today.module.css';
 
 export const metadata: Metadata = { title: 'Today' };
 
@@ -25,8 +28,18 @@ export default async function TodayPage() {
   ]);
   const courseById = new Map(courses.items.map((c) => [c.id, c]));
   const now = campusNow();
-  const todays = sessions.items.filter((x) => x.weekday === now.weekday).sort((a, b) => a.startTime.localeCompare(b.startTime));
-  const nextId = todays.find((x) => toMinutes(x.endTime) > now.minutes)?.id;
+  // Every weekly class with how many days ahead it next happens, soonest first.
+  const todayIndex = WEEK.indexOf(now.weekday);
+  const upcoming = sessions.items
+    .map((x) => {
+      const days = (WEEK.indexOf(x.weekday) - todayIndex + 7) % 7;
+      return { x, days: days === 0 && toMinutes(x.endTime) <= now.minutes ? 7 : days };
+    })
+    .sort((a, b) => a.days - b.days || a.x.startTime.localeCompare(b.x.startTime));
+  const next = upcoming[0];
+  const onNow = next?.days === 0 && toMinutes(next.x.startTime) <= now.minutes;
+  const startsAt = next ? Date.now() + (next.days * 1440 + toMinutes(next.x.startTime) - now.minutes) * 60_000 : 0;
+  const weekDays = sessions.items.some((x) => x.weekday === 'fri') ? WEEK : TEACHING_WEEK;
   const firstName = pick(locale, me.fullName, me.fullNameAr).split(' ')[0];
 
   const presentBy = new Map<string, number>();
@@ -34,15 +47,42 @@ export default async function TodayPage() {
 
   return (
     <>
-      <PageHeader title={f.weekdayDate(new Date())} lead={firstName} />
+      <section className={d.hero}>
+        <div className={d.greeting}>
+          <h1>{fill(m.home.hello, { name: firstName ?? '' })}</h1>
+          <p>{f.weekdayDate(new Date())}</p>
+        </div>
+        {next ? (
+          <div className={d.next}>
+            <p className={d.nextLabel}>{onNow ? m.home.nowOn : m.home.nextClass}</p>
+            <p className={d.nextTitle}>{pick(locale, next.x.course.title, next.x.course.titleAr)}</p>
+            <p className={d.nextWhen}>
+              <strong>
+                {next.x.startTime}–{next.x.endTime}
+              </strong>
+              <span>{next.days === 0 ? m.home.today : next.days === 1 ? m.home.tomorrow : m.days[next.x.weekday]}</span>
+              {next.days === 0 ? <span>{onNow ? fill(m.home.until, { time: next.x.endTime }) : f.relative(startsAt)}</span> : null}
+            </p>
+            <ul className={d.nextMeta}>
+              <li>{next.x.course.code}</li>
+              <li>
+                <MapPin size={16} aria-hidden />
+                {next.x.room.building} {pick(locale, next.x.room.name, next.x.room.nameAr)}
+              </li>
+              <li>
+                <UserRound size={16} aria-hidden />
+                {pick(locale, next.x.instructor.fullName, next.x.instructor.fullNameAr)}
+              </li>
+            </ul>
+          </div>
+        ) : (
+          <p className={d.nextTitle}>{m.home.noClasses}</p>
+        )}
+      </section>
       <div className={s.cols}>
         <div className={s.stack}>
-          <Panel title={m.today.openNow} flush>
-            {open.items.length === 0 ? (
-              <p className={s.muted} style={{ padding: '1rem 1.25rem' }}>
-                {m.today.openNowEmpty}
-              </p>
-            ) : (
+          <Panel title={m.today.openNow} description={open.items.length === 0 ? m.today.openNowEmpty : undefined} className={open.items.length === 0 ? d.last : undefined} flush>
+            {open.items.length === 0 ? null : (
               <ul className={s.list}>
                 {open.items.map((o) => {
                   const c = courseById.get(o.courseId);
@@ -76,46 +116,38 @@ export default async function TodayPage() {
             )}
           </Panel>
 
-          <Panel title={m.today.classesToday} flush>
-            {todays.length === 0 ? (
-              <Empty icon={<CalendarX2 size={28} aria-hidden />} title={m.today.noClassesToday} />
+          <Panel title={m.home.week} actions={<Link href="/timetable" className={s.small}>{m.nav.timetable}</Link>}>
+            {sessions.items.length === 0 ? (
+              <Empty icon={<CalendarX2 size={28} aria-hidden />} title={m.home.noClasses} />
             ) : (
-              <ul className={s.list}>
-                {todays.map((x) => {
-                  const start = toMinutes(x.startTime);
-                  const end = toMinutes(x.endTime);
-                  const state = now.minutes >= end ? 'finished' : now.minutes >= start ? 'inProgress' : 'upcoming';
+              <ol className={d.week}>
+                {weekDays.map((day) => {
+                  const list = sessions.items.filter((x) => x.weekday === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
                   return (
-                    <li key={x.id} className={x.id === nextId ? s.now : undefined}>
-                      <div className={s.slot}>
-                        <div className={s.slotTime}>
-                          <strong>{x.startTime}</strong>
-                          {x.endTime}
-                        </div>
-                        <div>
-                          <div className={s.itemTitle}>
-                            {x.course.code} · {pick(locale, x.course.title, x.course.titleAr)}
+                    <li key={day} data-today={day === now.weekday} data-free={list.length === 0}>
+                      <h3>
+                        {m.days[day]}
+                        {day === now.weekday ? <span className={d.todayMark}>{m.home.today}</span> : null}
+                      </h3>
+                      {list.length === 0 ? <span className={d.free} aria-hidden>—</span> : null}
+                      {list.map((x) => {
+                        const live = day === now.weekday && now.minutes >= toMinutes(x.startTime) && now.minutes < toMinutes(x.endTime);
+                        const over = day === now.weekday && now.minutes >= toMinutes(x.endTime);
+                        return (
+                          <div key={x.id} className={d.cls} style={courseColor(x.course.code)}>
+                            <strong>{x.startTime}</strong>
+                            <span>{x.course.code}</span>
+                            <span>
+                              {x.room.building} {pick(locale, x.room.name, x.room.nameAr)}
+                            </span>
+                            {live ? <span>{m.today.inProgress}</span> : over ? <span>{m.today.finished}</span> : null}
                           </div>
-                          <div className={s.itemMeta}>
-                            {pick(locale, x.room.name, x.room.nameAr)} · {x.room.building} · {pick(locale, x.instructor.fullName, x.instructor.fullNameAr)}
-                          </div>
-                        </div>
-                        <div>
-                          {state === 'finished' ? (
-                            <span className={s.muted}>{m.today.finished}</span>
-                          ) : state === 'inProgress' ? (
-                            <Tag tone="info" icon={<Clock size={14} aria-hidden />}>
-                              {m.today.inProgress}
-                            </Tag>
-                          ) : (
-                            <span className={s.muted}>{fill(m.today.startsIn, { when: f.relative(Date.now() + (start - now.minutes) * 60_000) })}</span>
-                          )}
-                        </div>
-                      </div>
+                        );
+                      })}
                     </li>
                   );
                 })}
-              </ul>
+              </ol>
             )}
           </Panel>
         </div>
@@ -147,23 +179,20 @@ export default async function TodayPage() {
             {mine.heldPerCourse.length === 0 ? (
               <p className={s.muted}>{m.today.noAttendance}</p>
             ) : (
-              <div className={s.stackSm}>
+              <div className={d.courses}>
                 {mine.heldPerCourse.map((h) => {
                   const c = courseById.get(h.courseId);
                   const present = presentBy.get(h.courseId) ?? 0;
-                  const ratio = h.held ? present / h.held : 0;
                   return (
-                    <div key={h.courseId}>
-                      <div className={s.spread}>
-                        <span className={s.small}>{c ? `${c.code} · ${pick(locale, c.title, c.titleAr)}` : h.courseId}</span>
-                        <span className={s.muted}>{fill(m.today.ofHeld, { present, held: h.held })}</span>
+                    <div key={h.courseId} className={d.course} style={courseColor(c?.code)}>
+                      <div>
+                        <span className={s.itemTitle}>{c ? pick(locale, c.title, c.titleAr) : h.courseId}</span>
+                        <span className={s.itemMeta}>
+                          {c?.code} · {fill(m.today.ofHeld, { present, held: h.held })}
+                        </span>
                       </div>
-                      <div className={s.meter} style={{ marginBlockStart: 6 }}>
-                        <div className={s.meterTrack} role="img" aria-label={f.percent(ratio)}>
-                          <div className={s.meterFill} style={{ width: `${Math.round(ratio * 100)}%` }} />
-                        </div>
-                        <span className={s.meterValue}>{f.percent(ratio)}</span>
-                      </div>
+                      <strong className={d.rate}>{f.percent(h.held ? present / h.held : 0)}</strong>
+                      <AttendanceDots records={mine.records.filter((r) => r.courseId === h.courseId)} held={h.held} />
                     </div>
                   );
                 })}
