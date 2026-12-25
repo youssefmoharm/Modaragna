@@ -5,7 +5,7 @@ import { ACCOUNTS, useSession } from './helpers';
 const pages: [string, string[]][] = [
   [ACCOUNTS.student, ['/today', '/timetable', '/lectures', '/attendance', '/attendance/scan', '/ask']],
   [ACCOUNTS.instructor, ['/teaching', '/lectures', '/requests', '/lab-access']],
-  [ACCOUNTS.facility, ['/twin', '/energy', '/reports']],
+  [ACCOUNTS.facility, ['/twin', '/energy', '/reports', '/rooms', '/rooms?view=use']],
   [ACCOUNTS.ta, ['/timetable', '/lab-access']],
   [ACCOUNTS.administrator, ['/users', '/departments', '/courses', '/campus', '/equipment', '/requests', '/lab-access', '/incidents']],
   [ACCOUNTS.it, ['/incidents', '/lab-access', '/users', '/campus/cameras', '/equipment', '/audit', '/notifications', '/settings']],

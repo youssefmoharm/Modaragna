@@ -4,6 +4,7 @@ import { admin } from './ns/admin';
 import { auth } from './ns/auth';
 import { campus } from './ns/campus';
 import { core } from './ns/core';
+import { insight } from './ns/insight';
 import { instructor } from './ns/instructor';
 import { labs } from './ns/labs';
 import { org } from './ns/org';
@@ -18,6 +19,7 @@ export const ar: Messages = {
   ...auth.ar,
   ...campus.ar,
   ...core.ar,
+  ...insight.ar,
   ...instructor.ar,
   ...labs.ar,
   ...org.ar,

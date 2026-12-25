@@ -35,6 +35,8 @@ export const PERMISSIONS = {
   /* Room change and reservation requests: teaching staff ask, the administrator decides. */
   'requests.submit': ['instructor', 'teaching_assistant'],
   'requests.review': ['administrator'],
+  /* Room utilisation and room-level forecasts (phase 4). Headcounts only, never names. */
+  'rooms.insight': ['administrator', 'facility_manager'],
   /* Laboratory access (phase 3). Door events are simulated until hardware is integrated. */
   'labaccess.attempt': ['instructor', 'teaching_assistant'],
   'labaccess.request': ['instructor'],
