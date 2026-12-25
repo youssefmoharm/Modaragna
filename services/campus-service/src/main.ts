@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { buildingInput, cameraInput, equipmentInput, spaceEquipmentInput, spaceInput } from '@modaragna/contracts';
 import { badRequest, conflict, createService, HttpError, loadConfig, notFound, start, type ServiceContext, type Sql } from '@modaragna/service-kit';
 
+import { labAccessRoutes } from './lab-access.js';
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const simulate = () => process.env.SIMULATE_EXTERNALS !== 'false';
 
@@ -190,6 +192,9 @@ export async function buildApp() {
         attendanceRecords: att.records,
       });
     }
+    const [access] = await sql`select count(*)::int as n from lab_access_attempts where space_id = ${id}`;
+    if ((access?.n as number) > 0)
+      throw conflict('space_has_access_history', 'This laboratory has a record of access attempts, which is kept. Mark it unavailable instead.', { attempts: access!.n });
     const cams = await sql`select id from cameras where space_id = ${id}`;
     await sql`delete from spaces where id = ${id}`;
     for (const c of cams) await call('externals', `/internal/cameras/${c.id}`, { method: 'DELETE' }).catch(() => {});
@@ -306,6 +311,8 @@ export async function buildApp() {
 
   /* ---------------- ICampus for other services ---------------- */
   internal(ctx, spaceSelect);
+  labAccessRoutes(ctx);
+
   return ctx;
 }
 

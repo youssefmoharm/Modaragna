@@ -158,6 +158,8 @@ export const NOTIFICATION_TYPES = [
   'occupancy_forecast_high',
   'timetable_change',
   'room_request',
+  'lab_access_alert',
+  'lab_access_grant',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const NOTIFICATION_RETENTION_DAYS = 30;
@@ -203,9 +205,41 @@ export const ATTENDANCE_FAILURES = [
 /** Which notification types each role can receive (drives the settings page, FR 12.3). */
 export const NOTIFICATION_TYPES_BY_ROLE: Record<(typeof ROLES)[number], readonly NotificationType[]> = {
   student: ['timetable_change'],
-  instructor: ['minutes_ready', 'timetable_change', 'room_request'],
-  teaching_assistant: ['timetable_change', 'room_request'],
-  administrator: ['occupancy_forecast_high', 'room_request'],
+  instructor: ['minutes_ready', 'timetable_change', 'room_request', 'lab_access_grant'],
+  teaching_assistant: ['timetable_change', 'room_request', 'lab_access_grant'],
+  administrator: ['occupancy_forecast_high', 'room_request', 'lab_access_grant'],
   facility_manager: ['energy_recommendation', 'occupancy_forecast_high'],
-  it_administrator: ['camera_offline'],
+  it_administrator: ['camera_offline', 'lab_access_alert'],
 };
+
+/* ---------- laboratory access (smart campus phase 3) ---------- */
+export const LAB_DENIAL_RULES = ['inactive_account', 'lab_unavailable', 'outside_hours', 'ta_needs_grant', 'other_department', 'role_not_permitted'] as const;
+export const labPolicyInput = z
+  .object({
+    accessDays: z.array(z.enum(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'])).min(1).max(7),
+    openTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time_format'),
+    closeTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$|^24:00$/, 'time_format'),
+  })
+  .refine((p) => p.openTime < p.closeTime, { message: 'end_before_start', path: ['closeTime'] });
+export const labGrantInput = z
+  .object({
+    spaceId: uuid,
+    userId: uuid,
+    reason: z.string().trim().min(5, 'reason_required').max(1000),
+    validFrom: z.iso.datetime({ offset: true }).optional().nullable(),
+    /** Leave empty for permanent access. */
+    validUntil: z.iso.datetime({ offset: true }).optional().nullable(),
+  })
+  .refine((g) => !g.validUntil || !g.validFrom || g.validUntil > g.validFrom, { message: 'end_before_start', path: ['validUntil'] });
+export const labGrantRequestInput = z.object({ spaceId: uuid, reason: z.string().trim().min(10, 'reason_required').max(1000) });
+export const labGrantDecisionInput = z.discriminatedUnion('decision', [
+  z.object({ decision: z.literal('approve'), validUntil: z.iso.datetime({ offset: true }).optional().nullable(), note: z.string().trim().max(1000).optional().nullable() }),
+  z.object({ decision: z.literal('reject'), note: z.string().trim().min(5, 'reason_required').max(1000) }),
+]);
+export const incidentActionInput = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('note'), text: z.string().trim().min(3).max(2000) }),
+  z.object({ action: z.literal('acknowledged'), text: z.string().trim().max(2000).optional().nullable() }),
+  z.object({ action: z.literal('investigating'), text: z.string().trim().max(2000).optional().nullable() }),
+  z.object({ action: z.literal('resolved'), text: z.string().trim().min(5, 'reason_required').max(2000) }),
+  z.object({ action: z.literal('reopened'), text: z.string().trim().max(2000).optional().nullable() }),
+]);
