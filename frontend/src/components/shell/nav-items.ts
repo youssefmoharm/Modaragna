@@ -4,7 +4,10 @@ import type { Messages } from '@/i18n/en';
 export type NavKey = keyof Messages['nav'];
 export type NavGroup = { label: NavKey; items: { href: string; label: NavKey; icon: string }[] };
 
-/** What each role sees in the navigation. Access itself is enforced by the services. */
+/**
+ * What each role sees in the navigation. Access itself is enforced by the services.
+ * On phones the first five items become the tab bar, so everyday screens come first.
+ */
 export function navFor(role: Role): NavGroup[] {
   const account: NavGroup = {
     label: 'groupAccount',
@@ -64,15 +67,15 @@ export function navFor(role: Role): NavGroup[] {
           label: 'groupCampus',
           items: [
             { href: '/dashboard', label: 'dashboard', icon: 'gauge' },
-            { href: '/assistant', label: 'assistant', icon: 'message' },
-            { href: '/patterns', label: 'patterns', icon: 'activity' },
             { href: '/twin', label: 'twin', icon: 'map' },
             { href: '/timetable', label: 'timetable', icon: 'calendar' },
             { href: '/requests', label: 'requests', icon: 'inbox' },
-            { href: '/lab-access', label: 'labAccess', icon: 'flask' },
             { href: '/incidents', label: 'incidents', icon: 'siren' },
+            { href: '/lab-access', label: 'labAccess', icon: 'flask' },
             { href: '/rooms', label: 'roomInsight', icon: 'chart' },
             { href: '/maintenance', label: 'maintenance', icon: 'hammer' },
+            { href: '/assistant', label: 'assistant', icon: 'message' },
+            { href: '/patterns', label: 'patterns', icon: 'activity' },
             { href: '/reports', label: 'reports', icon: 'file' },
           ],
         },
@@ -109,8 +112,6 @@ export function navFor(role: Role): NavGroup[] {
           label: 'groupIt',
           items: [
             { href: '/dashboard', label: 'dashboard', icon: 'gauge' },
-            { href: '/assistant', label: 'assistant', icon: 'message' },
-            { href: '/patterns', label: 'patterns', icon: 'activity' },
             { href: '/incidents', label: 'incidents', icon: 'siren' },
             { href: '/maintenance', label: 'maintenance', icon: 'hammer' },
             { href: '/lab-access', label: 'labAccess', icon: 'flask' },
@@ -118,6 +119,8 @@ export function navFor(role: Role): NavGroup[] {
             { href: '/equipment', label: 'equipment', icon: 'wrench' },
             { href: '/users', label: 'users', icon: 'users' },
             { href: '/audit', label: 'audit', icon: 'shield' },
+            { href: '/assistant', label: 'assistant', icon: 'message' },
+            { href: '/patterns', label: 'patterns', icon: 'activity' },
             { href: '/reports', label: 'reports', icon: 'file' },
           ],
         },

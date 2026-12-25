@@ -30,7 +30,8 @@ export default async function PatternsPage() {
   const n = (x: number) => f.number(x);
 
   const block = (id: string, title: string, rule: string, count: number, empty: string, head: string[], rows: ReactNode[][], link?: { href: string; label: string }) => (
-    <Panel id={id} title={<>{title} {count ? <Tag tone="warn">{n(count)}</Tag> : <Tag tone="ok">0</Tag>}</>} description={rule}
+    <Panel id={id} description={rule} flush={count > 0}
+      title={<span className={s.row}>{title} {count ? <Tag tone="warn">{n(count)}</Tag> : <Tag tone="ok">{n(0)}</Tag>}</span>}
       actions={link && count ? <Link href={link.href}>{link.label}</Link> : undefined}>
       {count ? (
         <div className={ui.tableWrap} tabIndex={0}>
@@ -54,7 +55,7 @@ export default async function PatternsPage() {
           </table>
         </div>
       ) : (
-        <p>{empty}</p>
+        <p className={s.muted}>{empty}</p>
       )}
     </Panel>
   );

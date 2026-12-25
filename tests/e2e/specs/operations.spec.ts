@@ -31,8 +31,9 @@ test('an instructor reports a fault, IT works on it and resolves it, and the rep
   await it.getByRole('dialog').getByRole('button', { name: 'Resolve' }).click();
   await expect(it.getByRole('row').filter({ hasText: title })).toHaveCount(0);
 
-  const notes = await (await ins.request.get('/api/notifications')).json();
-  expect(JSON.stringify(notes)).toContain('Recalibrated the touch layer');
+  // While the dialog closes, the table behind it is hidden from getByRole, so the check above can pass
+  // before the service has answered. Give the notification a moment to arrive.
+  await expect.poll(async () => (await ins.request.get('/api/notifications')).text()).toContain('Recalibrated the touch layer');
 });
 
 test('the administrator asks the assistant, and each answer shows its source', async ({ page }) => {

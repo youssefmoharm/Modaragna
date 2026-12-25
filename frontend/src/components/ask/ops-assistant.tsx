@@ -76,23 +76,23 @@ export function OpsAssistant() {
         <p className={s.question} dir="auto">{x.question}</p>
         {x.status === 'forbidden' ? <Notice tone="warn">{text}</Notice> : <p className={s.answerText}>{text}</p>}
         {x.status === 'not_understood' ? (
-          <ul>
+          <ul className={s.examples}>
             {x.suggestions.map((i) => (
               <li key={i}>
-                <Button variant="ghost" size="small" onClick={() => void ask(a[`ex_${i}`])} disabled={busy}>
+                <button type="button" className={s.example} disabled={busy} onClick={() => void ask(a[`ex_${i}`])}>
                   {a[`ex_${i}`]}
-                </Button>
+                </button>
               </li>
             ))}
           </ul>
         ) : null}
         {x.status === 'needs_detail' && x.rows.length ? (
-          <ul>
+          <ul className={s.examples}>
             {x.rows.map((r, i) => (
               <li key={i}>
-                <Button variant="ghost" size="small" disabled={busy} onClick={() => void ask(fill(a.altFor, { name: cell(r, 'person', 'text') }))}>
+                <button type="button" className={s.example} disabled={busy} onClick={() => void ask(fill(a.altFor, { name: cell(r, 'person', 'text') }))}>
                   {cell(r, 'person', 'text')}
-                </Button>
+                </button>
               </li>
             ))}
           </ul>
@@ -174,13 +174,13 @@ export function OpsAssistant() {
         {answers.map(view)}
       </div>
       <div className={s.main}>
-        <Panel title={a.examples}>
-          <ul className={s.history}>
+        <Panel title={a.examples} flush>
+          <ul className={s.examples}>
             {INTENTS.map((i) => (
               <li key={i}>
-                <Button variant="ghost" size="small" onClick={() => void ask(a[`ex_${i}`])} disabled={busy}>
+                <button type="button" className={s.example} disabled={busy} onClick={() => void ask(a[`ex_${i}`])}>
                   {a[`ex_${i}`]}
-                </Button>
+                </button>
               </li>
             ))}
           </ul>
