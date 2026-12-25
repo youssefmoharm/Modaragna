@@ -68,6 +68,7 @@ export function internalRoutes(ctx: ServiceContext<UserConfig>) {
     if (!u) throw notFound('user');
     return { user: u };
   });
+  app.get('/internal/departments', guard, async () => ({ items: await sql`select id, code from departments` }));
   app.get<{ Params: { id: string } }>('/internal/departments/:id', guard, async (req) => {
     const id = ctx.parse(z.uuid(), req.params.id);
     const [d] = await sql`select id, code, name, name_ar from departments where id = ${id}`;

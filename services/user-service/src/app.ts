@@ -1,4 +1,5 @@
 import rateLimit from '@fastify/rate-limit';
+import { simulateExternals, transcriptionConfigured, type Platform } from '@modaragna/contracts';
 import { createService, every } from '@modaragna/service-kit';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -10,6 +11,8 @@ import { courseRoutes } from './routes/courses.js';
 import { departmentRoutes } from './routes/departments.js';
 import { auditRoutes } from './routes/audit.js';
 import { internalRoutes } from './routes/internal.js';
+import { importRoutes } from './routes/imports.js';
+import { sendWelcomeEmails } from './password-link.js';
 import { syncFromSis } from './sis.js';
 import { recordAudit } from './audit.js';
 
@@ -33,9 +36,14 @@ export async function buildApp(config: UserConfig, opts: { jobs?: boolean } = {}
   departmentRoutes(ctx);
   auditRoutes(ctx);
   internalRoutes(ctx);
+  importRoutes(ctx);
+  ctx.app.get('/platform', { preHandler: ctx.authenticate }, async (): Promise<Platform> => ({ simulated: simulateExternals(), transcription: transcriptionConfigured() }));
 
   if (opts.jobs !== false) {
-    every(ctx.sql, 'users.sis-sync', config.SIS_SYNC_MINUTES * 60, async () => {
+    // Imported accounts get their set-password link here, a few at a time.
+    every(ctx.sql, 'users.welcome', 60, () => sendWelcomeEmails(ctx), ctx.app.log);
+    // Live installations have no student information system connected: courses come from imports.
+    if (simulateExternals()) every(ctx.sql, 'users.sis-sync', config.SIS_SYNC_MINUTES * 60, async () => {
       const r = await syncFromSis(ctx);
       ctx.app.log.info(r, 'SIS sync finished');
     }, ctx.app.log, false);

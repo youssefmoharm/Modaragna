@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { notFound, forbidden, type ServiceContext } from '@modaragna/service-kit';
+import { simulateExternals } from '@modaragna/contracts';
+import { conflict, notFound, forbidden, type ServiceContext } from '@modaragna/service-kit';
 import { recordAudit } from '../audit.js';
 import type { UserConfig } from '../config.js';
 import { syncFromSis } from '../sis.js';
@@ -87,6 +88,7 @@ export function courseRoutes(ctx: ServiceContext<UserConfig>) {
 
   app.post('/sis/sync', { preHandler: ctx.requirePermission('courses.assign') }, async (req) => {
     const me = ctx.user(req);
+    if (!simulateExternals()) throw conflict('sis_not_connected', 'No student information system is connected. Import courses from a file instead.');
     const result = await syncFromSis(ctx);
     await recordAudit(sql, { userId: me.userId, action: 'sis_sync', result: 'success', detail: result, ip: req.ip });
     return result;

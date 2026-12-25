@@ -5,7 +5,8 @@
   "type": "module",
   "description": "End-to-end tests in a real browser against a running, seeded stack (BASE_URL).",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:live": "playwright test -c live/playwright.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.11.0",

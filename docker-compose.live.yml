@@ -1,0 +1,34 @@
+# Live installation: added on top of docker-compose.yml. `node scripts/setup-env.mjs --live ...` sets
+# COMPOSE_FILE in .env, so every plain `docker compose` command on the server uses both files.
+#
+# Nothing here is simulated: the simulator and the demo mailbox do not run, and the demo loader refuses to.
+
+services:
+  externals: { profiles: [demo-only] }
+  mail: { profiles: [demo-only] }
+
+  gateway:
+    ports:
+      # Browsers that support HTTP/3 use it.
+      - "${GATEWAY_TLS_PORT:-443}:443/udp"
+
+  # Every night: one database dump and one archive of the recordings, in ./backup on the server.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint: ["sh", "/scripts/backup-loop.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run scripts/setup-env.mjs}
+      PGDATABASE: modaragna
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-1}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./infra/backup:/scripts:ro
+      - ./backup:/backup
+      - recordings:/recordings:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]

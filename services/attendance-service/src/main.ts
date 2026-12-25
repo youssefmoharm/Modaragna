@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { z } from 'zod';
-import { correctionRequest, submitQrRequest, type Role } from '@modaragna/contracts';
+import { simulateExternals, correctionRequest, submitQrRequest, type Role } from '@modaragna/contracts';
 import { badRequest, conflict, createService, every, forbidden, loadConfig, notFound, start, type ServiceContext } from '@modaragna/service-kit';
 import { checkCode, codeFor, newSecret } from './qr.js';
 import { matchFace } from './faces.js';
@@ -34,7 +34,8 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
 
   /** Opens an occurrence; the method depends on whether the room has an active attendance camera (FR 15.3, 15.5). */
   async function openOccurrence(s: Session, date: string, adHoc = false, now = new Date()) {
-    const cams = await camerasIn(s.roomId);
+    // There is no real face recognition yet, so a live installation always takes attendance with the QR code.
+    const cams = simulateExternals() ? await camerasIn(s.roomId) : [];
     const method = cams.length ? 'face_recognition' : 'qr_code';
     const startsAt = adHoc ? now : instant(date, s.startMin);
     const endsAt = adHoc ? new Date(now.getTime() + (s.endMin - s.startMin) * 60_000) : instant(date, s.endMin);
@@ -287,7 +288,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
 
   if (opts.jobs !== false) {
     every(sql, 'attendance.schedule', 30, () => scheduleCycle(), app.log);
-    every(sql, 'attendance.faces', 60, faceCycle, app.log, false);
+    if (simulateExternals()) every(sql, 'attendance.faces', 60, faceCycle, app.log, false);
   }
   return Object.assign(ctx, { scheduleCycle, faceCycle, openOccurrence });
 }

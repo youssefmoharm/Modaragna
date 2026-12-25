@@ -18,7 +18,7 @@ type AttemptResult = { attempt: { decision: 'allowed' | 'denied'; rule: Rule } }
 const GRANT_HELPS: Rule[] = ['other_department', 'ta_needs_grant', 'role_not_permitted'];
 
 /** Instructors and teaching assistants: which labs they may enter now and why. */
-export function MyLabs({ labs, canRequest }: { labs: Lab[]; canRequest: boolean }) {
+export function MyLabs({ labs, canRequest, simulated }: { labs: Lab[]; canRequest: boolean; simulated: boolean }) {
   const { m } = useI18n();
   const [asking, setAsking] = useState<Lab | null>(null);
   if (!labs.length) return <Empty icon={<FlaskConical size={28} aria-hidden />} title={m.labs.noLabs} />;
@@ -27,7 +27,7 @@ export function MyLabs({ labs, canRequest }: { labs: Lab[]; canRequest: boolean 
       <ul className={s.grid} style={{ listStyle: 'none', padding: 0, margin: 0 }}>
         {labs.map((l) => (
           <li key={l.id}>
-            <LabCard lab={l} canRequest={canRequest} onAsk={() => setAsking(l)} />
+            <LabCard lab={l} canRequest={canRequest} simulated={simulated} onAsk={() => setAsking(l)} />
           </li>
         ))}
       </ul>
@@ -36,7 +36,7 @@ export function MyLabs({ labs, canRequest }: { labs: Lab[]; canRequest: boolean 
   );
 }
 
-function LabCard({ lab: l, canRequest, onAsk }: { lab: Lab; canRequest: boolean; onAsk: () => void }) {
+function LabCard({ lab: l, canRequest, simulated, onAsk }: { lab: Lab; canRequest: boolean; simulated: boolean; onAsk: () => void }) {
   const { m, f } = useI18n();
   const t = useLabText();
   const router = useRouter();
@@ -89,9 +89,11 @@ function LabCard({ lab: l, canRequest, onAsk }: { lab: Lab; canRequest: boolean;
         </Notice>
       ) : null}
       <div className={s.row}>
-        <Button size="small" busy={busy} onClick={tryEntry} title={m.labs.tryEntryHint}>
-          {m.labs.tryEntry}
-        </Button>
+        {simulated ? (
+          <Button size="small" busy={busy} onClick={tryEntry} title={m.labs.tryEntryHint}>
+            {m.labs.tryEntry}
+          </Button>
+        ) : null}
         {canRequest && !open && !active && l.now && l.now.decision === 'denied' && GRANT_HELPS.includes(l.now.rule) ? (
           <Button size="small" variant="ghost" onClick={onAsk}>
             {m.labs.requestAccess}
