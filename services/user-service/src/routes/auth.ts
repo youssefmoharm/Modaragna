@@ -68,7 +68,7 @@ export function authRoutes(ctx: ServiceContext<UserConfig>, keys: Keys) {
   /* FR 1.1, 1.2 — sign in, lock after 5 failures for 15 minutes */
   app.post(
     '/auth/login',
-    { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    { config: { rateLimit: { max: config.SIGN_IN_PER_MINUTE, timeWindow: '1 minute' } } },
     async (req, reply) => {
       const body = ctx.parse(loginRequest, req.body);
       const [user] = (await sql`
@@ -165,10 +165,13 @@ export function authRoutes(ctx: ServiceContext<UserConfig>, keys: Keys) {
   });
 
   /* FR 1.3 — reset by emailed link. Always answers the same way, so it cannot reveal which emails exist. */
-  app.post('/auth/password-reset', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.post('/auth/password-reset', { config: { rateLimit: { max: Math.ceil(config.SIGN_IN_PER_MINUTE / 4), timeWindow: '1 minute' } } }, async (req, reply) => {
     const { email } = ctx.parse(resetRequest, req.body);
-    const [user] = await sql`select id, locale from users where email = ${email} and active`;
-    if (user) {
+    const [user] = await sql`
+      select id, locale, (select count(*)::int from password_resets r where r.user_id = u.id and r.created_at > now() - interval '15 minutes') as recent
+      from users u where email = ${email} and active`;
+    // At most three links in 15 minutes, so nobody can flood someone else's mailbox.
+    if (user && Number(user.recent) < 3) {
       await sendPasswordLink(ctx, { id: String(user.id), email, locale: user.locale as string }, 'reset');
       await recordAudit(sql, { userId: String(user.id), action: 'password_reset_requested', result: 'success', ip: req.ip });
     }

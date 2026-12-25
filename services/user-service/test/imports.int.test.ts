@@ -104,6 +104,15 @@ describe.skipIf(!hasDb)('Imports with a real database', () => {
     await ctx.sql`delete from users where full_name = 'Late'`;
   });
 
+  it('lets a whole class sign in from one campus address, and limits reset emails per person', async () => {
+    const many = await Promise.all(Array.from({ length: 30 }, () => ctx.app.inject({ method: 'POST', url: '/auth/login', payload: { email: 'nobody@test.edu', password: 'wrong-pass-1' } })));
+    expect(new Set(many.map((r) => r.statusCode))).toEqual(new Set([401]));
+    const links = async () => Number((await ctx.sql`select count(*)::int as n from password_resets r join users u on u.id = r.user_id where u.email = 'it@test.edu'`)[0]!.n);
+    for (let i = 0; i < 5; i++)
+      expect((await ctx.app.inject({ method: 'POST', url: '/auth/password-reset', payload: { email: 'it@test.edu' } })).statusCode).toBe(202);
+    expect(await links()).toBe(3);
+  });
+
   it('updates on a second import and never clears a value with an empty cell', async () => {
     const res = await post('admin', '/imports/people', { csv: 'email,full_name,role,student_number\ns1@test.edu,Sara Adel Hassan,student,\ns2@test.edu,"Ali, Omar",student,2026002', apply: true });
     expect(res.json().counts).toEqual({ create: 0, update: 1, unchanged: 1 });

@@ -14,7 +14,7 @@
 ![WCAG 2.1 AA](https://img.shields.io/badge/WCAG-2.1%20AA-276b4d)
 ![English and Arabic](https://img.shields.io/badge/i18n-EN%20%7C%20AR%20(RTL)-13294b)
 
-[Quick start](#quick-start-docker) · [Features](#what-it-does) · [Architecture](#architecture) · [Development](#development) · [Guides](#guides)
+[Quick start](#quick-start-demo-docker) · [Features](#what-it-does) · [Architecture](#architecture) · [Development](#development) · [Guides](#guides)
 
 </div>
 
@@ -44,11 +44,17 @@ administrator), each with its own home screen and menu, in English or Arabic wit
 - **Timetable, reports and administration.** Room and instructor clash checks, "what if" simulations,
   CSV and PDF reports, user and role management, and an append-only audit log.
 
-> **Demo status.** The student information system, the photo portal and the camera feeds are
-> **simulated** and labelled as such in the interface. Lecture minutes use a built-in extractive generator
-> until AI keys are added. See [docs/limitations.md](docs/limitations.md).
+> **Demo or live.** The demo simulates the student information system, the photo portal and the camera
+> feeds, and labels that data. A live installation simulates nothing: you import your own people, courses
+> and rooms, and connect your own people counters. Lecture minutes use a built-in extractive generator until
+> AI keys are added. See [docs/limitations.md](docs/limitations.md).
 
-## Quick start (Docker)
+## Install for real use
+
+`node scripts/setup-env.mjs --live …` prepares a server with HTTPS, your mail server and nightly backups.
+Follow [docs/deployment.md](docs/deployment.md#2-install-it-for-real-use).
+
+## Quick start (demo, Docker)
 
 You need Docker with Compose v2.
 
@@ -139,7 +145,7 @@ Diagrams are in [`diagrams/`](diagrams/), requirements and Scrum documents in [`
 
 ## Quality
 
-- **166 unit and integration tests** across 16 packages, run against a real database.
+- **191 unit and integration tests** across 16 packages, run against a real database.
 - **53 browser tests**: sign-in for every role, QR attendance, account management, a phone layout, and a
   WCAG 2.1 AA scan of every role's screens in English and Arabic.
 - Requirement-by-requirement coverage, and how each was verified, is in

@@ -3,8 +3,18 @@
 Modaragna ships as a Docker Compose stack: 13 services and the simulators, the web app, PostgreSQL 16,
 Mailpit and a Caddy gateway. The same images run a demo on a laptop and a single-server deployment.
 
-> **Status.** This is a demo build. The SIS, the photo portal and the camera feeds are simulated. Read
-> [limitations.md](limitations.md) before putting real users on it.
+There are two ways to run it, and one setting separates them:
+
+| | Demo | Live |
+|---|---|---|
+| `SIMULATE_EXTERNALS` | `true` | `false` |
+| People, courses, rooms | made-up demo data | your own, from CSV files or typed in |
+| People counts | simulated cameras | your own counting devices; no device, no number |
+| Attendance | simulated face recognition and QR codes | QR codes, and corrections by the instructor |
+| Email | caught by Mailpit, nothing is sent | your mail server |
+| Backups | none | every night |
+
+Read [limitations.md](limitations.md) before putting real users on it.
 
 ## 1. Run the demo
 
@@ -21,73 +31,101 @@ The gateway is the only container that publishes a port to the network. Postgres
 on the internal Compose network; Mailpit is bound to `127.0.0.1`. The gateway also refuses every
 `/api/<service>/internal/…` route, which is reserved for service-to-service calls.
 
-## 2. Move to a real server
+## 2. Install it for real use
 
-On a Linux host with Docker and a DNS name pointing at it:
+You need:
 
-1. **Secrets.** Run `node scripts/setup-env.mjs` on the server so the keys are generated there. Never
-   copy a development `.env` to production, and keep `.env` readable only by the deploying user
-   (`chmod 600 .env`).
-2. **HTTPS.** In `.env` set:
-   ```sh
-   SITE_ADDRESS=campus.example.edu      # Caddy obtains and renews the certificate itself
-   GATEWAY_PORT=80
-   GATEWAY_TLS_PORT=443
-   PUBLIC_APP_URL_DOCKER=https://campus.example.edu
-   COOKIE_SECURE=true
-   ```
-   Caddy redirects HTTP to HTTPS and sends HSTS.
-3. **Hide the demo.** Set `DEMO_ACCOUNTS=false` and do not load the demo data. Create the first IT
-   administrator (below); they create everyone else from the Users screen, and each person gets a
-   welcome email with a link to set their own password.
-4. **Email.** Point `SMTP_HOST_DOCKER`, `SMTP_PORT_DOCKER`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`
-   and `MAIL_FROM` at the university's mail relay, and remove the `mail` service or leave it unused.
-5. **Real integrations.** Set `SIMULATE_EXTERNALS=false` only once real SIS, portal and camera adapters
-   exist (see limitations). AI keys are optional: [ai/README.md](../ai/README.md).
-6. Start it: `docker compose up -d --build --wait`.
+- a Linux server with Docker and Compose v2, 2 CPU cores, 4 GB of memory and disk for the recordings;
+- a domain name that points at the server, with ports 80 and 443 open;
+- an account on a mail server, because people set their passwords from an emailed link.
 
-### First administrator
-
-With the demo off there is no account to sign in with. Create one IT administrator, with no password:
+On the server:
 
 ```sh
-docker compose run --rm seed --first-admin it.office@university.edu "Full Name"
+git clone <this repository> modaragna && cd modaragna
+read -rs SMTP_PASSWORD && export SMTP_PASSWORD      # type the mail password; it is not shown or logged
+node scripts/setup-env.mjs --live --domain campus.example.edu \
+  --smtp-host smtp.example.edu --smtp-port 587 --smtp-user modaragna \
+  --mail-from "Modaragna <no-reply@example.edu>"
+docker compose up -d --build --wait
+docker compose run --rm seed --first-admin registrar@example.edu "Full Name"
 ```
 
-That person opens the site, chooses **Forgot password** and sets a password from the emailed link, so
-no password is ever typed into a terminal. They then create everyone else from the Users screen.
+`setup-env.mjs` needs Node 22. It generates the secrets on the server, turns the simulators and demo
+accounts off, and adds `docker-compose.live.yml` to every later `docker compose` command through
+`COMPOSE_FILE`. It refuses to overwrite a live `.env`: new secrets would lock the services out of the
+database. Keep a copy of `.env` somewhere safe and private; a backup cannot be used without the
+server's setup, and never commit it.
+
+The last command prints a link that works once, within 24 hours, for the first administrator to choose
+a password. Demo data and `--reset` are refused on a live installation. Caddy obtains and renews the
+HTTPS certificate itself.
+
+### Load your data
+
+The administrator's dashboard lists what is still missing until each step has data. The order matters,
+because later files refer to earlier ones:
+
+1. **Departments**: type them in.
+2. **Rooms** (Campus → Import rooms), **people** (Users → Import people), then **courses and class lists**
+   (Courses → Import courses).
+3. **Timetable**: add the weekly classes.
+
+Every import takes a CSV file saved from Excel or Google Sheets, up to 20,000 rows. It first shows what
+would change and which lines have a problem. Nothing is saved until you confirm, and lines with a problem
+are skipped. Importing the same file again changes nothing, and an empty cell never clears a value.
+
+| File | Required columns | Optional columns |
+|---|---|---|
+| Rooms | `building_code`, `name`, `kind`, `floor`, `capacity` | `name_ar`, `area_type`, `department`, `restricted`; for a new building's first row `building_name`, `building_name_ar`, `latitude`, `longitude` |
+| People | `email`, `full_name`, `role` | `full_name_ar`, `student_number`, `department` |
+| Courses | `course_code`, `course_title`, `term` | `course_title_ar`, `student_number`, `instructor_email` |
+
+The courses file has one row per student in a course. New people get a welcome email with a link to set
+their password, 50 emails a minute. An import never changes the role of an existing account.
+
+### Connect people counters
+
+Any device or software that can send a web request can report how many people are in a shared area:
+
+1. On the Cameras screen, register a counter for the area and choose **Create key**. The key is shown once.
+2. Send the number every minute:
+
+```sh
+curl -X POST https://campus.example.edu/api/occupancy/counters/report \
+  -H "Authorization: Bearer <key>" -H "Content-Type: application/json" -d '{"people": 12}'
+```
+
+Only the number is accepted, never an image. An area with several counters gets their sum. If a counter
+is silent for 3 minutes its area shows no number, and IT is alerted after 10 minutes.
+
+### Rehearse it first
+
+`--domain localhost` installs the live setup on one machine with a certificate made by Caddy.
+`pnpm --filter @modaragna/e2e run test:live` then walks through the first sign-in, the imports, QR
+attendance and a people counter; the settings are described in `tests/e2e/live/playwright.config.ts`.
 
 ## 3. Backups and restore
 
-Requirement NFR: restore within 4 hours, lose at most 24 hours of data. Two things hold state:
+A live installation writes a backup to `./backup` on the server every night at 01:00 UTC
+(`BACKUP_HOUR_UTC`) and keeps 14 days (`BACKUP_KEEP_DAYS`): one file with every service's data and one
+with the lecture recordings. Take one by hand with `docker compose exec backup sh /scripts/backup.sh`.
+`docker compose logs backup` shows a line for each run and `BACKUP FAILED` when one did not finish.
 
-| What | Where |
-|---|---|
-| All service data, the audit log included | Postgres volume `pgdata` |
-| Lecture recordings | volume `recordings` |
+**Copy the folder to another machine every day.** A backup on the same disk does not survive that disk.
+The files hold personal data, so store them encrypted.
 
-A nightly job that meets the 24-hour target:
-
-```sh
-# Database: a consistent logical dump of every schema
-docker compose exec -T db pg_dump -U postgres -Fc modaragna > backup/modaragna-$(date +%F).dump
-# Recordings
-docker run --rm -v modaragna_recordings:/data:ro -v "$PWD/backup":/backup alpine \
-  tar czf /backup/recordings-$(date +%F).tgz -C /data .
-```
-
-Copy both files off the server and keep at least 14 days. To restore onto a fresh stack:
+To restore, on the same server or on a new one with this repository and the saved `.env`:
 
 ```sh
-docker compose up -d db --wait
-docker compose exec -T db pg_restore -U postgres -d modaragna --clean --if-exists < backup/modaragna-YYYY-MM-DD.dump
-docker run --rm -v modaragna_recordings:/data -v "$PWD/backup":/backup alpine \
-  tar xzf /backup/recordings-YYYY-MM-DD.tgz -C /data
-docker compose up -d --wait
+sh scripts/restore.sh backup/modaragna-<time>.dump backup/recordings-<time>.tgz
 ```
 
-These commands are the intended procedure; they have not yet been rehearsed end to end on this build.
-Rehearse a restore before relying on it.
+It asks for confirmation, stops the application, replaces **all** data and starts everything again. If
+the database file cannot be read to the end, the current data stays as it was. Both cases, onto an empty
+server and over existing data, were rehearsed with a small data set and took under 20 seconds each.
+Rehearse it again with your own data; the requirement is to be back within 4 hours and to lose at most
+24 hours of data.
 
 ## 4. Updating
 
@@ -97,7 +135,8 @@ docker compose up -d --build --wait
 ```
 
 Each service applies its own pending database migrations when it starts, inside its own schema.
-Migrations only move forward; take a backup before every update.
+Migrations only move forward; take a backup before every update:
+`docker compose exec backup sh /scripts/backup.sh`.
 
 ## 5. Operating it
 

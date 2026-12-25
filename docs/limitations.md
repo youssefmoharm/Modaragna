@@ -1,17 +1,23 @@
 # Known limitations
 
-What this build does not do yet, so nobody is surprised. It is a demo, intended to move to a real
-deployment later.
+What this build does not do yet, so nobody is surprised. "Demo" and "live" are the two ways to run it
+(see [deployment.md](deployment.md)); a live installation leaves a feature empty or off rather than
+inventing data for it.
 
 ## Simulated systems
 
-- **SIS, photo portal and cameras are simulated** (`services/externals-sim`). The interface labels
-  simulated data. Real adapters need the university's API access and camera hardware; switch
-  `SIMULATE_EXTERNALS` off only once they exist.
-- **Face recognition** compares simulated face signatures. A real model (and the consent and data
-  protection review that goes with it) is needed before using it with real students.
-- **People counting** uses simulated detections. A real detector must keep the same rule: only the count
-  leaves the camera service.
+- **The demo simulates the SIS, the photo portal and the cameras** (`services/externals-sim`) and labels
+  the data. A live installation does not run the simulator.
+- **Student information system.** There is no live connection yet; it needs the university's API access.
+  A live installation loads people, courses, enrolments and rooms from CSV files instead. The timetable
+  is typed in.
+- **Face recognition** compares simulated face signatures, so it is off in a live installation and
+  attendance uses the QR code. A real model needs a consent and data protection review first.
+- **People counting** has a real interface: a device sends its number with a private key. No device is
+  included, and none has been tried yet. Without one, shared areas show no number, and forecasts and
+  energy advice have nothing to work from.
+- **Laboratory doors.** Rules, grants and incidents are real, but no door reader is connected. The demo
+  can simulate an entry; a live installation cannot record one.
 
 ## AI
 
@@ -19,8 +25,8 @@ deployment later.
   and lecture questions are answered with the most relevant sentences rather than written answers. Both
   are labelled in the interface.
 - Without `OPENAI_API_KEY` or `ASR_URL` there is no real transcription. An instructor can attach their
-  own transcript to an upload; otherwise the minutes service uses a sample transcript and marks the
-  result as simulated.
+  own transcript to an upload. Without one, the demo uses a sample transcript marked as simulated, and a
+  live installation refuses the upload and asks for a transcript.
 - The hosted Whisper API accepts files up to 25 MB. Longer recordings need a self-hosted endpoint in
   `ASR_URL`.
 - The Claude and Whisper code paths have not been run against the real APIs in this environment, because
@@ -28,8 +34,8 @@ deployment later.
 
 ## Product
 
-- Light theme only.
 - CSV and PDF exports are written in English, even when the screen is in Arabic.
+- One server runs everything. There is no failover, and no monitoring beyond health checks and logs.
 - Timezone is one per campus (`CAMPUS_TZ`).
 
 ## Testing gaps
@@ -38,8 +44,9 @@ deployment later.
 - The twin service has no automated tests of its own; its status rules are tested in the shared contracts.
 - Timetable clash checks, energy screens and report exports were checked by hand only.
 - Coverage thresholds (70%) are configured per service but not yet enforced in CI.
-- The backup and restore procedure in [deployment.md](deployment.md) has not been rehearsed.
-- The CI workflow has not run on GitHub yet.
+- The live installation was rehearsed on one machine with a handful of accounts: not on a public server,
+  not with a certificate from a public authority, not with a real mail server, and not under load.
+- The rehearsal in `tests/e2e/live` is run by hand; CI runs the demo suite only.
 
 ## Repository setup (needs a repository owner)
 

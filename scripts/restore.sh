@@ -9,6 +9,11 @@ if [ "${CONFIRM:-}" != "replace" ]; then
   read -r answer
   [ "$answer" = "replace" ] || { echo "Nothing was changed."; exit 1; }
 fi
+failed() {
+  echo "The restore did not finish. The application is still stopped, so nothing new is being saved." >&2
+  echo "The error is above. Fix it and run this again, or start with the data as it is now: docker compose up -d --wait" >&2
+}
+trap '[ $? -eq 0 ] || failed' EXIT
 # Everything that could write is stopped; only the database runs during the restore.
 docker compose stop
 docker compose up -d --wait db
