@@ -11,14 +11,51 @@ import {
 import { recommend, type CandidateRoom } from './recommend.js';
 import { campusToday } from './requests.js';
 
-type Space = CandidateRoom & { buildingName: string };
-type SessionRow = { id: string; courseId: string; roomId: string; weekday: string; startMin: number; endMin: number };
-type BookingRow = { id: string; roomId: string; courseId: string; onDate: string | Date; startMin: number; endMin: number; expectedSize: number };
-type History = { sessionId: string; roomId: string; heldOn: string; adHoc: boolean; present: number };
+export type Space = CandidateRoom & { buildingName: string };
+export type SessionRow = { id: string; courseId: string; roomId: string; weekday: string; startMin: number; endMin: number };
+export type BookingRow = { id: string; roomId: string; courseId: string; onDate: string | Date; startMin: number; endMin: number; expectedSize: number };
+export type History = { sessionId: string; roomId: string; heldOn: string; adHoc: boolean; present: number };
 type Course = { id: string; code: string; title: string; titleAr: string | null; enrolled: number };
 
 const ymd = (d: string | Date) => (d instanceof Date ? d.toISOString().slice(0, 10) : d);
 const teachingRoom = (s: Space) => s.kind === 'classroom' || s.kind === 'laboratory';
+
+
+/** Booked share of the teaching day and seat fill per room, from weekly classes, bookings and headcounts in [from, to]. */
+export function roomUse(input: { rooms: Space[]; sessions: SessionRow[]; bookings: BookingRow[]; held: History[]; from: string; to: string }) {
+  const { rooms, sessions, bookings, held, from, to } = input;
+  const open = openMinutes(from, to);
+  const dates = datesBetween(from, to);
+  const booked = new Map<string, number>();
+  const add = (room: string, m: number) => booked.set(room, (booked.get(room) ?? 0) + m);
+  for (const d of dates) {
+    const wd = weekdayOf(d);
+    for (const s of sessions) if (s.weekday === wd) add(s.roomId, teachingOverlap(s.startMin, s.endMin));
+  }
+  for (const b of bookings) add(b.roomId, teachingOverlap(b.startMin, b.endMin));
+  const byRoom = new Map<string, number[]>();
+  for (const h of held) byRoom.set(h.roomId, [...(byRoom.get(h.roomId) ?? []), h.present]);
+
+  const items = rooms.map((r) => {
+    const heads = byRoom.get(r.id) ?? [];
+    const avg = heads.length ? heads.reduce((a, b) => a + b, 0) / heads.length : null;
+    const time = open ? (booked.get(r.id) ?? 0) / open : 0;
+    const fill = avg === null || !r.capacity ? null : avg / r.capacity;
+    return {
+      roomId: r.id, name: r.name, nameAr: r.nameAr, building: r.buildingCode, buildingId: r.buildingId, kind: r.kind, capacity: r.capacity,
+      status: r.status, departmentId: r.effectiveDepartmentId,
+      bookedHours: Math.round(((booked.get(r.id) ?? 0) / 60) * 10) / 10,
+      timePercent: Math.round(time * 1000) / 10,
+      classesHeld: heads.length,
+      averagePresent: avg === null ? null : Math.round(avg * 10) / 10,
+      peakPresent: heads.length ? Math.max(...heads) : null,
+      seatFillPercent: fill === null ? null : Math.round(fill * 1000) / 10,
+      underused: time < UNDERUSED_RATIO,
+      crowded: heads.some((h) => h > r.capacity) || (fill !== null && fill >= TIGHT_RATIO),
+    };
+  });
+  return items;
+}
 
 export function insightRoutes(ctx: ServiceContext) {
   const { app, sql, call } = ctx;
@@ -58,40 +95,11 @@ export function insightRoutes(ctx: ServiceContext) {
       bookingsBetween(from, to),
       history(from, to),
     ]);
-    const open = openMinutes(from, to);
-    const dates = datesBetween(from, to);
-    const booked = new Map<string, number>();
-    const add = (room: string, m: number) => booked.set(room, (booked.get(room) ?? 0) + m);
-    for (const d of dates) {
-      const wd = weekdayOf(d);
-      for (const s of sessions) if (s.weekday === wd) add(s.roomId, teachingOverlap(s.startMin, s.endMin));
-    }
-    for (const b of bookings) add(b.roomId, teachingOverlap(b.startMin, b.endMin));
-    const byRoom = new Map<string, number[]>();
-    for (const h of held) byRoom.set(h.roomId, [...(byRoom.get(h.roomId) ?? []), h.present]);
-
-    const items = rooms.map((r) => {
-      const heads = byRoom.get(r.id) ?? [];
-      const avg = heads.length ? heads.reduce((a, b) => a + b, 0) / heads.length : null;
-      const time = open ? (booked.get(r.id) ?? 0) / open : 0;
-      const fill = avg === null || !r.capacity ? null : avg / r.capacity;
-      return {
-        roomId: r.id, name: r.name, nameAr: r.nameAr, building: r.buildingCode, buildingId: r.buildingId, kind: r.kind, capacity: r.capacity,
-        status: r.status, departmentId: r.effectiveDepartmentId,
-        bookedHours: Math.round(((booked.get(r.id) ?? 0) / 60) * 10) / 10,
-        timePercent: Math.round(time * 1000) / 10,
-        classesHeld: heads.length,
-        averagePresent: avg === null ? null : Math.round(avg * 10) / 10,
-        peakPresent: heads.length ? Math.max(...heads) : null,
-        seatFillPercent: fill === null ? null : Math.round(fill * 1000) / 10,
-        underused: time < UNDERUSED_RATIO,
-        crowded: heads.some((h) => h > r.capacity) || (fill !== null && fill >= TIGHT_RATIO),
-      };
-    });
+    const items = roomUse({ rooms, sessions, bookings, held, from, to });
     items.sort((a, b) => b.timePercent - a.timePercent || a.name.localeCompare(b.name));
     return {
       from, to,
-      openHours: open / 60,
+      openHours: openMinutes(from, to) / 60,
       method: { teachingDay: [TEACHING_OPEN_MIN, TEACHING_CLOSE_MIN], days: TEACHING_DAYS, underusedBelow: UNDERUSED_RATIO * 100, tightFrom: TIGHT_RATIO * 100 },
       items,
     };
