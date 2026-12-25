@@ -207,7 +207,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
           )}
         </Panel>
         <div className={s.colsEven}>
-          <Panel title={t.peaks} description={t.peaksLead} id="peaks">
+          <Panel title={t.peaks} description={t.peaksLead} id="peaks" flush>
             {fc.peaks.length ? (
               <ol className={s.list}>
                 {fc.peaks.map((p) => (
@@ -223,7 +223,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
               <p className={s.muted}>{t.noData}</p>
             )}
           </Panel>
-          <Panel title={t.labs} description={t.labsLead} id="labs">
+          <Panel title={t.labs} description={t.labsLead} id="labs" flush>
             {fc.labs.length ? (
               <ul className={s.list}>
                 {fc.labs.map((l) => (
