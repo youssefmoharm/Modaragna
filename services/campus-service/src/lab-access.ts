@@ -335,14 +335,16 @@ export function labAccessRoutes(ctx: ServiceContext) {
     return { incident: row };
   });
 
-  /* Counts for dashboards (phase 5) and the IT home page. */
-  app.get('/internal/lab-access/summary', { preHandler: ctx.requireService }, async () => {
+  /* Counts for the incidents page, dashboards (phase 5) and the IT home page. */
+  const summary = async () => {
     const [s] = await sql`
       select
         (select count(*)::int from lab_incidents where status <> 'resolved') as open_incidents,
         (select count(*)::int from lab_incidents where status <> 'resolved' and severity = 'high') as high_incidents,
         (select count(*)::int from lab_access_attempts where decision = 'denied' and attempted_at > now() - interval '7 days') as denied_7d,
         (select count(*)::int from lab_access_grants where status = 'requested') as pending_grants`;
-    return s;
-  });
+    return s as { openIncidents: number; highIncidents: number; denied7d: number; pendingGrants: number };
+  };
+  app.get('/lab-access/summary', guard('labaccess.read'), summary);
+  app.get('/internal/lab-access/summary', { preHandler: ctx.requireService }, summary);
 }

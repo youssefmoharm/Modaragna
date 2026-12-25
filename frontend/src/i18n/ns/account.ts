@@ -13,6 +13,8 @@ const en = {
     settings: 'Choose which alerts you get',
   },
   settings: {
+    type_lab_access_alert: 'Lab access alerts',
+    type_lab_access_grant: 'Lab access',
     type_room_request: 'Room requests',
     title: 'Settings',
     lead: 'Your profile, password, language and alerts.',
@@ -64,6 +66,8 @@ const ar: typeof en = {
     settings: 'اختر التنبيهات التي تصلك',
   },
   settings: {
+    type_lab_access_alert: 'تنبيهات دخول المعامل',
+    type_lab_access_grant: 'صلاحيات المعامل',
     type_room_request: 'طلبات القاعات',
     title: 'الإعدادات',
     lead: 'ملفك الشخصي وكلمة المرور واللغة والتنبيهات.',
