@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
-  Bell, BookOpen, Building2, CalendarDays, Camera, Check, FileText, FlaskConical, Inbox, Info, Languages, Layers, LogOut, Map, Menu, MessageSquareText,
+  BarChart3, Bell, BookOpen, Building2, CalendarDays, Camera, Check, FileText, FlaskConical, Inbox, Info, Languages, Layers, LogOut, Map, Menu, MessageSquareText,
   Mic, Moon, QrCode, Search, Settings, ShieldCheck, Siren, SlidersHorizontal, Sun, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import type { Role } from '@modaragna/contracts';
@@ -25,7 +25,7 @@ import s from './shell.module.css';
 const ICONS: Record<string, typeof Bell> = {
   bell: Bell, settings: Settings, sun: Sun, calendar: CalendarDays, book: BookOpen, message: MessageSquareText,
   check: Check, qr: QrCode, mic: Mic, map: Map, file: FileText, zap: Zap, users: Users, building: Building2,
-  camera: Camera, shield: ShieldCheck, sliders: SlidersHorizontal, layers: Layers, wrench: Wrench, inbox: Inbox, flask: FlaskConical, siren: Siren,
+  camera: Camera, shield: ShieldCheck, sliders: SlidersHorizontal, layers: Layers, wrench: Wrench, inbox: Inbox, flask: FlaskConical, siren: Siren, chart: BarChart3,
 };
 
 export type ShellUser = { fullName: string; fullNameAr: string | null; role: Role; email: string };

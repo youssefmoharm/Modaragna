@@ -66,6 +66,7 @@ const en = {
     signOut: 'Sign out',
   },
   nav: {
+    roomInsight: 'Room use and forecast',
     labAccess: 'Lab access',
     incidents: 'Access incidents',
     requests: 'Room requests',
@@ -115,6 +116,8 @@ const en = {
   days: { sat: 'Saturday', sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday' },
   daysShort: { sat: 'Sat', sun: 'Sun', mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri' },
   errors: {
+    end_before_start: 'The end must be after the start.',
+    range_too_long: 'Choose at most 62 days.',
     already_requested: 'You already have an open request for this laboratory.',
     not_a_laboratory: 'Access control applies to laboratories only.',
     time_out_of_range: 'Choose a time within a week of now.',
@@ -259,6 +262,7 @@ const ar: typeof en = {
     signOut: 'تسجيل الخروج',
   },
   nav: {
+    roomInsight: 'استخدام القاعات والتوقعات',
     labAccess: 'دخول المعامل',
     incidents: 'حوادث الدخول',
     requests: 'طلبات القاعات',
@@ -308,6 +312,8 @@ const ar: typeof en = {
   days: { sat: 'السبت', sun: 'الأحد', mon: 'الاثنين', tue: 'الثلاثاء', wed: 'الأربعاء', thu: 'الخميس', fri: 'الجمعة' },
   daysShort: { sat: 'سبت', sun: 'أحد', mon: 'اثنين', tue: 'ثلاثاء', wed: 'أربعاء', thu: 'خميس', fri: 'جمعة' },
   errors: {
+    end_before_start: 'يجب أن تكون النهاية بعد البداية.',
+    range_too_long: 'اختر 62 يومًا على الأكثر.',
     already_requested: 'لديك بالفعل طلب مفتوح لهذا المعمل.',
     not_a_laboratory: 'التحكم في الدخول يخص المعامل فقط.',
     time_out_of_range: 'اختر وقتًا في حدود أسبوع من الآن.',
