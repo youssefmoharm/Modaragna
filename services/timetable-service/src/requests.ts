@@ -313,11 +313,28 @@ export function requestRoutes(
     return room;
   }
 
-  const clashToConflict = async (err: unknown, row: RequestRow) => {
-    if ((err as { code?: string }).code === '23P01')
+  const clashToConflict = async (err: unknown, row: RequestRow, roomId: string) => {
+    if ((err as { code?: string }).code === '23P01') {
+      await sql`
+        insert into booking_conflicts (room_id, request_id, on_date, weekday, start_min, end_min)
+        values (${roomId}, ${row.id}, ${day(row.onDate)}, ${row.weekday}, ${row.startMin}, ${row.endMin})`.catch((e) =>
+        app.log.error({ err: e }, 'could not record booking conflict'),
+      );
+      // Smart alert: the same room refused again and again in a week.
+      const [c] = await sql`select count(*)::int as n from booking_conflicts where room_id = ${roomId} and occurred_at > now() - interval '7 days'`;
+      const n = (c?.n as number) ?? 0;
+      if (n >= 3) {
+        const r = (await spaces()).find((x) => x.id === roomId);
+        await notify(call, {
+          roles: ['administrator'], type: 'pattern_alert', titleKey: 'pattern_alert.title', bodyKey: 'pattern_alert.body.booking_conflicts',
+          params: { subject: r ? `${r.buildingCode} ${r.name}` : roomId, count: n }, link: '/dashboard',
+          dedupeKey: `pattern:conflicts:${roomId}:${n}`,
+        }).catch(() => {});
+      }
       return new HttpError(409, 'room_taken', 'That room was booked for this time by another class or request. Choose another room.', {
         alternatives: (await recommendFor(row)).items,
       });
+    }
     return err;
   };
 
@@ -388,7 +405,7 @@ export function requestRoutes(
         return [r!, m] as const;
       });
     } catch (err) {
-      throw await clashToConflict(err, pre);
+      throw await clashToConflict(err, pre, room.id);
     }
     await audit(req, 'room_request_approved', { id, roomId: room.id, kind: row.kind });
     return { request: await finishApproval(req, row, room, moved) };
@@ -413,7 +430,7 @@ export function requestRoutes(
         return [r!, m] as const;
       });
     } catch (err) {
-      throw await clashToConflict(err, pre);
+      throw await clashToConflict(err, pre, room.id);
     }
     await audit(req, 'room_request_alternative_accepted', { id: pre.id, roomId: room.id });
     return { request: await finishApproval(req, row, room, moved) };

@@ -38,6 +38,16 @@ const en: Catalog = {
   'lab_access_grant_approved.body': 'You can now enter {lab}. {note}',
   'lab_access_grant_rejected.title': 'Lab access not granted: {lab}',
   'lab_access_grant_rejected.body': 'Your request for {lab} was not approved: {note}',
+  'maintenance_new.title': 'Fault reported: {room}',
+  'maintenance_new.body': '{title} ({priority} priority), reported by {person}.',
+  'maintenance_repeat.title': 'Repeated fault: {room}',
+  'maintenance_repeat.body': '{item} in {room} has been reported {count} times in {days} days. Consider a repair or replacement rather than another fix.',
+  'maintenance_resolved.title': 'Fault fixed: {room}',
+  'maintenance_resolved.body': '"{title}" is resolved: {resolution}',
+  'pattern_alert.title': 'Unusual pattern: {subject}',
+  'pattern_alert.body.booking_conflicts': '{subject} had {count} booking conflicts in the last 7 days. Requests for it keep colliding; consider another room for the busiest slot.',
+  'pattern_alert.body.lab_usage': '{subject} had {count} entries today, above its usual range (average {mean}, limit {limit}). Simulated events.',
+  'pattern_alert.body.repeat_violator': '{subject} has been refused laboratory entry in {count} incidents in 30 days.',
 };
 const ar: Catalog = {
   'camera_offline.title': 'كاميرا غير متصلة: {camera}',
@@ -77,6 +87,16 @@ const ar: Catalog = {
   'lab_access_grant_approved.body': 'يمكنك الآن دخول {lab}. {note}',
   'lab_access_grant_rejected.title': 'لم تُمنح صلاحية الدخول: {lab}',
   'lab_access_grant_rejected.body': 'لم تتم الموافقة على طلبك لدخول {lab}: {note}',
+  'maintenance_new.title': 'بلاغ عطل: {room}',
+  'maintenance_new.body': '{title} (أولوية {priority})، أبلغ عنه {person}.',
+  'maintenance_repeat.title': 'عطل متكرر: {room}',
+  'maintenance_repeat.body': 'أُبلغ عن {item} في {room} {count} مرات خلال {days} يومًا. فكّر في إصلاح جذري أو استبدال بدل إصلاح جديد.',
+  'maintenance_resolved.title': 'تم إصلاح العطل: {room}',
+  'maintenance_resolved.body': 'تم حل «{title}»: {resolution}',
+  'pattern_alert.title': 'نمط غير معتاد: {subject}',
+  'pattern_alert.body.booking_conflicts': 'سُجل لـ {subject} {count} تعارضات حجز خلال آخر 7 أيام. الطلبات عليها تتصادم باستمرار؛ فكّر في قاعة أخرى للفترة الأكثر طلبًا.',
+  'pattern_alert.body.lab_usage': 'سُجل لـ {subject} {count} دخول اليوم، أعلى من المعتاد (المتوسط {mean}، الحد {limit}). أحداث محاكاة.',
+  'pattern_alert.body.repeat_violator': 'رُفض دخول {subject} إلى المعامل في {count} حوادث خلال 30 يومًا.',
 };
 export const DAY_NAMES: Record<string, Record<string, string>> = {
   en: { sat: 'Saturday', sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday' },

@@ -5,6 +5,8 @@ import { sessionInput, simulationInput, WEEKDAYS } from '@modaragna/contracts';
 import { badRequest, conflict, createService, forbidden, HttpError, loadConfig, notFound, notify, start, type Sql } from '@modaragna/service-kit';
 import { toMin, toTime } from './time.js';
 import { dashboardRoutes } from './dashboard.js';
+import { patternRoutes } from './patterns.js';
+import { assistantRoutes } from './assistant.js';
 import { insightRoutes } from './insights.js';
 import { requestRoutes } from './requests.js';
 
@@ -285,6 +287,8 @@ export async function buildApp() {
   requestRoutes(ctx, { pushToAttendance, notifyChange });
   insightRoutes(ctx);
   dashboardRoutes(ctx);
+  patternRoutes(ctx);
+  assistantRoutes(ctx);
 
   return ctx;
 }
