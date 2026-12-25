@@ -8,6 +8,7 @@ import { pick } from '@/lib/pick';
 import { Button, ButtonLink, Empty, Field, Input, PageHeader, Panel, Select, Stat, Tag, ui, type Tone } from '@/components/ui';
 import { BuildingBars, DailyBars } from '@/components/dashboard/charts';
 import s from '../pages.module.css';
+import c from './dashboard.module.css';
 
 export const metadata: Metadata = { title: 'Campus operations' };
 
@@ -57,8 +58,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title={t.title} lead={t.lead} actions={<ButtonLink href="/rooms">{t.more}</ButtonLink>} />
       <div className={s.stack}>
+        <section className={c.live} aria-labelledby="now">
+          <h2 id="now">{t.roomsNow}</h2>
+          <div className={c.liveFigures}>
+            <Stat label={t.buildings} value={f.number(d.campus.buildings)} />
+            <Stat label={t.classrooms} value={f.number(d.campus.classrooms)} />
+            <Stat label={t.laboratories} value={f.number(d.campus.laboratories)} />
+            <Stat label={t.availableNow} value={f.number(d.campus.available)} />
+            <Stat label={t.occupiedNow} value={f.number(d.campus.occupied)} />
+            <Stat label={t.unavailable} value={f.number(d.campus.unavailable)} />
+          </div>
+        </section>
+
         <Panel title={t.filters} id="filters">
-          <form method="get" action="/dashboard" className={s.row} style={{ flexWrap: 'wrap', alignItems: 'end', gap: '0.75rem' }}>
+          <form method="get" action="/dashboard" className={c.filters}>
             <Field label={t.building} htmlFor="f-b">
               <Select id="f-b" name="buildingId" defaultValue={sp.buildingId ?? ''}>
                 <option value="">{t.any}</option>
@@ -104,35 +117,29 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <Field label={t.to} htmlFor="f-to">
               <Input id="f-to" type="date" name="to" defaultValue={d.filters.to} />
             </Field>
-            <Button type="submit" variant="primary">{t.apply}</Button>
-            {q.size ? <ButtonLink href="/dashboard" variant="ghost">{t.reset}</ButtonLink> : null}
+            <div className={c.filterActions}>
+              <Button type="submit" variant="primary">{t.apply}</Button>
+              {q.size ? <ButtonLink href="/dashboard" variant="ghost">{t.reset}</ButtonLink> : null}
+            </div>
           </form>
         </Panel>
 
-        <h2 className={s.itemTitle}>{t.roomsNow}</h2>
-        <div className={s.kpis}>
-          <Stat label={t.buildings} value={f.number(d.campus.buildings)} />
-          <Stat label={t.classrooms} value={f.number(d.campus.classrooms)} />
-          <Stat label={t.laboratories} value={f.number(d.campus.laboratories)} />
-          <Stat label={t.availableNow} value={f.number(d.campus.available)} />
-          <Stat label={t.occupiedNow} value={f.number(d.campus.occupied)} />
-          <Stat label={t.unavailable} value={f.number(d.campus.unavailable)} />
-        </div>
-
-        <h2 className={s.itemTitle}>{fill(t.period, { from: f.date(d.filters.from), to: f.date(d.filters.to) })}</h2>
-        <div className={s.kpis}>
-          <Stat label={t.timeBooked} value={pctText(d.utilisation.timePercent)} />
-          <Stat label={t.seatsFilled} value={pctText(d.utilisation.seatFillPercent)} note={fill(t.seatsFilledNote, { n: f.number(d.utilisation.classesHeld) })} />
-          <Stat
-            label={t.sharedNow}
-            value={d.sharedNow?.counted ? pctText(d.sharedNow.percent) : '—'}
-            note={d.sharedNow?.counted ? fill(t.sharedNowNote, { people: f.number(d.sharedNow.people), capacity: f.number(d.sharedNow.capacity), counted: d.sharedNow.counted }) : t.sharedNone}
-          />
-          <Stat label={t.openRequests} value={f.number(d.requests.open)} note={fill(t.urgentNote, { n: d.requests.urgentOpen })} />
-          <Stat label={t.decided} value={`${f.number(d.requests.approved)} / ${f.number(d.requests.rejected)}`} note={fill(t.createdNote, { n: d.requests.created })} />
-          <Stat label={t.incidents} value={f.number(d.access.openIncidents)} note={fill(t.highNote, { n: d.access.bySeverity.high })} />
-          <Stat label={t.denied} value={f.number(d.access.denied)} note={fill(t.deniedNote, { n: d.access.attempts })} />
-        </div>
+        <section className={c.period} aria-labelledby="period">
+          <h2 id="period">{fill(t.period, { from: f.date(d.filters.from), to: f.date(d.filters.to) })}</h2>
+          <div className={c.figures}>
+            <Stat label={t.timeBooked} value={pctText(d.utilisation.timePercent)} />
+            <Stat label={t.seatsFilled} value={pctText(d.utilisation.seatFillPercent)} note={fill(t.seatsFilledNote, { n: f.number(d.utilisation.classesHeld) })} />
+            <Stat
+              label={t.sharedNow}
+              value={d.sharedNow?.counted ? pctText(d.sharedNow.percent) : '—'}
+              note={d.sharedNow?.counted ? fill(t.sharedNowNote, { people: f.number(d.sharedNow.people), capacity: f.number(d.sharedNow.capacity), counted: d.sharedNow.counted }) : t.sharedNone}
+            />
+            <Stat label={t.openRequests} value={f.number(d.requests.open)} note={fill(t.urgentNote, { n: d.requests.urgentOpen })} />
+            <Stat label={t.decided} value={`${f.number(d.requests.approved)} / ${f.number(d.requests.rejected)}`} note={fill(t.createdNote, { n: d.requests.created })} />
+            <Stat label={t.incidents} value={f.number(d.access.openIncidents)} note={fill(t.highNote, { n: d.access.bySeverity.high })} />
+            <Stat label={t.denied} value={f.number(d.access.denied)} note={fill(t.deniedNote, { n: d.access.attempts })} />
+          </div>
+        </section>
 
         <div className={s.colsEven}>
           <Panel title={t.requestsPerDay} id="rq-day">
@@ -143,10 +150,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </Panel>
         </div>
 
-        <Panel title={t.buildingUse} description={t.buildingUseLead} id="bld">
+        <Panel title={t.buildingUse} description={t.buildingUseLead} id="bld" flush>
           {d.buildings.length ? (
             <>
-              <BuildingBars data={d.buildings} label={t.buildingUse} />
+              <div className={c.chart}>
+                <BuildingBars data={d.buildings} label={t.buildingUse} categoryLabel={t.building} />
+              </div>
               <div className={ui.tableWrap} tabIndex={0}>
                 <table className={ui.table}>
                   <thead>

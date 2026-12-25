@@ -42,7 +42,7 @@ export default async function OverviewPage() {
           <Stat label={t.unread} value={f.number(unread?.unread ?? 0)} />
         </div>
         <div className={s.colsEven}>
-          <Panel title={t.week} id="week" actions={<ButtonLink href="/timetable" size="small">{m.nav.timetable}</ButtonLink>}>
+          <Panel title={t.week} id="week" flush actions={<ButtonLink href="/timetable" size="small">{m.nav.timetable}</ButtonLink>}>
             {byDay.length ? (
               <ul className={s.list}>
                 {byDay.map((d) =>
@@ -65,7 +65,7 @@ export default async function OverviewPage() {
               <Empty icon={<CalendarDays size={28} aria-hidden />} title={t.noClasses} />
             )}
           </Panel>
-          <Panel title={t.labsNow} id="labs" actions={<ButtonLink href="/lab-access" size="small">{t.openLabs}</ButtonLink>}>
+          <Panel title={t.labsNow} id="labs" flush actions={<ButtonLink href="/lab-access" size="small">{t.openLabs}</ButtonLink>}>
             <ul className={s.list}>
               {labs.items.map((l) => (
                 <li key={l.id} className={s.spread}>
