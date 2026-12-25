@@ -14,6 +14,7 @@ export function BarChart({
   formatY = (v) => String(Math.round(v)),
   ariaLabel,
   valueLabel,
+  categoryLabel,
 }: {
   data: { label: string; v: number | null; note?: string }[];
   color?: string;
@@ -21,6 +22,8 @@ export function BarChart({
   formatY?: (v: number) => string;
   ariaLabel: string;
   valueLabel: string;
+  /** Heading of the first table column; dates unless said otherwise. */
+  categoryLabel?: string;
 }) {
   const { m } = useI18n();
   const [hover, setHover] = useState<number | null>(null);
@@ -34,7 +37,9 @@ export function BarChart({
   const pad = { l: 44, r: 8, t: 10, b: 26 };
   const max = Math.max(1, ...data.map((d) => d.v ?? 0)) * 1.1;
   const p = 10 ** Math.floor(Math.log10(max));
-  const yMax = Math.ceil(max / p) * p;
+  // An even number of steps, so the label halfway up is a whole step too.
+  const steps = Math.ceil(max / p);
+  const yMax = (steps + (steps % 2)) * p;
   const bw = (W - pad.l - pad.r) / data.length;
   const barW = Math.max(2, Math.min(28, bw - 2));
   const y = (v: number) => pad.t + (1 - v / yMax) * (H - pad.t - pad.b);
@@ -47,7 +52,7 @@ export function BarChart({
           <table className={ui.table}>
             <thead>
               <tr>
-                <th>{m.common.date}</th>
+                <th>{categoryLabel ?? m.common.date}</th>
                 <th className={ui.num}>{valueLabel}</th>
               </tr>
             </thead>

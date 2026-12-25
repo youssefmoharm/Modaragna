@@ -18,12 +18,13 @@ export function DailyBars({ data, label, valueLabel, color }: { data: { date: st
   );
 }
 
-export function BuildingBars({ data, label }: { data: { code: string; timePercent: number | null }[]; label: string }) {
+export function BuildingBars({ data, label, categoryLabel }: { data: { code: string; timePercent: number | null }[]; label: string; categoryLabel: string }) {
   const { f } = useI18n();
   return (
     <BarChart
       ariaLabel={label}
       valueLabel="%"
+      categoryLabel={categoryLabel}
       height={180}
       data={data.map((b) => ({ label: b.code, v: b.timePercent }))}
       formatY={(v) => `${f.number(v)}%`}
