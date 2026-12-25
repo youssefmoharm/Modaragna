@@ -22,8 +22,8 @@
 
 ## What it does
 
-Modaragna serves five roles (student, instructor, administrator, facility manager and IT administrator), each
-with its own home screen and menu, in English or Arabic with a full right-to-left layout.
+Modaragna serves six roles (student, instructor, teaching assistant, administrator, facility manager and IT
+administrator), each with its own home screen and menu, in English or Arabic with a full right-to-left layout.
 
 - **Campus digital twin.** Live occupancy of shared areas such as libraries, corridors and cafeterias,
   counted by cameras every minute, with next-hour forecasts. Cameras count people only: no image, face or
@@ -35,6 +35,12 @@ with its own home screen and menu, in English or Arabic with a full right-to-lef
   with the source.
 - **Attendance.** Face recognition in rooms with an attendance camera, and a QR code that rotates every
   30 seconds everywhere else, with instructor corrections and a full audit trail.
+- **Room requests.** Teaching staff ask for a room and see which ones fit. Each request gets an explained
+  priority score, an administrator decides, and the database refuses double bookings.
+- **Lab access and maintenance.** Rules by role, department and hours, temporary grants, incidents for IT, and
+  fault reports from report to repair. Entry attempts are simulated: no door hardware is connected.
+- **Operations.** A filterable dashboard, 7-day room forecasts, unusual-pattern checks with their rules shown,
+  and an assistant that answers a fixed set of questions from the records.
 - **Timetable, reports and administration.** Room and instructor clash checks, "what if" simulations,
   CSV and PDF reports, user and role management, and an append-only audit log.
 
@@ -58,10 +64,11 @@ Open <http://localhost:8080>. Emails (password resets, alerts) are caught by Mai
 | Role | Email | Home screen |
 |---|---|---|
 | Student | `ahmed.ali@modaragna.edu` | Today |
-| Instructor | `hana.mostafa@modaragna.edu` | Attendance sessions |
-| Administrator | `admin@modaragna.edu` | Campus twin |
+| Instructor | `hana.mostafa@modaragna.edu` | Overview |
+| Teaching assistant | `mohamed.reda@modaragna.edu` | Overview |
+| Administrator | `admin@modaragna.edu` | Dashboard |
 | Facility manager | `facility@modaragna.edu` | Campus twin, Energy |
-| IT administrator | `it@modaragna.edu` | Users |
+| IT administrator | `it@modaragna.edu` | Dashboard |
 
 The demo password for every account is `Modaragna-2026`. The login page lists these accounts unless
 `DEMO_ACCOUNTS=false`.
@@ -132,8 +139,8 @@ Diagrams are in [`diagrams/`](diagrams/), requirements and Scrum documents in [`
 
 ## Quality
 
-- **97 unit and integration tests** across 16 packages, run against a real database.
-- **20 browser tests**: sign-in for every role, QR attendance, account management, a phone layout, and a
+- **166 unit and integration tests** across 16 packages, run against a real database.
+- **53 browser tests**: sign-in for every role, QR attendance, account management, a phone layout, and a
   WCAG 2.1 AA scan of every role's screens in English and Arabic.
 - Requirement-by-requirement coverage, and how each was verified, is in
   [docs/features.md](docs/features.md). What is not done yet is in [docs/limitations.md](docs/limitations.md).

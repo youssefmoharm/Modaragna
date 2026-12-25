@@ -4,7 +4,7 @@ Each functional requirement from Section 2 (`docs/requirements/`) with where it 
 checked. "Automated" means a test in this repository runs it on every CI build; "checked by hand" means
 it was exercised in the running app (English and Arabic screenshots) but has no automated test yet.
 
-**Test totals at the time of writing:** 192 unit and integration tests across 16 packages, and 50
+**Test totals at the time of writing:** 166 unit and integration tests across 16 packages, and 53
 browser tests (functional, WCAG 2.1 AA scans of every role's screens in both languages, and a phone-size
 check), all passing.
 
@@ -44,6 +44,6 @@ check), all passing.
 | Search (Ctrl+K / ⌘K) | Jump to any page in the role's menu, and to rooms and courses the role has a page for; IT administrators can also find people by name, email or student number | Automated: e2e search finds a page and a person |
 | Pop-up alerts | New alerts pop up in the corner within about 15 seconds, while the tab is open (this is polling, not push); the unread count follows | Automated: e2e a timetable change pops up for the student without a reload |
 | Responsive | 360 px phones to wide screens; the navigation folds into a menu | Automated: phone-size e2e test (no sideways scrolling) |
-| Roles | Five roles; each sees only its own menu and pages; every service checks the role again | Automated: contracts role tests, integration tests, e2e |
+| Roles | Six roles; each sees only its own menu and pages; every service checks the role again | Automated: contracts role tests, integration tests, e2e |
 | Security | Argon2id passwords, Ed25519-signed short-lived tokens in httpOnly cookies, rotating refresh tokens, per-service database roles, rate-limited sign-in, CSV formula neutralisation, file type checks, internal routes blocked at the gateway, security headers | Integration tests and a manual review; `pnpm audit --prod` clean at the time of writing |
-| Deployment | One Docker image per service, Caddy gateway with automatic HTTPS, CI that builds and tests the whole stack | Full stack built and run locally under Compose; CI workflow not yet run on GitHub |
+| Deployment | One Docker image per service, Caddy gateway with automatic HTTPS, CI that builds and tests the whole stack | Automated: CI builds the Compose stack and runs the browser tests against it |
