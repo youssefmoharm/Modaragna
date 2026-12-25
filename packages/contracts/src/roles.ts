@@ -35,6 +35,15 @@ export const PERMISSIONS = {
   /* Room change and reservation requests: teaching staff ask, the administrator decides. */
   'requests.submit': ['instructor', 'teaching_assistant'],
   'requests.review': ['administrator'],
+  /* Laboratory access (phase 3). Door events are simulated until hardware is integrated. */
+  'labaccess.attempt': ['instructor', 'teaching_assistant'],
+  'labaccess.request': ['instructor'],
+  'labaccess.grant': ['administrator'],
+  'labaccess.policy': ['administrator'],
+  'labaccess.read': ['administrator', 'it_administrator'],
+  'labaccess.simulate': ['it_administrator'],
+  'incidents.read': ['administrator', 'it_administrator'],
+  'incidents.manage': ['it_administrator'],
   'attendance.submit': ['student'],
   'attendance.own': ['student'],
   'attendance.session': ['instructor'],
