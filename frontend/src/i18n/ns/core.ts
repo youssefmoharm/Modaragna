@@ -66,6 +66,10 @@ const en = {
     signOut: 'Sign out',
   },
   nav: {
+    myClasses: 'My classes',
+    departments: 'Departments',
+    equipment: 'Equipment',
+    groupIt: 'IT operations',
     skip: 'Skip to content',
     menu: 'Menu',
     main: 'Main navigation',
@@ -97,6 +101,7 @@ const en = {
     simulated: 'Demo environment: camera feeds, the student information system and the photo portal are simulated.',
   },
   roles: {
+    teaching_assistant: 'Teaching assistant',
     student: 'Student',
     instructor: 'Instructor',
     administrator: 'Administrator',
@@ -229,6 +234,10 @@ const ar: typeof en = {
     signOut: 'تسجيل الخروج',
   },
   nav: {
+    myClasses: 'محاضراتي',
+    departments: 'الأقسام',
+    equipment: 'التجهيزات',
+    groupIt: 'عمليات تقنية المعلومات',
     skip: 'انتقل إلى المحتوى',
     menu: 'القائمة',
     main: 'التنقل الرئيسي',
@@ -260,6 +269,7 @@ const ar: typeof en = {
     simulated: 'بيئة تجريبية: بث الكاميرات ونظام معلومات الطلاب وبوابة الصور كلها محاكاة.',
   },
   roles: {
+    teaching_assistant: 'معيد',
     student: 'طالب',
     instructor: 'محاضر',
     administrator: 'إداري',

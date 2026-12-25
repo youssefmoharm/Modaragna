@@ -4,6 +4,7 @@ export const PASSWORD = process.env.DEMO_PASSWORD ?? 'Modaragna-2026';
 export const ACCOUNTS = {
   student: 'ahmed.ali@modaragna.edu',
   instructor: 'hana.mostafa@modaragna.edu',
+  ta: 'mohamed.reda@modaragna.edu',
   administrator: 'admin@modaragna.edu',
   facility: 'facility@modaragna.edu',
   it: 'it@modaragna.edu',

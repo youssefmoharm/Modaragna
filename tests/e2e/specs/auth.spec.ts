@@ -14,7 +14,8 @@ test('each role lands on its own home page', async ({ page }) => {
     [ACCOUNTS.student, /\/today$/],
     [ACCOUNTS.instructor, /\/teaching$/],
     [ACCOUNTS.administrator, /\/twin$/],
-    [ACCOUNTS.it, /\/users$/],
+    [ACCOUNTS.ta, /\/timetable$/],
+    [ACCOUNTS.it, /\/campus\/cameras$/],
   ];
   for (const [email, home] of homes) {
     await page.context().clearCookies();

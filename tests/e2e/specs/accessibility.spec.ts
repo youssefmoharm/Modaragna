@@ -6,7 +6,9 @@ const pages: [string, string[]][] = [
   [ACCOUNTS.student, ['/today', '/timetable', '/lectures', '/attendance', '/attendance/scan', '/ask']],
   [ACCOUNTS.instructor, ['/teaching', '/lectures']],
   [ACCOUNTS.facility, ['/twin', '/energy', '/reports']],
-  [ACCOUNTS.it, ['/users', '/courses', '/campus', '/campus/cameras', '/audit', '/notifications', '/settings']],
+  [ACCOUNTS.ta, ['/timetable']],
+  [ACCOUNTS.administrator, ['/users', '/departments', '/courses', '/campus', '/equipment']],
+  [ACCOUNTS.it, ['/users', '/campus/cameras', '/equipment', '/audit', '/notifications', '/settings']],
 ];
 
 test('the login page has no serious accessibility problems', async ({ page }) => {

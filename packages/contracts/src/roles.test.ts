@@ -7,6 +7,20 @@ describe('permission matrix', () => {
     for (const p of ['twin.read', 'occupancy.read', 'cameras.manage', 'users.manage', 'reports.read'] as const)
       expect(can('student', p)).toBe(false);
   });
+  it('gives people and campus management to the administrator, and only read access to IT', () => {
+    for (const p of ['users.manage', 'departments.manage', 'campus.manage', 'courses.assign'] as const) {
+      expect(can('administrator', p)).toBe(true);
+      expect(can('it_administrator', p)).toBe(false);
+    }
+    expect(can('it_administrator', 'users.read')).toBe(true);
+    expect(can('it_administrator', 'cameras.manage')).toBe(true);
+    expect(can('administrator', 'cameras.manage')).toBe(false);
+  });
+  it('gives teaching assistants their timetable and nothing administrative', () => {
+    expect(can('teaching_assistant', 'timetable.read')).toBe(true);
+    for (const p of ['users.read', 'campus.manage', 'courses.assign', 'audit.read', 'equipment.manage'] as const)
+      expect(can('teaching_assistant', p)).toBe(false);
+  });
   it('refuses missing roles', () => expect(can(undefined, 'campus.read')).toBe(false));
   it('only references known roles', () => {
     for (const roles of Object.values(PERMISSIONS)) for (const r of roles) expect(ROLES).toContain(r);
@@ -30,6 +44,13 @@ describe('domain rules', () => {
     const base = { buildingId: crypto.randomUUID(), name: 'Main Library', kind: 'shared_area', floor: 1, capacity: 120 };
     expect(spaceInput.safeParse(base).success).toBe(false);
     expect(spaceInput.safeParse({ ...base, areaType: 'library' }).success).toBe(true);
+  });
+  it('lets only laboratories be restricted and needs a reason for an unavailable room', () => {
+    const base = { buildingId: crypto.randomUUID(), name: 'Lab 1', kind: 'laboratory', floor: 1, capacity: 20 };
+    expect(spaceInput.safeParse({ ...base, restricted: true }).success).toBe(true);
+    expect(spaceInput.safeParse({ ...base, kind: 'classroom', restricted: true }).success).toBe(false);
+    expect(spaceInput.safeParse({ ...base, status: 'unavailable' }).success).toBe(false);
+    expect(spaceInput.safeParse({ ...base, status: 'unavailable', unavailableReason: 'Repairs' }).success).toBe(true);
   });
   it('rejects sessions that end before they start', () => {
     const s = { courseId: crypto.randomUUID(), instructorId: crypto.randomUUID(), roomId: crypto.randomUUID(), weekday: 'tue', startTime: '11:00', endTime: '10:00' };

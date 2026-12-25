@@ -24,18 +24,20 @@ const norm = (v: string) => v.toLocaleLowerCase().normalize('NFKD').replace(/[ً
 
 /** Where a room or course opens for each role; null means the role has no page for it. */
 function roomHref(role: Role, sp: Space) {
-  if (role === 'administrator' || role === 'facility_manager') return `/twin/${sp.buildingId}`;
-  if (role === 'it_administrator') return `/campus?building=${sp.buildingId}`;
+  if (role === 'facility_manager') return `/twin/${sp.buildingId}`;
+  if (role === 'administrator') return `/campus?building=${sp.buildingId}`;
+  if (role === 'it_administrator') return '/campus/cameras';
   return null;
 }
 function courseHref(role: Role, c: Course) {
   if (role === 'student') return `/lectures?course=${c.id}`;
   if (role === 'instructor') return '/teaching';
-  if (role === 'it_administrator') return '/courses';
+  if (role === 'administrator') return '/courses';
+  if (role === 'teaching_assistant') return '/timetable';
   return null;
 }
 
-/** Ctrl+K (⌘K on a Mac) opens a search over pages, rooms, courses and, for IT, people. */
+/** Ctrl+K (⌘K on a Mac) opens a search over pages, rooms, courses and, for administrators and IT, people. */
 export function CommandPalette({ role, open, onOpenChange }: { role: Role; open: boolean; onOpenChange: (v: boolean) => void }) {
   const { m, locale } = useI18n();
   const router = useRouter();
@@ -62,7 +64,7 @@ export function CommandPalette({ role, open, onOpenChange }: { role: Role; open:
   useEffect(() => {
     if (!open || data) return;
     const wantsRooms = role === 'administrator' || role === 'facility_manager' || role === 'it_administrator';
-    const wantsCourses = role !== 'administrator' && role !== 'facility_manager';
+    const wantsCourses = role !== 'facility_manager' && role !== 'it_administrator';
     Promise.all([
       wantsRooms ? api<{ items: Space[] }>('/campus/spaces').then((r) => r.items).catch(() => []) : Promise.resolve([]),
       wantsCourses ? api<{ items: Course[] }>('/users/courses').then((r) => r.items).catch(() => []) : Promise.resolve([]),
@@ -71,7 +73,7 @@ export function CommandPalette({ role, open, onOpenChange }: { role: Role; open:
 
   // People are searched on the server, for IT administrators only.
   useEffect(() => {
-    if (role !== 'it_administrator' || query.trim().length < 2) {
+    if ((role !== 'administrator' && role !== 'it_administrator') || query.trim().length < 2) {
       setPeople([]);
       return;
     }

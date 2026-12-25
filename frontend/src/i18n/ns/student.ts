@@ -20,6 +20,7 @@ const en = {
     ofHeld: '{present} of {held} classes',
   },
   timetable: {
+    leadTa: 'The weekly classes of the courses you assist, with their rooms.',
     title: 'Timetable',
     leadStudent: 'Your weekly classes for this term.',
     leadInstructor: 'The classes you teach this term.',
@@ -171,6 +172,7 @@ const ar: typeof en = {
     ofHeld: '{present} من {held} محاضرات',
   },
   timetable: {
+    leadTa: 'المحاضرات الأسبوعية للمقررات التي تعاون فيها، مع قاعاتها.',
     title: 'الجدول الدراسي',
     leadStudent: 'محاضراتك الأسبوعية لهذا الفصل.',
     leadInstructor: 'المحاضرات التي تدرّسها هذا الفصل.',

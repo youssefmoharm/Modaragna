@@ -1,14 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { ACCOUNTS, notice, signIn } from './helpers';
 
-test('IT creates an account, which gets a set-password email, then deactivates it', async ({ page }) => {
+test('the administrator creates an account, which gets a set-password email, then deactivates it', async ({ page }) => {
   const email = `e2e.${Date.now()}@modaragna.edu`;
-  await signIn(page, ACCOUNTS.it);
+  await signIn(page, ACCOUNTS.administrator);
+  await page.goto('/users');
   await page.getByRole('button', { name: 'New user' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Full name').fill('End To End');
   await dialog.getByLabel('Email').fill(email);
   await dialog.getByLabel('Role').selectOption('instructor');
+  await dialog.getByLabel('Department').selectOption({ label: 'CSE · Computer and Systems Engineering' });
   await dialog.getByRole('button', { name: 'Create and send email' }).click();
   await expect(notice(page)).toContainText(`A set-password email was sent to ${email}`);
 
@@ -19,6 +21,8 @@ test('IT creates an account, which gets a set-password email, then deactivates i
 
 test('the audit log records refused access', async ({ page }) => {
   await signIn(page, ACCOUNTS.it);
+  // IT may not change departments; the service refuses and records it.
+  expect((await page.request.post('/api/users/departments', { data: { code: 'NOPE', name: 'Nope' } })).status()).toBe(403);
   await page.goto('/audit?result=denied');
   await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
   await expect(page.locator('tbody tr').first()).toContainText('Refused');

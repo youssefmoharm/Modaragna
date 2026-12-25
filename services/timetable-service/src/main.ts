@@ -97,8 +97,8 @@ export async function buildApp() {
           and (${q.courseId ?? null}::uuid is null or course_id = ${q.courseId ?? null})
         order by array_position(${sql.array([...WEEKDAYS])}::text[], weekday), start_min`) as unknown as Session[];
     } else {
-      const mine = await call<{ teaching: string[]; studying: string[] }>('user', `/internal/users/${me.userId}/courses`);
-      const ids = me.role === 'instructor' ? mine.teaching : mine.studying;
+      const mine = await call<{ teaching: string[]; studying: string[]; assisting: string[] }>('user', `/internal/users/${me.userId}/courses`);
+      const ids = me.role === 'instructor' ? mine.teaching : me.role === 'teaching_assistant' ? mine.assisting : mine.studying;
       rows = ids.length
         ? ((await sql`
             select * from sessions where course_id in ${sql(ids)} ${me.role === 'instructor' ? sql`or instructor_id = ${me.userId}` : sql``}

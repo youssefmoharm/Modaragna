@@ -10,16 +10,17 @@ import s from '../pages.module.css';
 
 export const metadata: Metadata = { title: 'Courses' };
 
-type Course = { id: string; code: string; title: string; titleAr: string | null; term: string; enrolled: number; instructors: { id: string; fullName: string }[] };
+type Course = { id: string; code: string; title: string; titleAr: string | null; term: string; enrolled: number; instructors: { id: string; fullName: string }[]; tas: { id: string; fullName: string }[] };
 type Run = { startedAt: string; finishedAt: string | null; courses: number | null; enrollments: number | null; unmatchedStudents: number | null; error: string | null };
 
 export default async function CoursesPage() {
-  await requireRole('it_administrator');
+  await requireRole('administrator');
   const { m, f, locale } = await getI18n();
-  const [courses, sis, instructors, sim] = await Promise.all([
+  const [courses, sis, instructors, tas, sim] = await Promise.all([
     serverFetch<{ items: Course[] }>('user', '/courses'),
     serverFetch<{ last: Run | null; intervalMinutes: number }>('user', '/sis/status'),
     serverFetch<{ items: { id: string; fullName: string }[] }>('user', '/users?role=instructor&status=active&pageSize=100'),
+    serverFetch<{ items: { id: string; fullName: string }[] }>('user', '/users?role=teaching_assistant&status=active&pageSize=100'),
     serverFetch<{ simulated: boolean }>('externals', '/sim/status').catch(() => ({ simulated: false })),
   ]);
   const last = sis.last;
@@ -36,6 +37,7 @@ export default async function CoursesPage() {
                   <th>{m.courses.term}</th>
                   <th className={ui.num}>{m.courses.enrolled}</th>
                   <th>{m.courses.instructors}</th>
+                  <th>{m.courses.tas}</th>
                   <th><span className="visually-hidden">{m.courses.assign}</span></th>
                 </tr>
               </thead>
@@ -49,8 +51,12 @@ export default async function CoursesPage() {
                     <td>{c.term}</td>
                     <td className={ui.num}>{f.number(c.enrolled)}</td>
                     <td>{c.instructors.length ? c.instructors.map((i) => i.fullName).join(locale === 'ar' ? '، ' : ', ') : <span className={s.muted}>{m.courses.none}</span>}</td>
+                    <td>{c.tas.length ? c.tas.map((i) => i.fullName).join(locale === 'ar' ? '، ' : ', ') : <span className={s.muted}>{m.courses.none}</span>}</td>
                     <td style={{ textAlign: 'end' }}>
-                      <AssignInstructors course={c} current={c.instructors} instructors={instructors.items} />
+                      <div className={s.row} style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                        <AssignInstructors course={c} current={c.instructors} instructors={instructors.items} />
+                        <AssignInstructors course={c} current={c.tas} instructors={tas.items} kind="tas" />
+                      </div>
                     </td>
                   </tr>
                 ))}

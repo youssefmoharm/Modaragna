@@ -9,6 +9,7 @@ import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import { Button, ButtonLink, Empty, Input, PageHeader, Panel, Select, Tag, ui } from '@/components/ui';
 import { UserCreate } from '@/components/admin/user-create';
+import type { Department } from '@/lib/departments';
 import s from '../pages.module.css';
 
 export const metadata: Metadata = { title: 'Users' };
@@ -23,12 +24,14 @@ type Row = {
   active: boolean;
   lockedUntil: string | null;
   lastSignIn: string | null;
+  departmentCode: string | null;
 };
 
 const PAGE_SIZE = 25;
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string; role?: string; status?: string; page?: string }> }) {
-  await requireRole('it_administrator');
+  const me = await requireRole('administrator', 'it_administrator');
+  const canManage = me.role === 'administrator';
   const sp = await searchParams;
   const { m, f, locale } = await getI18n();
   const role = ROLES.includes(sp.role as Role) ? (sp.role as Role) : undefined;
@@ -38,7 +41,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const qs = new URLSearchParams({ status, page: String(page), pageSize: String(PAGE_SIZE) });
   if (q) qs.set('q', q);
   if (role) qs.set('role', role);
-  const data = await serverFetch<{ items: Row[]; total: number }>('user', `/users?${qs}`);
+  const [data, departments] = await Promise.all([
+    serverFetch<{ items: Row[]; total: number }>('user', `/users?${qs}`),
+    canManage ? serverFetch<{ items: Department[] }>('user', '/departments').then((r) => r.items) : Promise.resolve([] as Department[]),
+  ]);
   const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
   const link = (p: number) => {
     const u = new URLSearchParams();
@@ -52,7 +58,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const now = Date.now();
   return (
     <>
-      <PageHeader title={m.users.title} lead={m.users.lead} actions={<UserCreate />} />
+      <PageHeader title={m.users.title} lead={canManage ? m.users.lead : m.users.leadReadOnly} actions={canManage ? <UserCreate departments={departments} /> : undefined} />
       <form className={s.toolbar} method="get" role="search">
         <div style={{ flex: '2 1 260px' }}>
           <label className={ui.label} htmlFor="f-q">{m.users.search}</label>
@@ -87,6 +93,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 <tr>
                   <th>{m.users.name}</th>
                   <th>{m.users.role}</th>
+                  <th>{m.users.department}</th>
                   <th>{m.users.status}</th>
                   <th>{m.users.lastSignIn}</th>
                 </tr>
@@ -101,6 +108,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                         <span className={ui.cellSub} dir="ltr">{u.email}{u.studentNumber ? ` · ${u.studentNumber}` : ''}</span>
                       </td>
                       <td>{m.roles[u.role]}</td>
+                      <td>{u.departmentCode ?? <span className={s.muted}>—</span>}</td>
                       <td>
                         {!u.active ? (
                           <Tag>{m.users.inactive}</Tag>

@@ -10,13 +10,55 @@ import { fill } from '@/lib/format';
 import { Button, Field, Input, Notice, Select, ui } from '@/components/ui';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { useSubmit } from '@/components/ui/use-submit';
+import { pick } from '@/lib/pick';
+import type { Department } from '@/lib/departments';
 
-export type BuildingRow = { id: string; code: string; name: string; nameAr: string | null; latitude: number; longitude: number; planX: number; planY: number; planW: number; planH: number };
-export type SpaceRow = { id: string; buildingId: string; name: string; nameAr: string | null; kind: (typeof SPACE_KINDS)[number]; areaType: (typeof SHARED_AREA_TYPES)[number] | null; floor: number; capacity: number; cameraCount: number };
+export type BuildingRow = {
+  id: string;
+  code: string;
+  name: string;
+  nameAr: string | null;
+  latitude: number;
+  longitude: number;
+  planX: number;
+  planY: number;
+  planW: number;
+  planH: number;
+  departmentId: string | null;
+};
+export type EquipmentType = { id: string; code: string; name: string; nameAr: string | null };
+export type SpaceRow = {
+  id: string;
+  buildingId: string;
+  name: string;
+  nameAr: string | null;
+  kind: (typeof SPACE_KINDS)[number];
+  areaType: (typeof SHARED_AREA_TYPES)[number] | null;
+  floor: number;
+  capacity: number;
+  cameraCount: number;
+  departmentId: string | null;
+  restricted: boolean;
+  status: 'available' | 'unavailable';
+  unavailableReason: string | null;
+  equipment: (EquipmentType & { quantity: number })[];
+};
+
+function DepartmentSelect({ id, departments, value, emptyLabel }: { id: string; departments: Department[]; value: string | null | undefined; emptyLabel: string }) {
+  const { locale } = useI18n();
+  return (
+    <Select id={id} name="departmentId" defaultValue={value ?? ''}>
+      <option value="">{emptyLabel}</option>
+      {departments.map((d) => (
+        <option key={d.id} value={d.id}>{d.code} · {pick(locale, d.name, d.nameAr)}</option>
+      ))}
+    </Select>
+  );
+}
 
 const num = (fd: FormData, k: string) => Number(fd.get(k));
 
-export function BuildingDialog({ building }: { building?: BuildingRow }) {
+export function BuildingDialog({ building, departments }: { building?: BuildingRow; departments: Department[] }) {
   const { m } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -51,6 +93,7 @@ export function BuildingDialog({ building }: { building?: BuildingRow }) {
               planY: num(fd, 'planY'),
               planW: num(fd, 'planW'),
               planH: num(fd, 'planH'),
+              departmentId: String(fd.get('departmentId') || '') || null,
             };
             const r = await run(() =>
               b
@@ -75,6 +118,9 @@ export function BuildingDialog({ building }: { building?: BuildingRow }) {
           </div>
           <Field label={m.campusAdmin.nameAr} htmlFor="b-name-ar" optional={m.users.optional}>
             <Input id="b-name-ar" name="nameAr" defaultValue={b?.nameAr ?? ''} dir="rtl" maxLength={80} />
+          </Field>
+          <Field label={m.campusAdmin.department} htmlFor="b-dept" hint={m.campusAdmin.departmentHint}>
+            <DepartmentSelect id="b-dept" departments={departments} value={b?.departmentId} emptyLabel={m.campusAdmin.sharedBuilding} />
           </Field>
           <div className={ui.formRow}>
             <Field label={m.campusAdmin.latitude} htmlFor="b-lat">
@@ -104,22 +150,41 @@ export function BuildingDialog({ building }: { building?: BuildingRow }) {
   );
 }
 
-export function SpaceDialog({ buildingId, space }: { buildingId: string; space?: SpaceRow }) {
-  const { m } = useI18n();
+export function SpaceDialog({
+  buildingId,
+  space,
+  departments,
+  equipmentTypes,
+}: {
+  buildingId: string;
+  space?: SpaceRow;
+  departments: Department[];
+  equipmentTypes: EquipmentType[];
+}) {
+  const { m, locale } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<SpaceRow['kind']>(space?.kind ?? 'classroom');
+  const [status, setStatus] = useState<SpaceRow['status']>(space?.status ?? 'available');
+  const [gear, setGear] = useState<Map<string, number>>(new Map((space?.equipment ?? []).map((e) => [e.id, e.quantity])));
+  const reset = () => {
+    setKind(space?.kind ?? 'classroom');
+    setStatus(space?.status ?? 'available');
+    setGear(new Map((space?.equipment ?? []).map((e) => [e.id, e.quantity])));
+    setFlash(null);
+    setOpen(true);
+  };
   const { busy, flash, setFlash, run } = useSubmit();
   const sp = space;
   return (
     <>
       {sp ? (
-        <Button size="small" variant="ghost" onClick={() => { setKind(sp.kind); setFlash(null); setOpen(true); }} aria-label={`${m.common.edit} ${sp.name}`}>
+        <Button size="small" variant="ghost" onClick={reset} aria-label={`${m.common.edit} ${sp.name}`}>
           <Pencil size={14} aria-hidden />
           {m.common.edit}
         </Button>
       ) : (
-        <Button size="small" variant="primary" onClick={() => { setFlash(null); setOpen(true); }}>
+        <Button size="small" variant="primary" onClick={reset}>
           <Plus size={14} aria-hidden />
           {m.campusAdmin.addSpace}
         </Button>
@@ -138,10 +203,21 @@ export function SpaceDialog({ buildingId, space }: { buildingId: string; space?:
               areaType: kind === 'shared_area' ? String(fd.get('areaType')) : null,
               floor: num(fd, 'floor'),
               capacity: num(fd, 'capacity'),
+              departmentId: String(fd.get('departmentId') || '') || null,
+              restricted: kind === 'laboratory' && fd.get('restricted') === 'on',
+              status,
+              unavailableReason: status === 'unavailable' ? String(fd.get('unavailableReason') || '').trim() || null : null,
             };
-            const ok = await run(() =>
-              sp ? api(`/campus/spaces/${sp.id}`, { method: 'PATCH', body }) : api('/campus/spaces', { method: 'POST', body }),
-            );
+            const ok = await run(async () => {
+              const r = sp
+                ? await api<{ space: { id: string } }>(`/campus/spaces/${sp.id}`, { method: 'PATCH', body })
+                : await api<{ space: { id: string } }>('/campus/spaces', { method: 'POST', body });
+              if (kind !== 'shared_area') {
+                const items = [...gear].map(([equipmentId, quantity]) => ({ equipmentId, quantity }));
+                await api(`/campus/spaces/${r.space.id}/equipment`, { method: 'PUT', body: { items } });
+              }
+              return true;
+            });
             if (ok) {
               setOpen(false);
               router.refresh();
@@ -183,6 +259,69 @@ export function SpaceDialog({ buildingId, space }: { buildingId: string; space?:
               <Input id="s-cap" name="capacity" type="number" min={1} max={5000} defaultValue={sp?.capacity ?? 40} required />
             </Field>
           </div>
+          <Field label={m.campusAdmin.department} htmlFor="s-dept">
+            <DepartmentSelect id="s-dept" departments={departments} value={sp?.departmentId} emptyLabel={m.campusAdmin.sameAsBuilding} />
+          </Field>
+          {kind === 'laboratory' ? (
+            <label className={ui.checkbox}>
+              <input type="checkbox" name="restricted" defaultChecked={sp?.restricted ?? false} />
+              <span>
+                {m.campusAdmin.restricted}
+                <span className={ui.hint} style={{ display: 'block' }}>{m.campusAdmin.restrictedHint}</span>
+              </span>
+            </label>
+          ) : null}
+          <div className={ui.formRow}>
+            <Field label={m.campusAdmin.status} htmlFor="s-status">
+              <Select id="s-status" value={status} onChange={(e) => setStatus(e.target.value as SpaceRow['status'])}>
+                <option value="available">{m.campusAdmin.status_available}</option>
+                <option value="unavailable">{m.campusAdmin.status_unavailable}</option>
+              </Select>
+            </Field>
+            {status === 'unavailable' ? (
+              <Field label={m.campusAdmin.unavailableReason} htmlFor="s-reason">
+                <Input id="s-reason" name="unavailableReason" defaultValue={sp?.unavailableReason ?? ''} required maxLength={200} />
+              </Field>
+            ) : null}
+          </div>
+          {kind !== 'shared_area' ? (
+            <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: '0.5rem' }}>
+              <legend className={ui.label}>{m.campusAdmin.equipment}</legend>
+              {equipmentTypes.length === 0 ? <p className={ui.hint}>{m.campusAdmin.noEquipmentTypes}</p> : null}
+              {equipmentTypes.map((e) => {
+                const qty = gear.get(e.id);
+                const label = pick(locale, e.name, e.nameAr);
+                return (
+                  <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <label className={ui.checkbox} style={{ flex: 1 }}>
+                      <input
+                        type="checkbox"
+                        checked={qty !== undefined}
+                        onChange={(ev) => {
+                          const next = new Map(gear);
+                          if (ev.target.checked) next.set(e.id, 1);
+                          else next.delete(e.id);
+                          setGear(next);
+                        }}
+                      />
+                      {label}
+                    </label>
+                    {qty !== undefined ? (
+                      <Input
+                        type="number"
+                        min={1}
+                        max={500}
+                        value={qty}
+                        aria-label={fill(m.campusAdmin.quantityOf, { name: label })}
+                        style={{ width: '5.5rem' }}
+                        onChange={(ev) => setGear(new Map(gear).set(e.id, Math.max(1, Math.min(500, Number(ev.target.value) || 1))))}
+                      />
+                    ) : null}
+                  </div>
+                );
+              })}
+            </fieldset>
+          ) : null}
           <DialogActions>
             <Button onClick={() => setOpen(false)}>{m.common.cancel}</Button>
             <Button type="submit" variant="primary" busy={busy}>{m.common.save}</Button>

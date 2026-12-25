@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createUserRequest, roleSchema, updateUserRequest } from '@modaragna/contracts';
-import { conflict, notFound, type ServiceContext } from '@modaragna/service-kit';
+import { badRequest, conflict, notFound, type ServiceContext } from '@modaragna/service-kit';
 import { recordAudit } from '../audit.js';
 import type { UserConfig } from '../config.js';
 import { hashPassword } from './auth.js';
@@ -19,8 +19,14 @@ const listQuery = z.object({
 export function userRoutes(ctx: ServiceContext<UserConfig>) {
   const { app, sql } = ctx;
   const guard = { preHandler: ctx.requirePermission('users.manage') };
+  const readGuard = { preHandler: ctx.requirePermission('users.read') };
+  const checkDepartment = async (id: string | null | undefined) => {
+    if (!id) return;
+    const [d] = await sql`select 1 from departments where id = ${id}`;
+    if (!d) throw badRequest('unknown_department', 'Choose an existing department.');
+  };
 
-  app.get('/users', guard, async (req) => {
+  app.get('/users', readGuard, async (req) => {
     const q = ctx.parse(listQuery, req.query);
     const term = q.q ? `%${q.q.toLowerCase()}%` : null;
     const where = sql`
@@ -28,7 +34,8 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
         and (${q.role ?? null}::text is null or role = ${q.role ?? null})
         and (${q.status} = 'all' or (${q.status} = 'active') = active)`;
     const rows = await sql`
-      select id, email, full_name, full_name_ar, role, student_number, active, locked_until, created_at,
+      select id, email, full_name, full_name_ar, role, student_number, active, locked_until, created_at, department_id,
+             (select code from departments d where d.id = users.department_id) as department_code,
              (select max(occurred_at) from audit_events a where a.user_id = users.id and a.action = 'sign_in' and a.result = 'success') as last_sign_in
       from users ${where}
       order by full_name
@@ -37,27 +44,33 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
     return { items: rows, total, page: q.page, pageSize: q.pageSize };
   });
 
-  app.get<{ Params: { id: string } }>('/users/:id', guard, async (req) => {
+  app.get<{ Params: { id: string } }>('/users/:id', readGuard, async (req) => {
     const id = ctx.parse(z.uuid(), req.params.id);
-    const [u] = await sql`select id, email, full_name, full_name_ar, role, student_number, active, locked_until, created_at from users where id = ${id}`;
+    const [u] = await sql`
+      select u.id, u.email, u.full_name, u.full_name_ar, u.role, u.student_number, u.active, u.locked_until, u.created_at,
+             u.department_id, d.code as department_code, d.name as department_name, d.name_ar as department_name_ar
+      from users u left join departments d on d.id = u.department_id where u.id = ${id}`;
     if (!u) throw notFound('user');
     const courses = await sql`
       select c.id, c.code, c.title, 'instructor' as relation from course_instructors ci join courses c on c.id = ci.course_id where ci.instructor_id = ${id}
+      union all
+      select c.id, c.code, c.title, 'teaching_assistant' from ta_assignments t join courses c on c.id = t.course_id where t.ta_id = ${id}
       union all
       select c.id, c.code, c.title, 'student' from enrollments e join courses c on c.id = e.course_id where e.student_id = ${id}
       order by code`;
     return { user: u, courses };
   });
 
-  /* Creating an account sends a set-password link, so IT never handles passwords. */
+  /* Creating an account sends a set-password link, so administrators never handle passwords. */
   app.post('/users', guard, async (req, reply) => {
     const me = ctx.user(req);
     const body = ctx.parse(createUserRequest, req.body);
     const [exists] = await sql`select 1 from users where email = ${body.email}`;
     if (exists) throw conflict('email_taken', 'An account with this email already exists.');
+    await checkDepartment(body.departmentId);
     const [u] = await sql`
-      insert into users (email, full_name, full_name_ar, role, student_number)
-      values (${body.email}, ${body.fullName}, ${body.fullNameAr ?? null}, ${body.role}, ${body.studentNumber ?? null})
+      insert into users (email, full_name, full_name_ar, role, student_number, department_id)
+      values (${body.email}, ${body.fullName}, ${body.fullNameAr ?? null}, ${body.role}, ${body.studentNumber ?? null}, ${body.departmentId ?? null})
       returning id, email, full_name, role, locale`;
     // An unusable random password until the person sets their own through the reset flow.
     await sql`insert into credentials (user_id, password_hash) values (${u!.id as string}, ${await hashPassword(newOpaqueToken())})`;
@@ -86,12 +99,18 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
     if (body.role !== undefined) set.role = body.role;
     if (body.studentNumber !== undefined) set.student_number = body.studentNumber;
     if (body.active !== undefined) set.active = body.active;
+    if (body.departmentId !== undefined) {
+      await checkDepartment(body.departmentId);
+      set.department_id = body.departmentId;
+    }
     if (Object.keys(set).length === 0) return { user: before };
     const [u] = await sql`update users set ${sql(set)}, updated_at = now() where id = ${id} returning id, email, full_name, role, active`;
 
     if (body.role && body.role !== before.role) {
       // A role change takes effect at the next sign-in (US6): end the user's current sessions.
       await sql`update sessions set revoked_at = now() where user_id = ${id} and revoked_at is null`;
+      // Course links only make sense for the role that holds them.
+      if (before.role === 'teaching_assistant') await sql`delete from ta_assignments where ta_id = ${id}`;
       await recordAudit(sql, { userId: me.userId, action: 'role_changed', result: 'success', detail: { targetId: id, from: before.role, to: body.role }, ip: req.ip });
     }
     if (body.active === false && before.active) {

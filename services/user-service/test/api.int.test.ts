@@ -38,6 +38,8 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
     const pw = await hash(PASSWORD, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
     for (const [key, email, role] of [
       ['it', 'it@test.edu', 'it_administrator'],
+      ['admin', 'admin@test.edu', 'administrator'],
+      ['ta', 'ta@test.edu', 'teaching_assistant'],
       ['student', 'student@test.edu', 'student'],
       ['instructor', 'teacher@test.edu', 'instructor'],
     ] as const) {
@@ -72,8 +74,8 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
     expect(audit!.n).toBe(1);
   });
 
-  it('lets IT unlock the account', async () => {
-    const it_ = await as('it@test.edu');
+  it('lets the administrator unlock the account', async () => {
+    const it_ = await as('admin@test.edu');
     const res = await app.inject({ method: 'POST', url: `/users/${ids.instructor}/unlock`, headers: { cookie: it_.cookie } });
     expect(res.statusCode).toBe(200);
     expect((await login('teacher@test.edu')).statusCode).toBe(200);
@@ -85,7 +87,7 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
     expect(res.json().error.code).toBe('invalid_credentials');
   });
 
-  it('refuses account management to anyone but IT (FR 2.1)', async () => {
+  it('refuses the people list to anyone but the administrator and IT (FR 2.1)', async () => {
     const student = await as('student@test.edu');
     const res = await app.inject({ method: 'GET', url: '/users', headers: { cookie: student.cookie } });
     expect(res.statusCode).toBe(403);
@@ -93,8 +95,23 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
     expect(denied!.n).toBeGreaterThanOrEqual(1);
   });
 
-  it('creates an account without a usable password and refuses duplicates', async () => {
+  it('lets IT read accounts but not change them, and audits the refusal', async () => {
     const it_ = await as('it@test.edu');
+    expect((await app.inject({ method: 'GET', url: '/users', headers: { cookie: it_.cookie } })).statusCode).toBe(200);
+    const res = await app.inject({
+      method: 'POST', url: '/users', headers: { cookie: it_.cookie }, payload: { email: 'x.y@test.edu', fullName: 'X Y', role: 'administrator' },
+    });
+    expect(res.statusCode).toBe(403);
+    // The refusal is written to the audit trail just after the response.
+    await expect
+      .poll(async () => (await sql`select count(*)::int as n from audit_events where action = 'access_denied' and user_id = ${ids.it!}`)[0]!.n)
+      .toBeGreaterThanOrEqual(1);
+    const [made] = await sql`select count(*)::int as n from users where email = 'x.y@test.edu'`;
+    expect(made!.n).toBe(0);
+  });
+
+  it('creates an account without a usable password and refuses duplicates', async () => {
+    const it_ = await as('admin@test.edu');
     const body = { email: 'new.person@test.edu', fullName: 'New Person', role: 'facility_manager' };
     const res = await app.inject({ method: 'POST', url: '/users', headers: { cookie: it_.cookie }, payload: body });
     expect(res.statusCode).toBe(201);
@@ -109,7 +126,7 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
 
   it('ends every session of a person whose role changes (US6)', async () => {
     const student = await as('student@test.edu');
-    const it_ = await as('it@test.edu');
+    const it_ = await as('admin@test.edu');
     const res = await app.inject({ method: 'PATCH', url: `/users/${ids.student}`, headers: { cookie: it_.cookie }, payload: { role: 'instructor' } });
     expect(res.statusCode).toBe(200);
     const refresh = await app.inject({ method: 'POST', url: '/auth/refresh', headers: { cookie: `mod_rt=${student.refresh}` } });
@@ -117,9 +134,9 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
     await app.inject({ method: 'PATCH', url: `/users/${ids.student}`, headers: { cookie: it_.cookie }, payload: { role: 'student', studentNumber: '2026001' } });
   });
 
-  it('stops IT from removing their own access', async () => {
-    const it_ = await as('it@test.edu');
-    const res = await app.inject({ method: 'PATCH', url: `/users/${ids.it}`, headers: { cookie: it_.cookie }, payload: { active: false } });
+  it('stops the administrator from removing their own access', async () => {
+    const it_ = await as('admin@test.edu');
+    const res = await app.inject({ method: 'PATCH', url: `/users/${ids.admin}`, headers: { cookie: it_.cookie }, payload: { active: false } });
     expect(res.statusCode).toBe(409);
     expect(res.json().error.code).toBe('self_change');
   });
@@ -152,5 +169,55 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
     const items = res.json().items as { userEmail: string; result: string }[];
     expect(items.length).toBeGreaterThan(0);
     expect(items.every((i) => i.userEmail === 'teacher@test.edu' && i.result === 'failure')).toBe(true);
+  });
+
+  it('manages departments and will not delete one that people belong to', async () => {
+    const admin = await as('admin@test.edu');
+    const bad = await app.inject({ method: 'POST', url: '/departments', headers: { cookie: admin.cookie }, payload: { code: 'cs dept', name: 'Bad' } });
+    expect(bad.statusCode).toBe(400);
+    const res = await app.inject({ method: 'POST', url: '/departments', headers: { cookie: admin.cookie }, payload: { code: 'CSE', name: 'Computer Engineering' } });
+    expect(res.statusCode).toBe(201);
+    const deptId = res.json().department.id as string;
+    const dup = await app.inject({ method: 'POST', url: '/departments', headers: { cookie: admin.cookie }, payload: { code: 'CSE', name: 'Again' } });
+    expect(dup.statusCode).toBe(409);
+    // IT may not change departments.
+    const it_ = await as('it@test.edu');
+    expect((await app.inject({ method: 'POST', url: '/departments', headers: { cookie: it_.cookie }, payload: { code: 'IT', name: 'IT' } })).statusCode).toBe(403);
+    const put = await app.inject({ method: 'PATCH', url: `/users/${ids.instructor}`, headers: { cookie: admin.cookie }, payload: { departmentId: deptId } });
+    expect(put.statusCode).toBe(200);
+    const unknown = await app.inject({
+      method: 'PATCH', url: `/users/${ids.instructor}`, headers: { cookie: admin.cookie }, payload: { departmentId: '00000000-0000-4000-8000-000000000000' },
+    });
+    expect(unknown.statusCode).toBe(400);
+    const del = await app.inject({ method: 'DELETE', url: `/departments/${deptId}`, headers: { cookie: admin.cookie } });
+    expect(del.statusCode).toBe(409);
+    expect(del.json().error).toMatchObject({ code: 'department_in_use', details: { people: 1 } });
+    // The database refuses too, whatever the route does.
+    await expect(sql`delete from departments where id = ${deptId}`).rejects.toThrow(/foreign key/);
+  });
+
+  it('links teaching assistants to courses, and a TA sees only those courses', async () => {
+    const admin = await as('admin@test.edu');
+    const [c1] = await sql`insert into courses (sis_id, code, title, term) values ('SIS-T1', 'TST101', 'Test one', 'Fall') returning id`;
+    const [c2] = await sql`insert into courses (sis_id, code, title, term) values ('SIS-T2', 'TST102', 'Test two', 'Fall') returning id`;
+    // Only a teaching assistant can be assigned, and the database enforces it as well.
+    const wrong = await app.inject({ method: 'PUT', url: `/courses/${c1!.id}/tas`, headers: { cookie: admin.cookie }, payload: { taIds: [ids.student] } });
+    expect(wrong.statusCode).toBe(403);
+    await expect(sql`insert into ta_assignments (course_id, ta_id) values (${c1!.id as string}, ${ids.student!})`).rejects.toThrow(/teaching assistant/);
+    const ok = await app.inject({ method: 'PUT', url: `/courses/${c1!.id}/tas`, headers: { cookie: admin.cookie }, payload: { taIds: [ids.ta] } });
+    expect(ok.statusCode).toBe(200);
+    const ta = await as('ta@test.edu');
+    const mine = await app.inject({ method: 'GET', url: '/courses', headers: { cookie: ta.cookie } });
+    expect(mine.statusCode).toBe(200);
+    expect((mine.json().items as { id: string }[]).map((c) => c.id)).toEqual([c1!.id]);
+    expect((mine.json().items as { id: string }[]).some((c) => c.id === c2!.id)).toBe(false);
+    // A TA cannot assign anyone.
+    expect((await app.inject({ method: 'PUT', url: `/courses/${c2!.id}/tas`, headers: { cookie: ta.cookie }, payload: { taIds: [ids.ta] } })).statusCode).toBe(403);
+    const [audit] = await sql`select count(*)::int as n from audit_events where action = 'tas_assigned'`;
+    expect(audit!.n).toBe(1);
+    // Changing the role away from TA removes the assignments.
+    await app.inject({ method: 'PATCH', url: `/users/${ids.ta}`, headers: { cookie: admin.cookie }, payload: { role: 'instructor' } });
+    const [left] = await sql`select count(*)::int as n from ta_assignments where ta_id = ${ids.ta!}`;
+    expect(left!.n).toBe(0);
   });
 });

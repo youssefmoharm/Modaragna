@@ -7,6 +7,7 @@ import { loadKeys } from './tokens.js';
 import { authRoutes } from './routes/auth.js';
 import { userRoutes } from './routes/users.js';
 import { courseRoutes } from './routes/courses.js';
+import { departmentRoutes } from './routes/departments.js';
 import { auditRoutes } from './routes/audit.js';
 import { internalRoutes } from './routes/internal.js';
 import { syncFromSis } from './sis.js';
@@ -29,6 +30,7 @@ export async function buildApp(config: UserConfig, opts: { jobs?: boolean } = {}
   authRoutes(ctx, keys);
   userRoutes(ctx);
   courseRoutes(ctx);
+  departmentRoutes(ctx);
   auditRoutes(ctx);
   internalRoutes(ctx);
 
