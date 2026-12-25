@@ -1,6 +1,12 @@
 /** Demo campus. Every name here is invented for the demo. */
 export const PASSWORD = 'Modaragna-2026';
 
+/** Departments. Buildings without one (library, student center, administration) are shared by everyone. */
+export const DEPARTMENTS = [
+  { code: 'CSE', name: 'Computer and Systems Engineering', nameAr: 'هندسة الحاسبات والنظم', buildings: ['ENG'] },
+  { code: 'SCI', name: 'Basic Sciences', nameAr: 'العلوم الأساسية', buildings: ['SCI'] },
+] as const;
+
 export const STAFF = [
   { key: 'it', email: 'it@modaragna.edu', fullName: 'Nour Hassan', fullNameAr: 'نور حسن', role: 'it_administrator' },
   { key: 'admin', email: 'admin@modaragna.edu', fullName: 'Mariam Fawzy', fullNameAr: 'مريم فوزي', role: 'administrator' },
@@ -9,7 +15,38 @@ export const STAFF = [
   { key: 'karim', email: 'karim.adel@modaragna.edu', fullName: 'Dr. Karim Adel', fullNameAr: 'د. كريم عادل', role: 'instructor' },
   { key: 'laila', email: 'laila.samir@modaragna.edu', fullName: 'Dr. Laila Samir', fullNameAr: 'د. ليلى سمير', role: 'instructor' },
   { key: 'omar', email: 'omar.fathy@modaragna.edu', fullName: 'Dr. Omar Fathy', fullNameAr: 'د. عمر فتحي', role: 'instructor' },
+  { key: 'mohamed', email: 'mohamed.reda@modaragna.edu', fullName: 'Eng. Mohamed Reda', fullNameAr: 'م. محمد رضا', role: 'teaching_assistant' },
+  { key: 'aya', email: 'aya.tarek@modaragna.edu', fullName: 'Aya Tarek', fullNameAr: 'آية طارق', role: 'teaching_assistant' },
 ] as const;
+
+/** Which department each staff member belongs to; the rest have none. Students 0 to 29 are CSE, 30 to 39 SCI. */
+export const STAFF_DEPARTMENT: Record<string, string> = { hana: 'CSE', karim: 'CSE', laila: 'CSE', mohamed: 'CSE', omar: 'SCI', aya: 'SCI' };
+export const studentDepartment = (i: number) => (i < 30 ? 'CSE' : 'SCI');
+
+export const EQUIPMENT = [
+  { code: 'projector', name: 'Projector', nameAr: 'جهاز عرض' },
+  { code: 'smart_board', name: 'Smart board', nameAr: 'سبورة ذكية' },
+  { code: 'microphone', name: 'Microphone system', nameAr: 'نظام ميكروفونات' },
+  { code: 'workstation', name: 'Computer workstation', nameAr: 'محطة حاسب' },
+  { code: 'network_rack', name: 'Network equipment rack', nameAr: 'خزانة معدات شبكات' },
+] as const;
+
+/** Equipment per room, and the labs that only their department may use. */
+export const ROOM_EQUIPMENT: Record<string, [string, number][]> = {
+  E101: [['projector', 1], ['smart_board', 1]],
+  E102: [['projector', 1]],
+  'Hall E201': [['projector', 2], ['microphone', 1]],
+  'Networks Lab E301': [['projector', 1], ['workstation', 30], ['network_rack', 4]],
+  S110: [['projector', 1]],
+  S120: [['projector', 1], ['smart_board', 1], ['microphone', 1]],
+  'Computing Lab S210': [['projector', 1], ['workstation', 40]],
+  'Seminar Room L301': [['smart_board', 1]],
+};
+export const RESTRICTED_LABS = ['Networks Lab E301', 'Computing Lab S210'];
+/** One room starts unavailable, so the state can be seen in the demo. */
+export const UNAVAILABLE_ROOM = { name: 'Seminar Room L301', reason: 'Air conditioning repair' };
+
+export const TA_ASSIGNMENTS: [string, string][] = [['CSE471', 'mohamed'], ['CSE352', 'mohamed'], ['MTH201', 'aya']];
 
 const FIRST = [
   ['Ahmed', 'أحمد'], ['Salma', 'سلمى'], ['Youssef', 'يوسف'], ['Farida', 'فريدة'], ['Omar', 'عمر'], ['Nada', 'ندى'], ['Mostafa', 'مصطفى'],

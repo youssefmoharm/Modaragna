@@ -22,7 +22,8 @@ export async function requireRole(...roles: Role[]): Promise<Me> {
 export const HOME_BY_ROLE: Record<Role, string> = {
   student: '/today',
   instructor: '/teaching',
+  teaching_assistant: '/timetable',
   administrator: '/twin',
   facility_manager: '/twin',
-  it_administrator: '/users',
+  it_administrator: '/campus/cameras',
 };

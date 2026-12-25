@@ -6,8 +6,9 @@ import { requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
-import { Empty, PageHeader, Panel, ui } from '@/components/ui';
-import { BuildingDialog, DeleteSpace, SpaceDialog, type BuildingRow, type SpaceRow } from '@/components/admin/campus-forms';
+import { Empty, PageHeader, Panel, Tag, ui } from '@/components/ui';
+import { BuildingDialog, DeleteSpace, SpaceDialog, type BuildingRow, type EquipmentType, type SpaceRow } from '@/components/admin/campus-forms';
+import type { Department } from '@/lib/departments';
 import { DeleteBuilding } from '@/components/admin/delete-building';
 import s from '../pages.module.css';
 import c from './campus.module.css';
@@ -17,15 +18,20 @@ export const metadata: Metadata = { title: 'Buildings and rooms' };
 type Building = BuildingRow & { spaceCount: number; sharedAreaCount: number; sharedCapacity: number };
 
 export default async function CampusAdminPage({ searchParams }: { searchParams: Promise<{ building?: string }> }) {
-  await requireRole('it_administrator');
+  await requireRole('administrator');
   const sp = await searchParams;
   const { m, f, locale } = await getI18n();
-  const { items: buildings } = await serverFetch<{ items: Building[] }>('campus', '/buildings');
+  const [{ items: buildings }, { items: departments }, { items: equipmentTypes }] = await Promise.all([
+    serverFetch<{ items: Building[] }>('campus', '/buildings'),
+    serverFetch<{ items: Department[] }>('user', '/departments'),
+    serverFetch<{ items: EquipmentType[] }>('campus', '/equipment'),
+  ]);
+  const deptCode = new Map(departments.map((d) => [d.id, d.code]));
   const selected = buildings.find((b) => b.id === sp.building) ?? buildings[0];
   const detail = selected ? await serverFetch<{ building: BuildingRow; spaces: SpaceRow[] }>('campus', `/buildings/${selected.id}`) : null;
   return (
     <>
-      <PageHeader title={m.campusAdmin.title} lead={m.campusAdmin.lead} actions={<BuildingDialog />} />
+      <PageHeader title={m.campusAdmin.title} lead={m.campusAdmin.lead} actions={<BuildingDialog departments={departments} />} />
       {buildings.length === 0 ? (
         <Panel>
           <Empty title={m.campusAdmin.noBuildings} />
@@ -40,7 +46,10 @@ export default async function CampusAdminPage({ searchParams }: { searchParams: 
                     <span className={c.code}>{b.code}</span>
                     <span>
                       <span className={s.itemTitle}>{pick(locale, b.name, b.nameAr)}</span>
-                      <span className={s.itemMeta}>{fill(m.campusAdmin.spaces, { count: f.number(b.spaceCount) })}</span>
+                      <span className={s.itemMeta}>
+                        {fill(m.campusAdmin.spaces, { count: f.number(b.spaceCount) })}
+                        {b.departmentId && deptCode.get(b.departmentId) ? ` · ${deptCode.get(b.departmentId)}` : ''}
+                      </span>
                     </span>
                   </Link>
                 </li>
@@ -52,9 +61,9 @@ export default async function CampusAdminPage({ searchParams }: { searchParams: 
               title={fill(m.campusAdmin.spacesOf, { building: pick(locale, detail.building.name, detail.building.nameAr) })}
               actions={
                 <>
-                  <BuildingDialog building={detail.building} />
+                  <BuildingDialog building={detail.building} departments={departments} />
                   {selected.spaceCount === 0 ? <DeleteBuilding id={selected.id} name={selected.name} /> : null}
-                  <SpaceDialog buildingId={selected.id} />
+                  <SpaceDialog buildingId={selected.id} departments={departments} equipmentTypes={equipmentTypes} />
                 </>
               }
               flush
@@ -70,6 +79,8 @@ export default async function CampusAdminPage({ searchParams }: { searchParams: 
                         <th>{m.campusAdmin.kind}</th>
                         <th className={ui.num}>{m.campusAdmin.floor}</th>
                         <th className={ui.num}>{m.campusAdmin.capacity}</th>
+                        <th>{m.campusAdmin.department}</th>
+                        <th>{m.campusAdmin.status}</th>
                         <th className={ui.num}>{m.campusAdmin.cameras}</th>
                         <th><span className="visually-hidden">{m.common.edit}</span></th>
                       </tr>
@@ -80,10 +91,33 @@ export default async function CampusAdminPage({ searchParams }: { searchParams: 
                           <td>
                             <span className={ui.cellMain}>{pick(locale, x.name, x.nameAr)}</span>
                             {x.kind === 'shared_area' && x.areaType ? <span className={ui.cellSub}>{m.campusAdmin[`area_${x.areaType}`]}</span> : null}
+                            {x.equipment.length ? (
+                              <span className={ui.cellSub}>{x.equipment.map((e) => `${pick(locale, e.name, e.nameAr)}${e.quantity > 1 ? ` × ${e.quantity}` : ''}`).join(locale === 'ar' ? '، ' : ', ')}</span>
+                            ) : null}
                           </td>
-                          <td>{m.campusAdmin[`kind_${x.kind}`]}</td>
+                          <td>
+                            {m.campusAdmin[`kind_${x.kind}`]}
+                            {x.restricted ? <span className={ui.cellSub}>{m.campusAdmin.restrictedShort}</span> : null}
+                          </td>
                           <td className={ui.num}>{f.number(x.floor)}</td>
                           <td className={ui.num}>{f.number(x.capacity)}</td>
+                          <td>
+                            {(x.departmentId ?? detail.building.departmentId) ? (
+                              deptCode.get((x.departmentId ?? detail.building.departmentId)!)
+                            ) : (
+                              <span className={s.muted}>—</span>
+                            )}
+                          </td>
+                          <td>
+                            {x.status === 'unavailable' ? (
+                              <>
+                                <Tag tone="warn">{m.campusAdmin.status_unavailable}</Tag>
+                                {x.unavailableReason ? <span className={ui.cellSub}>{x.unavailableReason}</span> : null}
+                              </>
+                            ) : (
+                              <Tag tone="ok">{m.campusAdmin.status_available}</Tag>
+                            )}
+                          </td>
                           <td className={ui.num}>
                             {x.cameraCount ? (
                               <Link href="/campus/cameras" className={c.cams}>
@@ -96,7 +130,7 @@ export default async function CampusAdminPage({ searchParams }: { searchParams: 
                           </td>
                           <td>
                             <div className={c.rowActions}>
-                              <SpaceDialog buildingId={selected.id} space={x} />
+                              <SpaceDialog buildingId={selected.id} space={x} departments={departments} equipmentTypes={equipmentTypes} />
                               <DeleteSpace space={x} />
                             </div>
                           </td>

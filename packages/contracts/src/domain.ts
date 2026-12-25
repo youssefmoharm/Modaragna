@@ -28,6 +28,7 @@ export const createUserRequest = z.object({
   fullNameAr: z.string().trim().max(120).optional().nullable(),
   role: roleSchema,
   studentNumber: z.string().trim().max(32).optional().nullable(),
+  departmentId: z.uuid().optional().nullable(),
 });
 export const updateUserRequest = createUserRequest.partial().extend({ active: z.boolean().optional() });
 
@@ -37,6 +38,7 @@ export const SESSION_IDLE_MINUTES = 30;
 /* ---------- campus (FR3) ---------- */
 export const SPACE_KINDS = ['classroom', 'laboratory', 'shared_area'] as const;
 export const spaceKind = z.enum(SPACE_KINDS);
+export const SPACE_STATUSES = ['available', 'unavailable'] as const;
 export const SHARED_AREA_TYPES = ['library', 'corridor', 'cafeteria', 'lounge', 'entrance', 'waiting_area', 'other'] as const;
 export const CAMERA_PURPOSES = ['occupancy', 'attendance'] as const;
 export const cameraPurpose = z.enum(CAMERA_PURPOSES);
@@ -52,6 +54,8 @@ export const buildingInput = z.object({
   planY: z.number().min(0).max(1000),
   planW: z.number().min(10).max(400),
   planH: z.number().min(10).max(400),
+  /** The department that owns the building; null for shared buildings (library, administration). */
+  departmentId: uuid.optional().nullable(),
 });
 export const spaceInput = z
   .object({
@@ -62,8 +66,31 @@ export const spaceInput = z
     areaType: z.enum(SHARED_AREA_TYPES).optional().nullable(),
     floor: z.number().int().min(-5).max(60),
     capacity: z.number().int().min(1).max(5000),
+    /** Defaults to the building's department. */
+    departmentId: uuid.optional().nullable(),
+    /** Only laboratories can be restricted: entry then follows the lab's access policies. */
+    restricted: z.boolean().optional(),
+    status: z.enum(SPACE_STATUSES).optional(),
+    unavailableReason: z.string().trim().max(200).optional().nullable(),
   })
-  .refine((s) => s.kind !== 'shared_area' || !!s.areaType, { message: 'area_type_required', path: ['areaType'] });
+  .refine((s) => s.kind !== 'shared_area' || !!s.areaType, { message: 'area_type_required', path: ['areaType'] })
+  .refine((s) => !s.restricted || s.kind === 'laboratory', { message: 'only_labs_restricted', path: ['restricted'] })
+  .refine((s) => s.status !== 'unavailable' || !!s.unavailableReason, { message: 'reason_required', path: ['unavailableReason'] });
+
+/* ---------- departments and equipment (Phase 1) ---------- */
+export const departmentInput = z.object({
+  code: z.string().trim().min(2).max(12).regex(/^[A-Z0-9-]+$/, 'code_format'),
+  name: z.string().trim().min(2).max(120),
+  nameAr: z.string().trim().max(120).optional().nullable(),
+});
+export const equipmentInput = z.object({
+  code: z.string().trim().min(2).max(32).regex(/^[a-z0-9_-]+$/, 'code_format'),
+  name: z.string().trim().min(2).max(80),
+  nameAr: z.string().trim().max(80).optional().nullable(),
+});
+export const spaceEquipmentInput = z.object({
+  items: z.array(z.object({ equipmentId: uuid, quantity: z.number().int().min(1).max(500) })).max(50),
+});
 export const cameraInput = z
   .object({
     spaceId: uuid,
@@ -176,6 +203,7 @@ export const ATTENDANCE_FAILURES = [
 export const NOTIFICATION_TYPES_BY_ROLE: Record<(typeof ROLES)[number], readonly NotificationType[]> = {
   student: ['timetable_change'],
   instructor: ['minutes_ready', 'timetable_change'],
+  teaching_assistant: ['timetable_change'],
   administrator: ['occupancy_forecast_high'],
   facility_manager: ['energy_recommendation', 'occupancy_forecast_high'],
   it_administrator: ['camera_offline'],

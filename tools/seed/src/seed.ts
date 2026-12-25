@@ -21,7 +21,10 @@ import { sampleTranscriptFor } from '../../../services/minutes-service/src/sampl
 import { normalizedTerms } from '../../../services/search-service/src/retrieval.ts';
 import { sentences } from '../../../services/search-service/src/text.ts';
 import { instant, local } from '../../../services/attendance-service/src/clock.ts';
-import { BUILDINGS, COURSES, OFFLINE_AREA, PASSWORD, SESSIONS, SPACES, STAFF, STUDENTS } from './data.ts';
+import {
+  BUILDINGS, COURSES, DEPARTMENTS, EQUIPMENT, OFFLINE_AREA, PASSWORD, RESTRICTED_LABS, ROOM_EQUIPMENT, SESSIONS, SPACES, STAFF, STAFF_DEPARTMENT, STUDENTS,
+  TA_ASSIGNMENTS, UNAVAILABLE_ROOM, studentDepartment,
+} from './data.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const SCHEMAS: Record<string, string> = {
@@ -76,14 +79,20 @@ async function main() {
   /* ---------- users and SIS ---------- */
   const pw = await hash(PASSWORD, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
   const ids: Record<string, string> = {};
+  const departmentIds: Record<string, string> = {};
+  for (const d of DEPARTMENTS) {
+    const [r] = await db.users!`insert into departments (code, name, name_ar) values (${d.code}, ${d.name}, ${d.nameAr}) returning id`;
+    departmentIds[d.code] = String(r!.id);
+  }
   for (const u of [...STAFF, ...STUDENTS]) {
+    const dept = 'studentNumber' in u ? studentDepartment(STUDENTS.indexOf(u)) : STAFF_DEPARTMENT[u.key];
     const [r] = await db.users!`
-      insert into users (email, full_name, full_name_ar, role, student_number)
-      values (${u.email}, ${u.fullName}, ${u.fullNameAr}, ${u.role}, ${'studentNumber' in u ? u.studentNumber : null}) returning id`;
+      insert into users (email, full_name, full_name_ar, role, student_number, department_id)
+      values (${u.email}, ${u.fullName}, ${u.fullNameAr}, ${u.role}, ${'studentNumber' in u ? u.studentNumber : null}, ${dept ? departmentIds[dept]! : null}) returning id`;
     ids[u.key] = String(r!.id);
     await db.users!`insert into credentials (user_id, password_hash) values (${r!.id as string}, ${pw})`;
   }
-  log(`${STAFF.length + STUDENTS.length} users (password for all: ${PASSWORD})`);
+  log(`${DEPARTMENTS.length} departments, ${STAFF.length + STUDENTS.length} users (password for all: ${PASSWORD})`);
 
   for (const s of STUDENTS) await db.externals!`insert into portal_students (student_number, full_name, signature) values (${s.studentNumber}, ${s.fullName}, ${signatureFor(s.studentNumber)})`;
   const courseIds: Record<string, string> = {};
@@ -99,23 +108,29 @@ async function main() {
     for (const s of studs) await db.users!`insert into enrollments (course_id, student_id) values (${row!.id as string}, ${ids[s.key]!})`;
     await db.users!`insert into course_instructors (course_id, instructor_id, assigned_by) values (${row!.id as string}, ${ids[c.instructor]!}, ${ids.it!})`;
   }
+  for (const [code, ta] of TA_ASSIGNMENTS) {
+    await db.users!`insert into ta_assignments (course_id, ta_id, assigned_by) values (${courseIds[code]!}, ${ids[ta]!}, ${ids.admin!})`;
+  }
   await db.users!`insert into sis_sync_runs (finished_at, courses, enrollments, unmatched_students) values (now(), ${COURSES.length}, ${Object.values(enrolled).flat().length}, 0)`;
   log(`${COURSES.length} courses from the simulated SIS`);
 
   /* ---------- campus ---------- */
   const buildingIds: Record<string, string> = {};
   for (const b of BUILDINGS) {
+    const dept = DEPARTMENTS.find((d) => (d.buildings as readonly string[]).includes(b.code));
     const [r] = await db.campus!`
-      insert into buildings (code, name, name_ar, latitude, longitude, plan_x, plan_y, plan_w, plan_h)
-      values (${b.code}, ${b.name}, ${b.nameAr}, ${b.latitude}, ${b.longitude}, ${b.planX}, ${b.planY}, ${b.planW}, ${b.planH}) returning id`;
+      insert into buildings (code, name, name_ar, latitude, longitude, plan_x, plan_y, plan_w, plan_h, department_id)
+      values (${b.code}, ${b.name}, ${b.nameAr}, ${b.latitude}, ${b.longitude}, ${b.planX}, ${b.planY}, ${b.planW}, ${b.planH}, ${dept ? departmentIds[dept.code]! : null}) returning id`;
     buildingIds[b.code] = String(r!.id);
   }
   const spaceIds: Record<string, string> = {};
   const cameras: { id: string; spaceName: string; purpose: string; capacity: number; areaType: string | null; historyDays: number }[] = [];
   for (const s of SPACES) {
+    const unavailable = s.name === UNAVAILABLE_ROOM.name;
     const [r] = await db.campus!`
-      insert into spaces (building_id, name, name_ar, kind, area_type, floor, capacity)
-      values (${buildingIds[s.b]!}, ${s.name}, ${s.nameAr}, ${s.kind}, ${s.areaType ?? null}, ${s.floor}, ${s.capacity}) returning id`;
+      insert into spaces (building_id, name, name_ar, kind, area_type, floor, capacity, restricted, status, unavailable_reason)
+      values (${buildingIds[s.b]!}, ${s.name}, ${s.nameAr}, ${s.kind}, ${s.areaType ?? null}, ${s.floor}, ${s.capacity},
+        ${RESTRICTED_LABS.includes(s.name)}, ${unavailable ? 'unavailable' : 'available'}, ${unavailable ? UNAVAILABLE_ROOM.reason : null}) returning id`;
     spaceIds[s.name] = String(r!.id);
     if (s.camera) {
       const id = randomUUID();
@@ -124,7 +139,17 @@ async function main() {
       cameras.push({ id, spaceName: s.name, purpose: s.camera, capacity: s.capacity, areaType: s.areaType ?? null, historyDays: s.historyDays ?? 35 });
     }
   }
-  log(`${BUILDINGS.length} buildings, ${SPACES.length} spaces, ${cameras.length} simulated cameras`);
+  const equipmentIds: Record<string, string> = {};
+  for (const e of EQUIPMENT) {
+    const [r] = await db.campus!`insert into equipment (code, name, name_ar) values (${e.code}, ${e.name}, ${e.nameAr}) returning id`;
+    equipmentIds[e.code] = String(r!.id);
+  }
+  for (const [room, items] of Object.entries(ROOM_EQUIPMENT)) {
+    for (const [code, quantity] of items) {
+      await db.campus!`insert into space_equipment (space_id, equipment_id, quantity) values (${spaceIds[room]!}, ${equipmentIds[code]!}, ${quantity})`;
+    }
+  }
+  log(`${BUILDINGS.length} buildings, ${SPACES.length} spaces, ${cameras.length} simulated cameras, ${EQUIPMENT.length} equipment types`);
 
   /* ---------- occupancy history (simulated cameras) ---------- */
   const now = new Date();

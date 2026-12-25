@@ -12,7 +12,18 @@ import { useSubmit } from '@/components/ui/use-submit';
 
 type Person = { id: string; fullName: string };
 
-export function AssignInstructors({ course, current, instructors }: { course: { id: string; code: string }; current: Person[]; instructors: Person[] }) {
+/** Picks the instructors, or the teaching assistants, of a course. The service checks each person's role. */
+export function AssignInstructors({
+  course,
+  current,
+  instructors,
+  kind = 'instructors',
+}: {
+  course: { id: string; code: string };
+  current: Person[];
+  instructors: Person[];
+  kind?: 'instructors' | 'tas';
+}) {
   const { m } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -28,14 +39,19 @@ export function AssignInstructors({ course, current, instructors }: { course: { 
           setOpen(true);
         }}
       >
-        {m.courses.assign}
+        {kind === 'tas' ? m.courses.assignTas : m.courses.assign}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen} title={fill(m.courses.assignTitle, { course: course.code })} description={m.courses.assignLead}>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title={fill(kind === 'tas' ? m.courses.assignTasTitle : m.courses.assignTitle, { course: course.code })}
+        description={kind === 'tas' ? m.courses.assignTasLead : m.courses.assignLead}
+      >
         <form
           className={ui.formGrid}
           onSubmit={async (e) => {
             e.preventDefault();
-            const ok = await run(() => api(`/users/courses/${course.id}/instructors`, { method: 'PUT', body: { instructorIds: [...picked] } }));
+            const ok = await run(() => api(`/users/courses/${course.id}/${kind}`, { method: 'PUT', body: kind === 'tas' ? { taIds: [...picked] } : { instructorIds: [...picked] } }));
             if (ok) {
               setOpen(false);
               router.refresh();
@@ -44,7 +60,8 @@ export function AssignInstructors({ course, current, instructors }: { course: { 
         >
           {flash ? <Notice tone={flash.tone} live>{flash.text}</Notice> : null}
           <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: '0.5rem', maxBlockSize: '18rem', overflowY: 'auto' }}>
-            <legend className="visually-hidden">{m.courses.instructors}</legend>
+            <legend className="visually-hidden">{kind === 'tas' ? m.courses.tas : m.courses.instructors}</legend>
+            {instructors.length === 0 ? <p className={ui.hint}>{m.courses.nobody}</p> : null}
             {instructors.map((p) => (
               <label key={p.id} className={ui.checkbox}>
                 <input

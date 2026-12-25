@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { buildingInput, cameraInput, spaceInput } from '@modaragna/contracts';
+import { buildingInput, cameraInput, equipmentInput, spaceEquipmentInput, spaceInput } from '@modaragna/contracts';
 import { badRequest, conflict, createService, HttpError, loadConfig, notFound, start, type ServiceContext, type Sql } from '@modaragna/service-kit';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +18,16 @@ export async function buildApp() {
   const { app, sql, call } = ctx;
   const read = { preHandler: ctx.requirePermission('campus.read') };
   const manage = { preHandler: ctx.requirePermission('campus.manage') };
+  const equipManage = { preHandler: ctx.requirePermission('equipment.manage') };
+  /* Departments live in the user service; check the id there before storing it. */
+  const checkDepartment = async (id: string | null | undefined) => {
+    if (!id) return;
+    const ok = await call('user', `/internal/departments/${id}`).then(() => true, (e: { status?: number }) => {
+      if (e?.status === 404) return false;
+      throw e;
+    });
+    if (!ok) throw badRequest('unknown_department', 'Choose an existing department.');
+  };
   const audit = (req: Parameters<typeof ctx.user>[0], action: string, detail: Record<string, unknown>) =>
     call('user', '/internal/audit', { body: { userId: ctx.user(req).userId, action, result: 'success', detail, ip: req.ip } }).catch(() => {});
 
@@ -36,7 +46,9 @@ export async function buildApp() {
     const [b] = await sql`select * from buildings where id = ${id}`;
     if (!b) throw notFound('building');
     const spaces = await sql`
-      select s.*, (select count(*)::int from cameras c where c.space_id = s.id) as camera_count
+      select s.*, (select count(*)::int from cameras c where c.space_id = s.id) as camera_count,
+        coalesce((select json_agg(json_build_object('id', e.id, 'code', e.code, 'name', e.name, 'nameAr', e.name_ar, 'quantity', se.quantity) order by e.name)
+                  from space_equipment se join equipment e on e.id = se.equipment_id where se.space_id = s.id), '[]') as equipment
       from spaces s where s.building_id = ${id} order by s.floor, s.name`;
     return { building: b, spaces };
   });
@@ -45,9 +57,10 @@ export async function buildApp() {
     const b = ctx.parse(buildingInput, req.body);
     const [dup] = await sql`select 1 from buildings where code = ${b.code}`;
     if (dup) throw conflict('code_taken', 'Another building already uses this code.');
+    await checkDepartment(b.departmentId);
     const [row] = await sql`
-      insert into buildings (code, name, name_ar, latitude, longitude, plan_x, plan_y, plan_w, plan_h)
-      values (${b.code}, ${b.name}, ${b.nameAr ?? null}, ${b.latitude}, ${b.longitude}, ${b.planX}, ${b.planY}, ${b.planW}, ${b.planH})
+      insert into buildings (code, name, name_ar, latitude, longitude, plan_x, plan_y, plan_w, plan_h, department_id)
+      values (${b.code}, ${b.name}, ${b.nameAr ?? null}, ${b.latitude}, ${b.longitude}, ${b.planX}, ${b.planY}, ${b.planW}, ${b.planH}, ${b.departmentId ?? null})
       returning *`;
     await audit(req, 'building_created', { id: row!.id, code: b.code });
     return reply.status(201).send({ building: row });
@@ -58,9 +71,11 @@ export async function buildApp() {
     const b = ctx.parse(buildingInput, req.body);
     const [dup] = await sql`select 1 from buildings where code = ${b.code} and id <> ${id}`;
     if (dup) throw conflict('code_taken', 'Another building already uses this code.');
+    if (b.departmentId !== undefined) await checkDepartment(b.departmentId);
     const [row] = await sql`
       update buildings set code = ${b.code}, name = ${b.name}, name_ar = ${b.nameAr ?? null}, latitude = ${b.latitude}, longitude = ${b.longitude},
-        plan_x = ${b.planX}, plan_y = ${b.planY}, plan_w = ${b.planW}, plan_h = ${b.planH}, updated_at = now()
+        plan_x = ${b.planX}, plan_y = ${b.planY}, plan_w = ${b.planW}, plan_h = ${b.planH},
+        department_id = ${b.departmentId === undefined ? sql`department_id` : (b.departmentId ?? null)}, updated_at = now()
       where id = ${id} returning *`;
     if (!row) throw notFound('building');
     await audit(req, 'building_updated', { id });
@@ -81,7 +96,10 @@ export async function buildApp() {
   const spaceSelect = () => sql`
     select s.*, b.name as building_name, b.name_ar as building_name_ar, b.code as building_code,
       exists (select 1 from cameras c where c.space_id = s.id and c.purpose = 'attendance' and c.active) as has_attendance_camera,
-      exists (select 1 from cameras c where c.space_id = s.id and c.purpose = 'occupancy' and c.active) as has_occupancy_camera
+      exists (select 1 from cameras c where c.space_id = s.id and c.purpose = 'occupancy' and c.active) as has_occupancy_camera,
+      coalesce(s.department_id, b.department_id) as effective_department_id,
+      coalesce((select json_agg(json_build_object('id', e.id, 'code', e.code, 'name', e.name, 'nameAr', e.name_ar, 'quantity', se.quantity) order by e.name)
+                from space_equipment se join equipment e on e.id = se.equipment_id where se.space_id = s.id), '[]') as equipment
     from spaces s join buildings b on b.id = s.building_id`;
 
   app.get('/spaces', read, async (req) => {
@@ -104,9 +122,12 @@ export async function buildApp() {
     if (!b) throw badRequest('unknown_building', 'Choose an existing building.');
     const [dup] = await sql`select 1 from spaces where building_id = ${s.buildingId} and name = ${s.name}`;
     if (dup) throw conflict('name_taken', 'This building already has a space with this name.');
+    await checkDepartment(s.departmentId);
+    const status = s.status ?? 'available';
     const [row] = await sql`
-      insert into spaces (building_id, name, name_ar, kind, area_type, floor, capacity)
-      values (${s.buildingId}, ${s.name}, ${s.nameAr ?? null}, ${s.kind}, ${s.kind === 'shared_area' ? s.areaType! : null}, ${s.floor}, ${s.capacity})
+      insert into spaces (building_id, name, name_ar, kind, area_type, floor, capacity, department_id, restricted, status, unavailable_reason, status_changed_at)
+      values (${s.buildingId}, ${s.name}, ${s.nameAr ?? null}, ${s.kind}, ${s.kind === 'shared_area' ? s.areaType! : null}, ${s.floor}, ${s.capacity},
+        ${s.departmentId ?? null}, ${s.restricted ?? false}, ${status}, ${status === 'unavailable' ? s.unavailableReason! : null}, ${status === 'unavailable' ? sql`now()` : null})
       returning *`;
     await audit(req, 'space_created', { id: row!.id, name: s.name, kind: s.kind });
     return reply.status(201).send({ space: row });
@@ -115,8 +136,15 @@ export async function buildApp() {
   app.patch<{ Params: { id: string } }>('/spaces/:id', manage, async (req) => {
     const id = ctx.parse(z.uuid(), req.params.id);
     const s = ctx.parse(spaceInput, req.body);
-    const [before] = await sql`select kind from spaces where id = ${id}`;
+    const [before] = await sql`select kind, restricted, status, unavailable_reason, department_id from spaces where id = ${id}`;
     if (!before) throw notFound('space');
+    if (s.departmentId !== undefined) await checkDepartment(s.departmentId);
+    // Fields left out keep their value, so older clients cannot clear them by accident.
+    const restricted = s.restricted ?? (s.kind === 'laboratory' ? (before.restricted as boolean) : false);
+    const status = (s.status ?? before.status) as 'available' | 'unavailable';
+    const reason = status === 'unavailable' ? (s.unavailableReason ?? (before.unavailableReason as string | null)) : null;
+    if (status === 'unavailable' && !reason) throw badRequest('reason_required', 'Say why the room is unavailable.');
+    const departmentId = s.departmentId === undefined ? (before.departmentId as string | null) : (s.departmentId ?? null);
     if (before.kind !== s.kind) {
       const [cam] = await sql`select 1 from cameras where space_id = ${id}`;
       if (cam) throw conflict('kind_has_cameras', 'Remove this space’s cameras before changing its type, because camera purposes depend on it.');
@@ -125,8 +153,13 @@ export async function buildApp() {
     if (dup) throw conflict('name_taken', 'This building already has a space with this name.');
     const [row] = await sql`
       update spaces set building_id = ${s.buildingId}, name = ${s.name}, name_ar = ${s.nameAr ?? null}, kind = ${s.kind},
-        area_type = ${s.kind === 'shared_area' ? s.areaType! : null}, floor = ${s.floor}, capacity = ${s.capacity}, updated_at = now()
+        area_type = ${s.kind === 'shared_area' ? s.areaType! : null}, floor = ${s.floor}, capacity = ${s.capacity},
+        department_id = ${departmentId}, restricted = ${restricted}, status = ${status}, unavailable_reason = ${reason},
+        status_changed_at = ${status !== before.status ? sql`now()` : sql`status_changed_at`}, updated_at = now()
       where id = ${id} returning *`;
+    if (status !== before.status)
+      await audit(req, 'space_status_changed', { id, from: before.status, to: status, reason });
+    if (restricted !== before.restricted) await audit(req, 'lab_restriction_changed', { id, restricted });
     // Keep the simulated camera's notion of capacity in step.
     if (simulate()) {
       const cams = await sql`select id, purpose from cameras where space_id = ${id}`;
@@ -162,6 +195,54 @@ export async function buildApp() {
     for (const c of cams) await call('externals', `/internal/cameras/${c.id}`, { method: 'DELETE' }).catch(() => {});
     await audit(req, 'space_deleted', { id, name: s.name, hadHistory: hasHistory });
     return { ok: true };
+  });
+
+  /* ---------------- Equipment (Phase 1) ---------------- */
+  app.get('/equipment', read, async () => ({
+    items: await sql`
+      select e.*, (select count(*)::int from space_equipment se where se.equipment_id = e.id) as room_count
+      from equipment e order by e.name`,
+  }));
+
+  app.post('/equipment', equipManage, async (req, reply) => {
+    const e = ctx.parse(equipmentInput, req.body);
+    const [dup] = await sql`select 1 from equipment where code = ${e.code}`;
+    if (dup) throw conflict('code_taken', 'Another equipment type already uses this code.');
+    const [row] = await sql`insert into equipment (code, name, name_ar) values (${e.code}, ${e.name}, ${e.nameAr ?? null}) returning *`;
+    await audit(req, 'equipment_created', { id: row!.id, code: e.code });
+    return reply.status(201).send({ equipment: row });
+  });
+
+  app.delete<{ Params: { id: string } }>('/equipment/:id', equipManage, async (req) => {
+    const id = ctx.parse(z.uuid(), req.params.id);
+    const [used] = await sql`select count(*)::int as n from space_equipment where equipment_id = ${id}`;
+    if ((used?.n as number) > 0) throw conflict('equipment_in_use', 'Remove this equipment from its rooms first.', { rooms: used!.n });
+    const [row] = await sql`delete from equipment where id = ${id} returning code`;
+    if (!row) throw notFound('equipment');
+    await audit(req, 'equipment_deleted', { id, code: row.code });
+    return { ok: true };
+  });
+
+  /* The full list of equipment in a room, replaced as a whole. */
+  app.put<{ Params: { id: string } }>('/spaces/:id/equipment', equipManage, async (req) => {
+    const id = ctx.parse(z.uuid(), req.params.id);
+    const { items } = ctx.parse(spaceEquipmentInput, req.body);
+    const [sp] = await sql`select kind from spaces where id = ${id}`;
+    if (!sp) throw notFound('space');
+    if (sp.kind === 'shared_area') throw badRequest('not_a_room', 'Equipment is tracked for classrooms and laboratories only.');
+    const ids = [...new Set(items.map((i) => i.equipmentId))];
+    if (ids.length !== items.length) throw badRequest('duplicate_equipment', 'List each equipment type once.');
+    if (ids.length) {
+      const found = await sql`select id from equipment where id in ${sql(ids)}`;
+      if (found.length !== ids.length) throw badRequest('unknown_equipment', 'Choose existing equipment.');
+    }
+    await sql.begin(async (tx) => {
+      await tx`delete from space_equipment where space_id = ${id}`;
+      for (const i of items) await tx`insert into space_equipment (space_id, equipment_id, quantity) values (${id}, ${i.equipmentId}, ${i.quantity})`;
+    });
+    await audit(req, 'space_equipment_set', { id, items });
+    const [row] = await sql`${spaceSelect()} where s.id = ${id}`;
+    return { space: row };
   });
 
   /* ---------------- Cameras (FR 3.3, 3.4) ---------------- */
@@ -231,6 +312,11 @@ export async function buildApp() {
 function internal(ctx: ServiceContext, spaceSelect: () => unknown) {
   const { app, sql } = ctx;
   const svc = { preHandler: ctx.requireService };
+  app.get<{ Params: { id: string } }>('/internal/departments/:id/usage', svc, async (req) => {
+    const id = ctx.parse(z.uuid(), req.params.id);
+    const [r] = await sql`select (select count(*)::int from buildings where department_id = ${id}) as buildings, (select count(*)::int from spaces where department_id = ${id}) as spaces`;
+    return r;
+  });
   app.get('/internal/buildings', svc, async () => ({ items: await sql`select * from buildings order by code` }));
   app.get('/internal/spaces', svc, async () => ({ items: await sql`${spaceSelect() as never} order by b.code, s.floor, s.name` }));
   app.get<{ Params: { id: string } }>('/internal/spaces/:id', svc, async (req) => {

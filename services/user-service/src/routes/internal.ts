@@ -28,7 +28,7 @@ export function internalRoutes(ctx: ServiceContext<UserConfig>) {
     const { ids, roles } = ctx.parse(z.object({ ids: z.array(z.uuid()).max(5000).optional(), roles: z.array(z.enum(ROLES)).optional() }), req.body);
     if (!ids?.length && !roles?.length) return { items: [] };
     const items = await sql`
-      select id, email, full_name, full_name_ar, role, locale, student_number from users
+      select id, email, full_name, full_name_ar, role, locale, student_number, department_id from users
       where active and (${ids?.length ? sql`id in ${sql(ids)}` : sql`false`} or ${roles?.length ? sql`role in ${sql(roles)}` : sql`false`})`;
     return { items };
   });
@@ -57,7 +57,22 @@ export function internalRoutes(ctx: ServiceContext<UserConfig>) {
     const id = ctx.parse(z.uuid(), req.params.id);
     const teaching = await sql`select course_id as id from course_instructors where instructor_id = ${id}`;
     const studying = await sql`select course_id as id from enrollments where student_id = ${id}`;
-    return { teaching: teaching.map((r) => r.id), studying: studying.map((r) => r.id) };
+    const assisting = await sql`select course_id as id from ta_assignments where ta_id = ${id}`;
+    return { teaching: teaching.map((r) => r.id), studying: studying.map((r) => r.id), assisting: assisting.map((r) => r.id) };
+  });
+
+  /* Department of a user, and whether a department exists (used by campus and access checks). */
+  app.get<{ Params: { id: string } }>('/internal/users/:id/profile', guard, async (req) => {
+    const id = ctx.parse(z.uuid(), req.params.id);
+    const [u] = await sql`select id, email, full_name, role, active, department_id from users where id = ${id}`;
+    if (!u) throw notFound('user');
+    return { user: u };
+  });
+  app.get<{ Params: { id: string } }>('/internal/departments/:id', guard, async (req) => {
+    const id = ctx.parse(z.uuid(), req.params.id);
+    const [d] = await sql`select id, code, name, name_ar from departments where id = ${id}`;
+    if (!d) throw notFound('department');
+    return { department: d };
   });
 
   app.get('/internal/courses', guard, async () => ({

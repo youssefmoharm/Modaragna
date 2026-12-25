@@ -9,9 +9,11 @@ import { api } from '@/lib/api-client';
 import { Button, Field, Input, Notice, Select, ui } from '@/components/ui';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { useSubmit } from '@/components/ui/use-submit';
+import { pick } from '@/lib/pick';
+import type { Department } from '@/lib/departments';
 
-export function UserCreate() {
-  const { m } = useI18n();
+export function UserCreate({ departments }: { departments: Department[] }) {
+  const { m, locale } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [role, setRole] = useState<Role>('student');
@@ -34,6 +36,7 @@ export function UserCreate() {
               fullNameAr: String(fd.get('fullNameAr') || '') || null,
               role,
               studentNumber: role === 'student' ? String(fd.get('studentNumber') || '') || null : null,
+              departmentId: String(fd.get('departmentId') || '') || null,
             };
             const r = await run(() => api<{ user: { id: string } }>('/users/users', { method: 'POST', body }));
             if (r) {
@@ -66,6 +69,14 @@ export function UserCreate() {
               </Field>
             ) : null}
           </div>
+          <Field label={m.users.department} htmlFor="u-dept" optional={m.users.optional}>
+            <Select id="u-dept" name="departmentId" defaultValue="">
+              <option value="">{m.users.noDepartment}</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>{d.code} · {pick(locale, d.name, d.nameAr)}</option>
+              ))}
+            </Select>
+          </Field>
           <DialogActions>
             <Button onClick={() => setOpen(false)}>{m.common.cancel}</Button>
             <Button type="submit" variant="primary" busy={busy}>{m.users.create}</Button>

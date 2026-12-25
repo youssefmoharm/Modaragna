@@ -9,6 +9,8 @@ import { fill } from '@/lib/format';
 import { Button, Field, Input, Notice, Select, ui } from '@/components/ui';
 import { ConfirmButton } from '@/components/ui/confirm';
 import { useSubmit } from '@/components/ui/use-submit';
+import { pick } from '@/lib/pick';
+import type { Department } from '@/lib/departments';
 
 export type EditableUser = {
   id: string;
@@ -19,10 +21,11 @@ export type EditableUser = {
   studentNumber: string | null;
   active: boolean;
   lockedUntil: string | null;
+  departmentId: string | null;
 };
 
-export function UserEdit({ user, isSelf }: { user: EditableUser; isSelf: boolean }) {
-  const { m, f } = useI18n();
+export function UserEdit({ user, isSelf, departments }: { user: EditableUser; isSelf: boolean; departments: Department[] }) {
+  const { m, f, locale } = useI18n();
   const router = useRouter();
   const [role, setRole] = useState<Role>(user.role);
   const save = useSubmit();
@@ -47,6 +50,7 @@ export function UserEdit({ user, isSelf }: { user: EditableUser; isSelf: boolean
             fullNameAr: String(fd.get('fullNameAr') || '') || null,
             role,
             studentNumber: role === 'student' ? String(fd.get('studentNumber') || '') || null : null,
+            departmentId: String(fd.get('departmentId') || '') || null,
           };
           const ok = await save.run(() => api(`/users/users/${user.id}`, { method: 'PATCH', body }), m.users.saved);
           if (ok) router.refresh();
@@ -78,6 +82,14 @@ export function UserEdit({ user, isSelf }: { user: EditableUser; isSelf: boolean
             </Field>
           ) : null}
         </div>
+        <Field label={m.users.department} htmlFor="e-dept" optional={m.users.optional}>
+          <Select id="e-dept" name="departmentId" defaultValue={user.departmentId ?? ''}>
+            <option value="">{m.users.noDepartment}</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>{d.code} · {pick(locale, d.name, d.nameAr)}</option>
+            ))}
+          </Select>
+        </Field>
         <div>
           <Button type="submit" variant="primary" busy={save.busy}>{m.users.save}</Button>
         </div>

@@ -3,15 +3,19 @@
  * This is the single source of truth: services enforce it, the web app uses it
  * only to decide which navigation to show.
  */
-export const ROLES = ['student', 'instructor', 'administrator', 'facility_manager', 'it_administrator'] as const;
+export const ROLES = ['student', 'instructor', 'teaching_assistant', 'administrator', 'facility_manager', 'it_administrator'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const PERMISSIONS = {
-  'users.manage': ['it_administrator'],
-  'courses.assign': ['it_administrator'],
-  'audit.read': ['it_administrator'],
-  'campus.read': ['student', 'instructor', 'administrator', 'facility_manager', 'it_administrator'],
-  'campus.manage': ['it_administrator'],
+  /* Accounts, departments and the campus structure belong to the administrator; IT can read accounts (Phase 1 split). */
+  'users.manage': ['administrator'],
+  'users.read': ['administrator', 'it_administrator'],
+  'departments.manage': ['administrator'],
+  'courses.assign': ['administrator'],
+  'audit.read': ['administrator', 'it_administrator'],
+  'campus.read': ['student', 'instructor', 'teaching_assistant', 'administrator', 'facility_manager', 'it_administrator'],
+  'campus.manage': ['administrator'],
+  'equipment.manage': ['administrator', 'it_administrator'],
   'cameras.manage': ['it_administrator'],
   'occupancy.read': ['administrator', 'facility_manager', 'it_administrator'],
   'twin.read': ['administrator', 'facility_manager'],
@@ -24,9 +28,9 @@ export const PERMISSIONS = {
   'minutes.edit': ['instructor'],
   'minutes.read': ['student', 'instructor'],
   'search.ask': ['student'],
-  'notifications.own': ['student', 'instructor', 'administrator', 'facility_manager', 'it_administrator'],
+  'notifications.own': ['student', 'instructor', 'teaching_assistant', 'administrator', 'facility_manager', 'it_administrator'],
   'reports.read': ['administrator', 'facility_manager', 'it_administrator'],
-  'timetable.read': ['student', 'instructor', 'administrator'],
+  'timetable.read': ['student', 'instructor', 'teaching_assistant', 'administrator'],
   'timetable.manage': ['administrator'],
   'attendance.submit': ['student'],
   'attendance.own': ['student'],

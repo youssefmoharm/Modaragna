@@ -11,7 +11,7 @@ import { TimetableEditor, type Room } from '@/components/timetable/editor';
 export const metadata: Metadata = { title: 'Timetable' };
 
 export default async function TimetablePage() {
-  const me = await requireRole('student', 'instructor', 'administrator');
+  const me = await requireRole('student', 'instructor', 'teaching_assistant', 'administrator');
   const { m } = await getI18n();
   const { items } = await serverFetch<{ items: TimetableSession[] }>('timetable', '/sessions');
 
@@ -31,7 +31,7 @@ export default async function TimetablePage() {
 
   return (
     <>
-      <PageHeader title={m.timetable.title} lead={me.role === 'student' ? m.timetable.leadStudent : m.timetable.leadInstructor} />
+      <PageHeader title={m.timetable.title} lead={me.role === 'student' ? m.timetable.leadStudent : me.role === 'teaching_assistant' ? m.timetable.leadTa : m.timetable.leadInstructor} />
       {items.length === 0 ? (
         <Panel>
           <Empty icon={<CalendarX2 size={28} aria-hidden />} title={m.timetable.empty} />
