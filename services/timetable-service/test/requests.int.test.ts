@@ -139,6 +139,9 @@ describe.skipIf(!hasDb)('Room requests with a real database', () => {
     expect(lost.json().error.details.alternatives.map((x: { roomId: string }) => x.roomId)).toContain(R.big);
     const [n] = await ctx.sql`select count(*)::int as n from bookings where room_id = ${R.hall} and on_date = ${future}`;
     expect(n!.n).toBe(1);
+    // The refusal is kept for the repeated-conflict alert.
+    const [logged] = await ctx.sql`select count(*)::int as n from booking_conflicts where room_id = ${R.hall} and request_id = ${lost === ra ? a.id : b.id}`;
+    expect(logged!.n).toBe(1);
     const [still] = await ctx.sql`select status from room_requests where id = ${lost === ra ? a.id : b.id}`;
     expect(still!.status).toBe('pending');
   });
