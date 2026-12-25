@@ -37,6 +37,8 @@ export const PERMISSIONS = {
   'requests.review': ['administrator'],
   /* Room utilisation and room-level forecasts (phase 4). Headcounts only, never names. */
   'rooms.insight': ['administrator', 'facility_manager'],
+  /* Campus operations dashboard (phase 5): the administrator sees everything, IT the same figures for its work. */
+  'dashboard.read': ['administrator', 'it_administrator'],
   /* Laboratory access (phase 3). Door events are simulated until hardware is integrated. */
   'labaccess.attempt': ['instructor', 'teaching_assistant'],
   'labaccess.request': ['instructor'],

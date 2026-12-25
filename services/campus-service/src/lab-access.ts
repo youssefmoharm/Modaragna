@@ -347,4 +347,21 @@ export function labAccessRoutes(ctx: ServiceContext) {
   };
   app.get('/lab-access/summary', guard('labaccess.read'), summary);
   app.get('/internal/lab-access/summary', { preHandler: ctx.requireService }, summary);
+
+  /* Attempts per lab, person, decision and campus day, and incidents open or active in the range: for dashboards. */
+  app.post('/internal/lab-access/stats', { preHandler: ctx.requireService }, async (req) => {
+    const b = ctx.parse(z.object({ from: z.iso.date(), to: z.iso.date() }), req.body);
+    const tz = process.env.CAMPUS_TZ ?? 'Africa/Cairo';
+    const [attempts, incidents] = await Promise.all([
+      sql`
+        select space_id, user_id, decision, (attempted_at at time zone ${tz})::date::text as day, count(*)::int as n
+        from lab_access_attempts
+        where (attempted_at at time zone ${tz})::date between ${b.from}::date and ${b.to}::date
+        group by 1, 2, 3, 4`,
+      sql`
+        select id, space_id, user_id, severity, status, first_at, last_at from lab_incidents
+        where status <> 'resolved' or (last_at at time zone ${tz})::date between ${b.from}::date and ${b.to}::date`,
+    ]);
+    return { attempts, incidents };
+  });
 }
