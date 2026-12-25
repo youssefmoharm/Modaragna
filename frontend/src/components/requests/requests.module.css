@@ -1,0 +1,156 @@
+/* Room requests: the form, the suggestions beside it and the priority breakdown. */
+/* The dialog is a grid; keep the segmented control at its natural width. */
+.start {
+  justify-self: start;
+}
+.fieldset {
+  display: grid;
+  gap: 0.5rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.formLayout {
+  display: grid;
+  gap: 1.25rem;
+}
+@media (min-width: 820px) {
+  .formLayout {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.side {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2, var(--paper));
+}
+.side h3 {
+  font-size: var(--step-0);
+}
+.suggestions {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.suggestion {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--paper);
+}
+.suggestionHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+.why {
+  margin: 0;
+  padding-inline-start: 1rem;
+  color: var(--text-2);
+  font-size: var(--step--1);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.25rem;
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.breakdown {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--step--1);
+}
+.breakdown td {
+  padding: 0.375rem 0;
+  border-block-end: 1px solid var(--line);
+  vertical-align: top;
+}
+.breakdown td:last-child {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.breakdown tr.zero td {
+  color: var(--text-3);
+}
+.breakdown tfoot td {
+  border-block-end: 0;
+  font-weight: 600;
+}
+.score {
+  display: inline-grid;
+  gap: 5px;
+  inline-size: 3.25rem;
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: var(--step-2);
+  line-height: 1;
+  color: var(--ink);
+}
+/* The score out of 100, as a bar under the number */
+.score::after {
+  content: '';
+  block-size: 5px;
+  border-radius: 3px;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 0 / var(--score) 100%, var(--line);
+}
+:global([dir='rtl']) .score::after {
+  background-position: 100% 0, 0 0;
+}
+.urgent {
+  color: var(--bad);
+}
+.urgent::after {
+  background: linear-gradient(var(--bad), var(--bad)) no-repeat 0 0 / var(--score) 100%, var(--line);
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.375rem 1rem;
+  margin: 0;
+  font-size: var(--step--1);
+}
+.facts dt {
+  color: var(--text-3);
+}
+.facts dd {
+  margin: 0;
+}
+.quote {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+.note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--step--1);
+}
+.noteBlock {
+  display: block;
+  color: var(--text-3);
+  font-size: 0.75rem;
+}
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}

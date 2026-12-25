@@ -1,0 +1,154 @@
+.page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  background: var(--paper);
+}
+.formSide {
+  display: flex;
+  flex-direction: column;
+  padding: 2rem clamp(1.25rem, 5vw, 5rem);
+}
+.top,
+.foot {
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+}
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.logo img {
+  display: block;
+  width: 176px;
+  height: auto;
+}
+/* The logo is navy on transparent, so it needs its own white ground in the dark theme. */
+:global(:root[data-theme='dark']) .logo {
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 0.75rem;
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .logo {
+    background: #fff;
+    border-radius: var(--radius);
+    padding: 0.75rem;
+  }
+}
+.formWrap {
+  margin-block: auto;
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+  display: grid;
+  gap: 1.5rem;
+  padding-block: 2rem;
+}
+.formWrap h1 {
+  font-size: var(--step-3);
+}
+.lead {
+  color: var(--text-2);
+  margin-block-start: 0.375rem;
+}
+.form {
+  display: grid;
+  gap: 1rem;
+}
+.passwordRow {
+  position: relative;
+}
+.passwordRow input {
+  padding-inline-end: 3rem;
+}
+.reveal {
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block-start: 2px;
+}
+.links {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: var(--step--1);
+}
+.foot {
+  font-size: 0.8125rem;
+  color: var(--text-3);
+}
+.art {
+  position: relative;
+  background: var(--brand);
+  overflow: hidden;
+}
+.hall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.artText {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  padding: 3rem 3rem 5rem;
+  font-family: var(--display);
+  font-size: clamp(1.5rem, 2.3vw, 2.125rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  text-wrap: balance;
+  background: linear-gradient(var(--brand) 55%, transparent);
+}
+.demo {
+  display: grid;
+  gap: 0.75rem;
+  padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--line);
+}
+.demo h2 {
+  font-size: var(--step-0);
+}
+.demo p {
+  font-size: var(--step--1);
+  color: var(--text-2);
+}
+.demoList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.demoList button {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: none;
+  padding: 0.375rem 0.75rem;
+  cursor: pointer;
+  text-align: start;
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+.demoList button:hover {
+  border-color: var(--steel);
+}
+.demoList button[aria-pressed='true'] {
+  border-color: var(--steel);
+  background: var(--steel-soft);
+}
+@media (max-width: 900px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+  .art {
+    display: none;
+  }
+}
