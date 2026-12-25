@@ -141,6 +141,10 @@ describe.skipIf(!hasDb)('Laboratory access with a real database', () => {
     // Three refusals at first, and one more after the grant was revoked, all within 15 minutes.
     expect(detail.attempts.length).toBe(4);
     expect((await get('/incidents', t.insCse!)).statusCode).toBe(403);
+    const sum = (await get('/lab-access/summary', t.it!)).json();
+    expect(sum.highIncidents).toBe(0);
+    expect(sum.denied7d).toBeGreaterThanOrEqual(5);
+    expect((await get('/lab-access/summary', t.insCse!)).statusCode).toBe(403);
   });
 
   it('never stores a refusal as an entry, never claims a physical event, and keeps attempts append-only', async () => {

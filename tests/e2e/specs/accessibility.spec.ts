@@ -4,11 +4,11 @@ import { ACCOUNTS, useSession } from './helpers';
 
 const pages: [string, string[]][] = [
   [ACCOUNTS.student, ['/today', '/timetable', '/lectures', '/attendance', '/attendance/scan', '/ask']],
-  [ACCOUNTS.instructor, ['/teaching', '/lectures', '/requests']],
+  [ACCOUNTS.instructor, ['/teaching', '/lectures', '/requests', '/lab-access']],
   [ACCOUNTS.facility, ['/twin', '/energy', '/reports']],
-  [ACCOUNTS.ta, ['/timetable']],
-  [ACCOUNTS.administrator, ['/users', '/departments', '/courses', '/campus', '/equipment', '/requests']],
-  [ACCOUNTS.it, ['/users', '/campus/cameras', '/equipment', '/audit', '/notifications', '/settings']],
+  [ACCOUNTS.ta, ['/timetable', '/lab-access']],
+  [ACCOUNTS.administrator, ['/users', '/departments', '/courses', '/campus', '/equipment', '/requests', '/lab-access', '/incidents']],
+  [ACCOUNTS.it, ['/incidents', '/lab-access', '/users', '/campus/cameras', '/equipment', '/audit', '/notifications', '/settings']],
 ];
 
 test('the login page has no serious accessibility problems', async ({ page }) => {

@@ -276,6 +276,16 @@ async function main() {
   }
   log(`${sample.length} open room requests`);
 
+  /* ---------- laboratory access: one temporary grant and one request waiting for the administrator ---------- */
+  await db.campus!`
+    insert into lab_access_grants (space_id, user_id, status, reason, valid_from, valid_until, requested_by, decided_by, decided_at)
+    values (${spaceIds['Networks Lab E301']!}, ${ids.mohamed!}, 'active', 'Lab assistant for the CSE352 networking labs this term.',
+      now(), now() + interval '30 days', ${ids.admin!}, ${ids.admin!}, now())`;
+  await db.campus!`
+    insert into lab_access_grants (space_id, user_id, status, reason, requested_by)
+    values (${spaceIds['Networks Lab E301']!}, ${ids.omar!}, 'requested', 'Joint sensor-network project with CSE; need the network racks for two weeks.', ${ids.omar!})`;
+  log('1 lab access grant and 1 open lab access request');
+
   let occCount = 0;
   let recCount = 0;
   for (let d = 42; d >= 1; d--) {
