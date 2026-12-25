@@ -98,3 +98,17 @@ These are read by `docker-compose.yml`, not by the services.
 | `PUBLIC_APP_URL_DOCKER` | `http://localhost:8080` | `PUBLIC_APP_URL` inside the containers. |
 | `SMTP_HOST_DOCKER`, `SMTP_PORT_DOCKER` | `mail`, `1025` | SMTP server inside the containers (Mailpit by default). |
 | `MAILPIT_PORT` | `8025` | Host port of the Mailpit inbox, bound to `127.0.0.1` only. |
+
+## Hosted demo only
+
+Set by the hosting platform for the all-in-one demo (Vercel or `render.yaml`). A normal deployment leaves them empty.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DEMO_IN_PROCESS` | empty | `true` runs the services inside the web app instead of behind the gateway. |
+| `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_URL` | empty | Names that database hosts use for the connection string. The first one set is used, then `DATABASE_URL`. |
+| `DB_POOL_MAX` | `10` | Database connections per service. The demos use 3 or 4. |
+| `DB_PREPARE` | `true` | `false` turns off prepared statements, for transaction poolers. |
+| `DB_ROLE_SEARCH_PATH` | empty | `true` when the database role already sets its schema, for poolers that refuse it at start-up. |
+| `JWT_KEY_SEED` | empty | Secret from which the demo derives its signing key when `JWT_PRIVATE_KEY` is not set. |
+| `SEED_ON_START` | empty | `true` loads the demo data when the database has no users. |
