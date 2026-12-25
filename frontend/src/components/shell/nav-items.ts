@@ -36,6 +36,7 @@ export function navFor(role: Role): NavGroup[] {
             { href: '/teaching', label: 'teaching', icon: 'qr' },
             { href: '/lectures', label: 'recordings', icon: 'mic' },
             { href: '/timetable', label: 'timetable', icon: 'calendar' },
+            { href: '/requests', label: 'requests', icon: 'inbox' },
           ],
         },
         account,
@@ -44,7 +45,10 @@ export function navFor(role: Role): NavGroup[] {
       return [
         {
           label: 'groupLearning',
-          items: [{ href: '/timetable', label: 'myClasses', icon: 'calendar' }],
+          items: [
+            { href: '/timetable', label: 'myClasses', icon: 'calendar' },
+            { href: '/requests', label: 'requests', icon: 'inbox' },
+          ],
         },
         account,
       ];
@@ -55,6 +59,7 @@ export function navFor(role: Role): NavGroup[] {
           items: [
             { href: '/twin', label: 'twin', icon: 'map' },
             { href: '/timetable', label: 'timetable', icon: 'calendar' },
+            { href: '/requests', label: 'requests', icon: 'inbox' },
             { href: '/reports', label: 'reports', icon: 'file' },
           ],
         },

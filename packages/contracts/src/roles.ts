@@ -32,6 +32,9 @@ export const PERMISSIONS = {
   'reports.read': ['administrator', 'facility_manager', 'it_administrator'],
   'timetable.read': ['student', 'instructor', 'teaching_assistant', 'administrator'],
   'timetable.manage': ['administrator'],
+  /* Room change and reservation requests: teaching staff ask, the administrator decides. */
+  'requests.submit': ['instructor', 'teaching_assistant'],
+  'requests.review': ['administrator'],
   'attendance.submit': ['student'],
   'attendance.own': ['student'],
   'attendance.session': ['instructor'],

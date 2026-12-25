@@ -9,19 +9,22 @@ export function Dialog({
   onOpenChange,
   title,
   description,
+  wide,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
   description?: ReactNode;
+  /** For forms with a side panel. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className={s.overlay} />
-        <D.Content className={s.dialog} aria-describedby={description ? undefined : undefined}>
+        <D.Content className={wide ? `${s.dialog} ${s.dialogWide}` : s.dialog}>
           <D.Title>{title}</D.Title>
           {description ? <D.Description className={s.dialogDesc}>{description}</D.Description> : <D.Description className="visually-hidden">{title}</D.Description>}
           {children}

@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import { createDb, migrate, type Sql } from '@modaragna/service-kit';
+import { priorityScore } from '@modaragna/contracts';
 import { expectedPeople } from '../../../services/externals-sim/src/curves.ts';
 import { signatureFor } from '../../../services/externals-sim/src/signatures.ts';
 import { predictNextHour, type Point } from '../../../services/prediction-service/src/model.ts';
@@ -245,6 +246,36 @@ async function main() {
     await db.attendance!`insert into sessions (id, course_id, instructor_id, room_id, weekday, start_min, end_min) values (${id}, ${row.courseId}, ${row.instructorId}, ${row.roomId}, ${row.weekday}, ${row.startMin}, ${row.endMin})`;
     sessionIds.push({ id, course: s.course, room: s.room, weekday: s.weekday, startMin: row.startMin, endMin: row.endMin });
   }
+  /* ---------- a few open room requests, scored by the same formula the service uses ---------- */
+  const days = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const jsDay = (d: string) => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${d}T00:00:00Z`).getUTCDay()]!;
+  const sample = [
+    { who: 'karim', role: 'instructor', course: 'CSE352', kind: 'one_off', date: days(5), start: 780, end: 900, size: 36, roomKind: 'classroom', equipment: ['projector'],
+      reasonCategory: 'specific_room', purpose: 'exam', emergency: false, reason: 'Midterm exam for both sections together; we need one room with a projector for the instructions.' },
+    { who: 'laila', role: 'instructor', course: 'CSE331', kind: 'permanent', session: 'S110', size: 55, roomKind: 'classroom', equipment: [],
+      reasonCategory: 'too_small', purpose: 'lecture', emergency: false, reason: 'Late registrations raised the section to 55 students; S110 seats 50.' },
+    { who: 'mohamed', role: 'teaching_assistant', course: 'CSE471', kind: 'one_off', date: days(2), start: 960, end: 1050, size: 25, roomKind: 'classroom', equipment: ['smart_board'],
+      reasonCategory: 'equipment', purpose: 'other', emergency: false, reason: 'Revision tutorial before the assignment deadline; a smart board helps with worked examples.' },
+  ] as const;
+  for (const r of sample) {
+    const session = 'session' in r ? sessionIds.find((x) => x.course === r.course && x.room === r.session)! : null;
+    const current = session ? SPACES.find((x) => x.name === session.room)! : null;
+    const startMin = session ? session.startMin : (r as { start: number }).start;
+    const endMin = session ? session.endMin : (r as { end: number }).end;
+    const date = 'date' in r ? r.date : null;
+    const weekday = date ? jsDay(date) : session!.weekday;
+    let hours = 24 * 7;
+    if (date) hours = (new Date(`${date}T00:00:00Z`).getTime() + (startMin - 120) * 60_000 - Date.now()) / 3_600_000; // campus is UTC+2
+    const pr = priorityScore({ emergency: r.emergency, expectedSize: r.size, currentCapacity: current?.capacity ?? null, currentRoomProblem: false, purpose: r.purpose, hoursUntilNeeded: hours });
+    await db.timetable!`
+      insert into room_requests (requester_id, requester_role, kind, session_id, course_id, current_room_id, on_date, weekday, start_min, end_min,
+        expected_size, room_kind, equipment, reason_category, purpose, emergency, reason, priority, priority_detail, created_at)
+      values (${ids[r.who]!}, ${r.role}, ${r.kind}, ${session?.id ?? null}, ${courseIds[r.course]!}, ${session ? spaceIds[session.room]! : null}, ${date}, ${weekday},
+        ${startMin}, ${endMin}, ${r.size}, ${r.roomKind}, ${db.timetable!.array([...r.equipment])}, ${r.reasonCategory}, ${r.purpose}, ${r.emergency}, ${r.reason},
+        ${pr.score}, ${db.timetable!.json(pr as never)}, now() - interval '3 hours')`;
+  }
+  log(`${sample.length} open room requests`);
+
   let occCount = 0;
   let recCount = 0;
   for (let d = 42; d >= 1; d--) {

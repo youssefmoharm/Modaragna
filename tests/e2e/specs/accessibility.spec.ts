@@ -4,10 +4,10 @@ import { ACCOUNTS, useSession } from './helpers';
 
 const pages: [string, string[]][] = [
   [ACCOUNTS.student, ['/today', '/timetable', '/lectures', '/attendance', '/attendance/scan', '/ask']],
-  [ACCOUNTS.instructor, ['/teaching', '/lectures']],
+  [ACCOUNTS.instructor, ['/teaching', '/lectures', '/requests']],
   [ACCOUNTS.facility, ['/twin', '/energy', '/reports']],
   [ACCOUNTS.ta, ['/timetable']],
-  [ACCOUNTS.administrator, ['/users', '/departments', '/courses', '/campus', '/equipment']],
+  [ACCOUNTS.administrator, ['/users', '/departments', '/courses', '/campus', '/equipment', '/requests']],
   [ACCOUNTS.it, ['/users', '/campus/cameras', '/equipment', '/audit', '/notifications', '/settings']],
 ];
 

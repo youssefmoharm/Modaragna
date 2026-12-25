@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { sessionInput, simulationInput, WEEKDAYS } from '@modaragna/contracts';
 import { badRequest, conflict, createService, forbidden, HttpError, loadConfig, notFound, notify, start, type Sql } from '@modaragna/service-kit';
 import { toMin, toTime } from './time.js';
+import { requestRoutes } from './requests.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -43,6 +44,8 @@ export async function buildApp() {
   }
 
   async function describeClash(clashes: Record<string, unknown>[]) {
+    // No weekly class clashes, so the database refused because of a one-off booking in that room.
+    if (!clashes.length) return new HttpError(409, 'booking_clash', 'This room has a one-off booking at that time on a coming date. Choose another room or time.');
     const c = clashes[0]!;
     const course = await call<CourseInfo>('user', `/internal/courses/${c.courseId}`).catch(() => null);
     const room = (await spaces()).find((s) => s.id === c.roomId);
@@ -145,10 +148,16 @@ export async function buildApp() {
     const s = { roomId: b.roomId, instructorId: b.instructorId, weekday: b.weekday, startMin: toMin(b.startTime), endMin: toMin(b.endTime) };
     const clashes = await findClashes(sql, s, id);
     if (clashes.length) throw await describeClash(clashes);
-    const [row] = (await sql`
-      update sessions set course_id = ${b.courseId}, instructor_id = ${b.instructorId}, room_id = ${b.roomId}, weekday = ${b.weekday},
-        start_min = ${s.startMin}, end_min = ${s.endMin}, updated_at = now()
-      where id = ${id} returning *`) as unknown as [Session];
+    let row: Session;
+    try {
+      [row] = (await sql`
+        update sessions set course_id = ${b.courseId}, instructor_id = ${b.instructorId}, room_id = ${b.roomId}, weekday = ${b.weekday},
+          start_min = ${s.startMin}, end_min = ${s.endMin}, updated_at = now()
+        where id = ${id} returning *`) as unknown as [Session];
+    } catch (err) {
+      if ((err as { code?: string }).code === '23P01') throw await describeClash(await findClashes(sql, s, id));
+      throw err;
+    }
     await sql`insert into changes (session_id, before, after, changed_by, source) values (${id}, ${sql.json(before as never)}, ${sql.json(row as never)}, ${me.userId}, 'edit')`;
     await pushToAttendance(row);
     await notifyChange(row, before);
@@ -231,9 +240,15 @@ export async function buildApp() {
     const s = { roomId: String(sim.roomId), instructorId: before.instructorId, weekday: String(sim.weekday), startMin: Number(sim.startMin), endMin: Number(sim.endMin) };
     const clashes = await findClashes(sql, s, before.id);
     if (clashes.length) throw await describeClash(clashes); // the timetable changed since the simulation ran
-    const [row] = (await sql`
-      update sessions set room_id = ${s.roomId}, weekday = ${s.weekday}, start_min = ${s.startMin}, end_min = ${s.endMin}, updated_at = now()
-      where id = ${before.id} returning *`) as unknown as [Session];
+    let row: Session;
+    try {
+      [row] = (await sql`
+        update sessions set room_id = ${s.roomId}, weekday = ${s.weekday}, start_min = ${s.startMin}, end_min = ${s.endMin}, updated_at = now()
+        where id = ${before.id} returning *`) as unknown as [Session];
+    } catch (err) {
+      if ((err as { code?: string }).code === '23P01') throw await describeClash(await findClashes(sql, s, before.id));
+      throw err;
+    }
     await sql`update simulations set status = 'applied', applied_at = now() where id = ${id}`;
     await sql`insert into changes (session_id, before, after, changed_by, source) values (${row.id}, ${sql.json(before as never)}, ${sql.json(row as never)}, ${me.userId}, 'simulation')`;
     await pushToAttendance(row);
@@ -264,6 +279,8 @@ export async function buildApp() {
   });
 
   app.get('/internal/sessions', { preHandler: ctx.requireService }, async () => ({ items: await sql`select * from sessions` }));
+
+  requestRoutes(ctx, { pushToAttendance, notifyChange });
 
   return ctx;
 }

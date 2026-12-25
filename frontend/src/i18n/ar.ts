@@ -6,6 +6,7 @@ import { campus } from './ns/campus';
 import { core } from './ns/core';
 import { instructor } from './ns/instructor';
 import { org } from './ns/org';
+import { requests } from './ns/requests';
 import { student } from './ns/student';
 import { ux } from './ns/ux';
 import type { Messages } from './en';
@@ -18,6 +19,7 @@ export const ar: Messages = {
   ...core.ar,
   ...instructor.ar,
   ...org.ar,
+  ...requests.ar,
   ...student.ar,
   ...ux.ar,
 };
