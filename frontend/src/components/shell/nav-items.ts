@@ -33,6 +33,7 @@ export function navFor(role: Role): NavGroup[] {
         {
           label: 'groupLearning',
           items: [
+            { href: '/overview', label: 'overview', icon: 'home' },
             { href: '/teaching', label: 'teaching', icon: 'qr' },
             { href: '/lectures', label: 'recordings', icon: 'mic' },
             { href: '/timetable', label: 'timetable', icon: 'calendar' },
@@ -47,6 +48,7 @@ export function navFor(role: Role): NavGroup[] {
         {
           label: 'groupLearning',
           items: [
+            { href: '/overview', label: 'overview', icon: 'home' },
             { href: '/timetable', label: 'myClasses', icon: 'calendar' },
             { href: '/requests', label: 'requests', icon: 'inbox' },
             { href: '/lab-access', label: 'labAccess', icon: 'flask' },
@@ -59,6 +61,7 @@ export function navFor(role: Role): NavGroup[] {
         {
           label: 'groupCampus',
           items: [
+            { href: '/dashboard', label: 'dashboard', icon: 'gauge' },
             { href: '/twin', label: 'twin', icon: 'map' },
             { href: '/timetable', label: 'timetable', icon: 'calendar' },
             { href: '/requests', label: 'requests', icon: 'inbox' },
@@ -99,6 +102,7 @@ export function navFor(role: Role): NavGroup[] {
         {
           label: 'groupIt',
           items: [
+            { href: '/dashboard', label: 'dashboard', icon: 'gauge' },
             { href: '/incidents', label: 'incidents', icon: 'siren' },
             { href: '/lab-access', label: 'labAccess', icon: 'flask' },
             { href: '/campus/cameras', label: 'cameras', icon: 'camera' },
