@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { sessionInput, simulationInput, WEEKDAYS } from '@modaragna/contracts';
 import { badRequest, conflict, createService, forbidden, HttpError, loadConfig, notFound, notify, start, type Sql } from '@modaragna/service-kit';
 import { toMin, toTime } from './time.js';
+import { insightRoutes } from './insights.js';
 import { requestRoutes } from './requests.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -281,6 +282,7 @@ export async function buildApp() {
   app.get('/internal/sessions', { preHandler: ctx.requireService }, async () => ({ items: await sql`select * from sessions` }));
 
   requestRoutes(ctx, { pushToAttendance, notifyChange });
+  insightRoutes(ctx);
 
   return ctx;
 }
