@@ -14,7 +14,7 @@
 }
 .axis {
   fill: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .baseline {
@@ -29,11 +29,11 @@
 .tooltip {
   position: absolute;
   pointer-events: none;
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--brand);
+  color: var(--on-brand);
   border-radius: var(--radius-sm);
   padding: 0.5rem 0.625rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   white-space: nowrap;
   transform: translate(-50%, calc(-100% - 10px));

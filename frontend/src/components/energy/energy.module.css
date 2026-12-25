@@ -19,7 +19,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 1rem;
   align-items: center;
-  padding: 1rem 1.25rem;
+  padding: 1rem 1.5rem;
   border-block-end: 1px solid var(--line);
 }
 .rec:last-child,
@@ -56,12 +56,18 @@
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  padding: 0.75rem 1.25rem;
+  padding: 0.75rem 1.5rem;
   border-block-end: 1px solid var(--line);
 }
 .charts {
   display: grid;
-  gap: 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 2.5rem;
+}
+@media (max-width: 1000px) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .chartTitle {
   font-size: var(--step--1);

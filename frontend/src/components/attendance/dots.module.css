@@ -1,0 +1,15 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.row span {
+  width: 20px;
+  height: 18px;
+  border-radius: 7px 7px 3px 3px;
+  border: 1.5px solid var(--idle);
+}
+.row span[data-here='true'] {
+  border-color: var(--course, var(--accent));
+  background: var(--course, var(--accent));
+}

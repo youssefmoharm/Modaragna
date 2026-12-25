@@ -1,13 +1,13 @@
-/* Shared building blocks. Borders and spacing carry structure; no shadows, no gradients. */
+/* Shared building blocks. White sheets on a warm grey ground; type size and spacing carry the hierarchy. */
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 40px;
-  padding: 0 1rem;
-  border-radius: var(--radius);
+  min-height: 44px;
+  padding: 0 1.125rem;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   font-weight: 500;
   font-size: var(--step-0);
@@ -26,12 +26,12 @@
   flex: none;
 }
 .primary {
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .primary:hover:not(:disabled) {
-  background: var(--ink-2);
-  color: var(--on-ink);
+  background: var(--accent-2);
+  color: var(--on-accent);
 }
 .secondary {
   background: var(--paper);
@@ -60,13 +60,13 @@
   background: var(--bad-bg);
 }
 .small {
-  min-height: 32px;
-  padding: 0 0.75rem;
+  min-height: 36px;
+  padding: 0 0.875rem;
   font-size: var(--step--1);
 }
 .icon {
-  min-height: 36px;
-  width: 36px;
+  min-height: 40px;
+  width: 40px;
   padding: 0;
 }
 
@@ -95,15 +95,15 @@
 }
 .input {
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
   background: var(--paper);
   transition: border-color 120ms;
 }
 .input:hover {
-  border-color: var(--input-border);
+  border-color: var(--steel);
 }
 .input:focus {
   outline: none;
@@ -132,29 +132,34 @@ select.input {
 /* Panels */
 .panel {
   background: var(--paper);
-  border: 1px solid var(--line);
+  overflow: clip;
   border-radius: var(--radius);
 }
 .panelHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.875rem 1.25rem;
-  border-block-end: 1px solid var(--line);
-  min-height: 56px;
+  padding: 1.25rem 1.5rem 0.875rem;
 }
 .panelHead h2,
 .panelHead h3 {
-  font-size: var(--step-0);
-  font-weight: 500;
+  font-size: var(--step-1);
+  font-weight: 600;
+}
+.panelHead > div:first-child {
+  flex: 1 1 14rem;
 }
 .panelHead p {
   font-size: var(--step--1);
   color: var(--text-3);
 }
 .panelBody {
-  padding: 1.25rem;
+  padding: 1.5rem;
+}
+.panelHead + .panelBody {
+  padding-block-start: 0.25rem;
 }
 .panelFlush {
   padding: 0;
@@ -167,9 +172,10 @@ select.input {
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem 2rem;
-  margin-block-end: 1.5rem;
+  margin-block-end: 1.75rem;
 }
 .pageHead p {
+  font-size: var(--step-0);
   color: var(--text-2);
   margin-block-start: 0.375rem;
   max-width: 68ch;
@@ -185,38 +191,42 @@ select.input {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.125rem 0.5rem 0.125rem 0.375rem;
-  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  border-radius: 6px;
   font-size: var(--step--1);
   font-weight: 500;
   line-height: 1.5;
   white-space: nowrap;
   background: var(--mist);
   color: var(--text-2);
-  border: 1px solid var(--line);
 }
 .tag svg {
   flex: none;
 }
+/* Everything is fine: stay quiet, so the exceptions are what stands out. */
 .tag_ok {
-  background: var(--ok-bg);
+  background: none;
+  padding-inline: 0;
   color: var(--ok);
-  border-color: var(--ok-line);
+}
+.tag_ok:not(:has(svg))::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .tag_warn {
   background: var(--warn-bg);
-  color: var(--warn);
-  border-color: var(--warn-line);
+  color: var(--warn-text);
 }
 .tag_bad {
   background: var(--bad-bg);
-  color: var(--bad);
-  border-color: var(--bad-line);
+  color: var(--bad-text);
 }
 .tag_info {
   background: var(--steel-soft);
   color: var(--ink-2);
-  border-color: var(--info-line);
 }
 
 /* Inline notices */
@@ -257,6 +267,8 @@ select.input {
 
 /* Tables */
 .tableWrap {
+  /* Also holds the visually hidden column labels, which would otherwise widen the page. */
+  position: relative;
   overflow-x: auto;
 }
 .table {
@@ -268,13 +280,13 @@ select.input {
   text-align: start;
   font-weight: 500;
   color: var(--text-3);
-  padding: 0.625rem 1rem;
-  border-block-end: 1px solid var(--line);
+  padding: 0.625rem 0.75rem;
+  border-block-end: 1px solid var(--line-strong);
   white-space: nowrap;
   background: var(--paper);
 }
 .table td {
-  padding: 0.75rem 1rem;
+  padding: 0.75rem;
   border-block-end: 1px solid var(--line);
   vertical-align: middle;
 }
@@ -283,6 +295,12 @@ select.input {
 }
 .table tbody tr:hover td {
   background: var(--surface-2);
+}
+.table :is(th, td):first-child {
+  padding-inline-start: 1.5rem;
+}
+.table :is(th, td):last-child {
+  padding-inline-end: 1.5rem;
 }
 .table .num {
   text-align: end;
@@ -297,7 +315,39 @@ select.input {
 .cellSub {
   display: block;
   color: var(--text-3);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+}
+a.cellMain {
+  text-decoration-color: transparent;
+}
+a.cellMain:hover,
+.table tr:hover a.cellMain {
+  color: var(--steel);
+  text-decoration-color: currentColor;
+}
+.person {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0.75rem;
+  align-items: center;
+  white-space: nowrap;
+}
+/* The same small text on a whole cell must not stop it being a cell. */
+td.cellSub {
+  display: table-cell;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--steel-soft);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
 }
 
 /* Empty state */
@@ -309,11 +359,16 @@ select.input {
   padding: 3rem 1.5rem;
   color: var(--text-2);
 }
-.empty svg {
-  color: var(--line-strong);
+.empty > svg {
+  box-sizing: content-box;
+  padding: 0.875rem;
+  border-radius: 50%;
+  background: var(--steel-soft);
+  color: var(--steel);
+  margin-block-end: 0.25rem;
 }
 .empty h3 {
-  font-size: var(--step-0);
+  font-size: var(--step-1);
   color: var(--text);
 }
 .empty p {
@@ -331,10 +386,11 @@ select.input {
   color: var(--text-3);
 }
 .statValue {
-  font-size: var(--step-3);
-  font-weight: 500;
+  font-family: var(--display);
+  font-size: 2.125rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  line-height: 1.15;
+  line-height: 1.2;
   color: var(--ink);
 }
 .statNote {
@@ -361,7 +417,8 @@ select.input {
   background: var(--paper);
   border-radius: var(--radius);
   border: 1px solid var(--line);
-  padding: 1.5rem;
+  box-shadow: var(--shadow);
+  padding: 1.75rem;
   display: grid;
   gap: 1rem;
 }
@@ -372,7 +429,7 @@ select.input {
   width: min(920px, calc(100vw - 2rem));
 }
 .dialog h2 {
-  font-size: var(--step-1);
+  font-size: var(--step-2);
 }
 .dialogDesc {
   color: var(--text-2);
@@ -385,32 +442,38 @@ select.input {
   margin-block-start: 0.5rem;
 }
 
-/* Segmented control */
+/* Segmented control: a track with the chosen part raised out of it */
 .segmented {
   display: inline-flex;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--paper);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--line);
 }
 .segmented button,
 .segmented a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
   border: 0;
+  border-radius: 6px;
   background: transparent;
-  padding: 0.375rem 0.875rem;
+  padding: 0 0.875rem;
   font-size: var(--step--1);
+  font-weight: 500;
   color: var(--text-2);
   cursor: pointer;
   text-decoration: none;
 }
-.segmented button + button,
-.segmented a + a {
-  border-inline-start: 1px solid var(--line-strong);
+.segmented button:hover,
+.segmented a:hover {
+  color: var(--ink);
 }
 .segmented [aria-pressed='true'],
 .segmented [aria-current='page'] {
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--paper);
+  color: var(--steel);
+  box-shadow: 0 1px 2px rgb(6 24 54 / 0.16);
 }
 
 .spin {
@@ -447,4 +510,31 @@ select.input {
 .tableWrap:focus-visible {
   outline: 2px solid var(--steel);
   outline-offset: -2px;
+}
+
+@media (max-width: 600px) {
+  .panelHead {
+    padding: 1rem 1rem 0.75rem;
+  }
+  .panelBody {
+    padding: 1rem;
+  }
+  /* Columns keep a readable width and the table scrolls sideways inside its panel. */
+  .table td {
+    min-width: 6.75rem;
+  }
+  .table :is(th, td):first-child {
+    padding-inline-start: 1rem;
+  }
+  .table :is(th, td):last-child {
+    padding-inline-end: 1rem;
+  }
+  .dialog {
+    padding: 1.25rem;
+  }
+}
+@media (min-width: 1240px) {
+  .panelHead > .pageActions {
+    flex: none;
+  }
 }

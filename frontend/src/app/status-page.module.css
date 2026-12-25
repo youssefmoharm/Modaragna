@@ -40,9 +40,9 @@
   margin-block-start: 0.5rem;
 }
 .action {
-  background: var(--ink);
-  color: var(--on-ink);
-  border: 1px solid var(--ink);
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
 }
 .secondary {
   background: var(--paper);

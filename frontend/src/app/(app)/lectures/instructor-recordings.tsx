@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Mic } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { serverFetch } from '@/lib/api-server';
+import { courseColor } from '@/lib/course-color';
 import { pick } from '@/lib/pick';
 import type { Course } from '@/lib/types';
 import { Empty, PageHeader, Panel, ui } from '@/components/ui';
@@ -81,7 +82,9 @@ export async function InstructorRecordings() {
                           {r.originalName}
                         </div>
                       </td>
-                      <td>{byId.get(r.courseId)?.code}</td>
+                      <td>
+                        <span className={s.courseCode} style={courseColor(byId.get(r.courseId)?.code)}>{byId.get(r.courseId)?.code}</span>
+                      </td>
                       <td>{f.date(r.lectureDate)}</td>
                       <td className={ui.num}>{f.bytes(Number(r.sizeBytes))}</td>
                       <td>

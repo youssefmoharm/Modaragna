@@ -30,6 +30,21 @@ const en = {
   loading: {
     page: 'Loading this page',
   },
+  home: {
+    nextClass: 'Your next class',
+    nowOn: 'On now',
+    until: 'Until {time}',
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    week: 'Your week',
+    noClasses: 'You have no classes on the timetable.',
+    hello: 'Hello, {name}',
+    seats: '{present} of {enrolled} students present',
+  },
+  model: {
+    lead: 'Lit windows show how full each floor is.',
+    list: 'Buildings',
+  },
 };
 
 const ar: typeof en = {
@@ -63,6 +78,21 @@ const ar: typeof en = {
   },
   loading: {
     page: 'جارٍ تحميل الصفحة',
+  },
+  home: {
+    nextClass: 'محاضرتك القادمة',
+    nowOn: 'جارية الآن',
+    until: 'حتى {time}',
+    today: 'اليوم',
+    tomorrow: 'غدًا',
+    week: 'أسبوعك',
+    noClasses: 'لا توجد لديك محاضرات في الجدول.',
+    hello: 'مرحبًا، {name}',
+    seats: 'حضر {present} من {enrolled} طالبًا',
+  },
+  model: {
+    lead: 'النوافذ المضيئة توضح مدى امتلاء كل طابق.',
+    list: 'المباني',
   },
 };
 

@@ -49,3 +49,15 @@ test('a new alert pops up without reloading the page', async ({ page, request })
   const region = page.getByRole('region', { name: 'New alerts' });
   await expect(region.getByText(`Timetable change: ${first.course.code}`)).toBeVisible({ timeout: 25_000 });
 });
+
+test('choosing a building in the campus model shows its areas', async ({ page }) => {
+  await useSession(page, ACCOUNTS.administrator);
+  await page.goto('/twin');
+  const model = page.getByRole('group', { name: 'Campus plan' });
+  await model.getByRole('button', { name: /^Student Center/ }).press('Enter');
+  await expect(model.getByRole('button', { name: /^Student Center/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Student Center' })).toBeVisible();
+  await expect(page.getByText('Cafeteria', { exact: true })).toBeVisible();
+  await page.getByRole('group', { name: 'Buildings' }).getByRole('button', { name: 'LIB' }).click();
+  await expect(page.getByRole('heading', { name: 'Central Library' })).toBeVisible();
+});

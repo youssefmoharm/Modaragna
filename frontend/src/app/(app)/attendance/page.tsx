@@ -3,9 +3,12 @@ import { CheckCircle2, CircleSlash, QrCode } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
+import { courseColor } from '@/lib/course-color';
+import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import type { AttendanceRecord, Course } from '@/lib/types';
 import { ButtonLink, Empty, PageHeader, Panel, Tag, ui } from '@/components/ui';
+import { AttendanceDots } from '@/components/attendance/dots';
 import s from '../pages.module.css';
 
 export const metadata: Metadata = { title: 'My attendance' };
@@ -37,51 +40,34 @@ export default async function AttendancePage() {
         }
       />
       <div className={s.stack}>
-        <Panel title={m.attendance.perCourse} flush>
-          {mine.heldPerCourse.length === 0 ? (
+        {mine.heldPerCourse.length === 0 ? (
+          <Panel title={m.attendance.perCourse} flush>
             <Empty title={m.today.noAttendance} />
-          ) : (
-            <div className={ui.tableWrap} tabIndex={0}>
-              <table className={ui.table}>
-                <thead>
-                  <tr>
-                    <th>{m.common.course}</th>
-                    <th className={ui.num}>{m.attendance.attended}</th>
-                    <th className={ui.num}>{m.attendance.held}</th>
-                    <th style={{ width: '38%' }}>{m.attendance.rate}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {mine.heldPerCourse.map((h) => {
-                    const c = byId.get(h.courseId);
-                    const p = present.get(h.courseId) ?? 0;
-                    const ratio = h.held ? p / h.held : 0;
-                    return (
-                      <tr key={h.courseId}>
-                        <td>
-                          <div className={ui.cellMain}>{c?.code}</div>
-                          <div className={ui.cellSub}>{c ? pick(locale, c.title, c.titleAr) : ''}</div>
-                        </td>
-                        <td className={ui.num}>{p}</td>
-                        <td className={ui.num}>{h.held}</td>
-                        <td>
-                          <div className={s.meter}>
-                            <div className={s.meterTrack} aria-hidden>
-                              <div className={s.meterFill} style={{ width: `${Math.round(ratio * 100)}%` }} />
-                            </div>
-                            <span className={s.meterValue}>{f.percent(ratio)}</span>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
+          </Panel>
+        ) : (
+          <section aria-label={m.attendance.perCourse} className={s.courseCards}>
+            {mine.heldPerCourse.map((h) => {
+              const c = byId.get(h.courseId);
+              const p = present.get(h.courseId) ?? 0;
+              return (
+                <div key={h.courseId} className={s.courseCard} style={courseColor(c?.code)}>
+                  <div className={s.courseCardHead}>
+                    <div>
+                      <h2>{c ? pick(locale, c.title, c.titleAr) : ''}</h2>
+                      <p>
+                        {c?.code} · {fill(m.today.ofHeld, { present: p, held: h.held })}
+                      </p>
+                    </div>
+                    <strong>{f.percent(h.held ? p / h.held : 0)}</strong>
+                  </div>
+                  <AttendanceDots records={mine.records.filter((r) => r.courseId === h.courseId)} held={h.held} />
+                </div>
+              );
+            })}
+          </section>
+        )}
 
-        <div className={s.colsEven}>
+        <div className={s.cols}>
           <Panel title={m.attendance.records} flush>
             {mine.records.length === 0 ? (
               <Empty title={m.attendance.noRecords} />
@@ -102,7 +88,9 @@ export default async function AttendancePage() {
                           <div>{f.date(r.startsAt)}</div>
                           <div className={ui.cellSub}>{f.time(r.startsAt)}</div>
                         </td>
-                        <td>{byId.get(r.courseId)?.code}</td>
+                        <td>
+                          <span className={s.courseCode} style={courseColor(byId.get(r.courseId)?.code)}>{byId.get(r.courseId)?.code}</span>
+                        </td>
                         <td>
                           {r.status === 'present' ? (
                             <Tag tone="ok" icon={<CheckCircle2 size={14} aria-hidden />}>{m.attendance.present}</Tag>
@@ -122,7 +110,7 @@ export default async function AttendancePage() {
           </Panel>
           <Panel title={m.attendance.attempts} flush>
             {mine.attempts.length === 0 ? (
-              <p className={s.muted} style={{ padding: '1rem 1.25rem' }}>—</p>
+              <p className={s.muted} style={{ padding: '0 1.5rem 1.5rem' }}>—</p>
             ) : (
               <ul className={s.list}>
                 {mine.attempts.map((a, i) => (

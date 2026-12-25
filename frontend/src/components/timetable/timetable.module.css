@@ -1,14 +1,14 @@
 .grid {
-  --hour: 56px;
+  --hour: 60px;
   display: grid;
   grid-template-columns: 3.5rem repeat(var(--days), minmax(0, 1fr));
   background: var(--paper);
-  border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
 }
 .head {
-  padding: 0.625rem 0.75rem;
+  padding: 0.75rem 0.5rem;
+  text-align: center;
   border-block-end: 1px solid var(--line);
   border-inline-start: 1px solid var(--line);
   font-size: var(--step--1);
@@ -16,8 +16,13 @@
   color: var(--text-2);
 }
 .head[data-today='true'] {
-  color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--ink);
+  color: var(--on-accent);
+}
+.head[data-today='true'] span {
+  display: inline-block;
+  padding: 0.0625rem 0.75rem;
+  border-radius: 999px;
+  background: var(--accent);
 }
 .corner {
   border-block-end: 1px solid var(--line);
@@ -27,7 +32,7 @@
 }
 .hour {
   height: var(--hour);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--text-3);
   text-align: end;
   padding-inline-end: 0.5rem;
@@ -48,27 +53,29 @@
   inset-inline-start: calc(var(--lane) * (100% / var(--lanes)) + 3px);
   width: calc(100% / var(--lanes) - 6px);
   border-radius: var(--radius-sm);
-  background: var(--steel-soft);
-  border: 1px solid var(--slot-line);
-  border-inline-start: 3px solid var(--steel);
-  padding: 0.25rem 0.375rem;
+  background: color-mix(in srgb, var(--course) 14%, var(--paper));
+  border: 0;
+  padding: 0.5rem 0.625rem;
   overflow: hidden;
-  font-size: 0.75rem;
-  line-height: 1.3;
+  font-size: 0.8125rem;
+  line-height: 1.35;
   color: var(--ink);
   text-align: start;
 }
 button.block {
   cursor: pointer;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
 }
 button.block:hover {
-  border-color: var(--steel);
+  box-shadow: inset 0 0 0 2px var(--course);
 }
 .block strong {
   display: block;
+  font-family: var(--display);
   font-weight: 600;
+  color: var(--course);
 }
 .block span {
   display: block;

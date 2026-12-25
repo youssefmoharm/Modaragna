@@ -94,19 +94,30 @@
 }
 .score {
   display: inline-grid;
-  place-items: center;
-  min-inline-size: 2.5rem;
-  padding: 0.125rem 0.5rem;
-  border-radius: 999px;
+  gap: 5px;
+  inline-size: 3.25rem;
+  font-family: var(--display);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  font-size: var(--step--1);
-  background: var(--steel-soft);
-  color: var(--text);
+  font-size: var(--step-2);
+  line-height: 1;
+  color: var(--ink);
+}
+/* The score out of 100, as a bar under the number */
+.score::after {
+  content: '';
+  block-size: 5px;
+  border-radius: 3px;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 0 / var(--score) 100%, var(--line);
+}
+:global([dir='rtl']) .score::after {
+  background-position: 100% 0, 0 0;
 }
 .urgent {
-  background: var(--warn-bg);
-  color: var(--warn-text);
+  color: var(--bad);
+}
+.urgent::after {
+  background: linear-gradient(var(--bad), var(--bad)) no-repeat 0 0 / var(--score) 100%, var(--line);
 }
 .facts {
   display: grid;
@@ -124,7 +135,8 @@
 .quote {
   margin: 0;
   padding: 0.5rem 0.75rem;
-  border-inline-start: 3px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
   color: var(--text-2);
   white-space: pre-wrap;
 }

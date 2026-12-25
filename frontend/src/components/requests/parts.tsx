@@ -18,6 +18,7 @@ export function Score({ value }: { value: number }) {
   return (
     <span
       className={cx(s.score, value >= 60 && s.urgent)}
+      style={{ ["--score" as string]: `${Math.min(100, value)}%` }}
       aria-label={fill(m.requests.priorityOf, { score: value })}
     >
       {value}

@@ -3,7 +3,7 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { ui } from '@/components/ui';
-import { useSeenOnce } from '@/lib/motion';
+import { useSeenOnce, useWidth } from '@/lib/motion';
 import s from './chart.module.css';
 
 export type Series = { key: string; label: string; color: string; dashed?: boolean; points: { t: number; v: number | null }[] };
@@ -45,7 +45,7 @@ export function LineChart({
   const [table, setTable] = useState(false);
   const titleId = useId();
   const { ref: seenRef, seen } = useSeenOnce<HTMLDivElement>();
-  const W = 720;
+  const W = useWidth(seenRef);
   const H = height;
   const pad = { l: 44, r: 12, t: 10, b: 26 };
 
@@ -55,13 +55,19 @@ export function LineChart({
     return { ts: all, tMin: all[0] ?? 0, tMax: all[all.length - 1] ?? 1, yMax: fixedMax ?? niceMax(vmax * 1.1) };
   }, [series, fixedMax, markers]);
 
-  if (!ts.length) return <div className={s.empty}>{m.common.notAvailable}</div>;
+  if (!ts.length) return <div ref={seenRef} className={s.empty}>{m.common.notAvailable}</div>;
 
   const x = (t: number) => pad.l + ((t - tMin) / Math.max(1, tMax - tMin)) * (W - pad.l - pad.r);
   const y = (v: number) => pad.t + (1 - v / yMax) * (H - pad.t - pad.b);
   const ticksY = [0, 0.25, 0.5, 0.75, 1].map((f) => f * yMax);
-  const tickCount = Math.min(6, ts.length);
-  const ticksX = Array.from({ length: tickCount }, (_, i) => tMin + ((tMax - tMin) * i) / Math.max(1, tickCount - 1));
+  const tickCount = Math.min(6, ts.length, Math.max(2, Math.floor((W - pad.l) / 80)));
+  // Over a day or so, mark whole hours; over longer ranges, spread the marks evenly.
+  const HOUR = 3_600_000;
+  const stepH = [1, 2, 3, 4, 6, 8, 12].find((h) => (tMax - tMin) / (h * HOUR) <= tickCount);
+  const ticksX =
+    stepH && tMax - tMin >= HOUR
+      ? Array.from({ length: Math.floor((tMax - Math.ceil(tMin / HOUR) * HOUR) / (stepH * HOUR)) + 1 }, (_, i) => Math.ceil(tMin / HOUR) * HOUR + i * stepH * HOUR)
+      : Array.from({ length: tickCount }, (_, i) => tMin + ((tMax - tMin) * i) / Math.max(1, tickCount - 1));
 
   const path = (pts: Series['points']) => {
     let d = '';
@@ -153,7 +159,7 @@ export function LineChart({
             </text>
           ))}
           {ticksX.map((t, i) => (
-            <text key={i} className={s.axis} x={x(t)} y={H - 6} textAnchor={i === 0 ? 'start' : i === ticksX.length - 1 ? 'end' : 'middle'}>
+            <text key={i} className={s.axis} x={x(t)} y={H - 6} textAnchor={x(t) < pad.l + 20 ? 'start' : x(t) > W - pad.r - 24 ? 'end' : 'middle'}>
               {formatX(t)}
             </text>
           ))}

@@ -5,13 +5,13 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
-  Bell, BookOpen, Building2, CalendarDays, Camera, Check, FileText, Inbox, Languages, Layers, LogOut, Map, Menu, MessageSquareText,
+  Bell, BookOpen, Building2, CalendarDays, Camera, Check, FileText, Inbox, Info, Languages, Layers, LogOut, Map, Menu, MessageSquareText,
   Mic, Moon, QrCode, Search, Settings, ShieldCheck, SlidersHorizontal, Sun, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import type { Role } from '@modaragna/contracts';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/lib/format';
-import { Button } from '@/components/ui';
+import { Avatar } from '@/components/ui';
 import { navFor } from './nav-items';
 import { IdleGuard } from './idle-guard';
 import { useLocaleSwitch } from './use-locale';
@@ -60,13 +60,30 @@ export function Shell({ user, unread: initialUnread, simulated, children }: { us
 
   const brand = (
     <Link href="/" className={s.brand}>
-      <Image src="/mark.png" alt="" width={160} height={89} priority />
+      <span className={s.mark}>
+        <Image src="/mark.png" alt="" width={160} height={89} priority />
+      </span>
       <span className={s.brandText}>
         <strong>{locale === 'ar' ? m.common.appNameAr : m.common.appName}</strong>
         <span>{locale === 'ar' ? m.common.appName : m.common.appNameAr}</span>
       </span>
     </Link>
   );
+
+  const themeLabel = resolved === 'dark' ? m.theme.toLight : m.theme.toDark;
+  const themeButton = (
+    <button type="button" className={s.tool} onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
+      {resolved === 'dark' ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+    </button>
+  );
+  const languageButton = (
+    <button type="button" className={s.tool} onClick={switchLocale} aria-label={m.nav.languageLabel} lang={locale === 'ar' ? 'en' : 'ar'}>
+      <Languages size={18} aria-hidden />
+      {m.nav.language}
+    </button>
+  );
+  // Phones get the role's main screens within thumb reach; the menu still holds everything.
+  const tabs = groups.filter((g) => g.label !== 'groupAccount').flatMap((g) => g.items).slice(0, 5);
 
   return (
     <div className={s.root}>
@@ -76,73 +93,87 @@ export function Shell({ user, unread: initialUnread, simulated, children }: { us
       <div className={s.scrim} data-open={open} onClick={() => setOpen(false)} aria-hidden />
       <nav className={s.nav} data-open={open} aria-label={m.nav.main} id="app-nav">
         {brand}
-        <button type="button" className={p.trigger} onClick={() => setSearchOpen(true)} aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}>
-          <Search size={16} aria-hidden />
-          {m.palette.open}
-          <kbd className={p.kbd} aria-hidden>{isMac ? '⌘K' : 'Ctrl K'}</kbd>
-        </button>
-        {groups.map((g) => (
-          <div className={s.group} key={g.label}>
-            <div className={s.groupLabel}>{m.nav[g.label]}</div>
-            <ul className={s.list}>
-              {g.items.map((item) => {
-                const Icon = ICONS[item.icon] ?? FileText;
-                return (
-                  <li key={item.href}>
-                    <Link href={item.href} className={s.link} aria-current={active === item.href ? 'page' : undefined}>
-                      <Icon size={18} strokeWidth={1.75} aria-hidden />
-                      {m.nav[item.label]}
-                      {item.href === '/notifications' && unread > 0 ? (
-                        <span className={s.count} aria-label={`${unread}`}>
-                          {unread > 99 ? '99+' : unread}
-                        </span>
-                      ) : null}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+        <div className={s.groups}>
+          {groups.map((g) => (
+            <div className={s.group} key={g.label}>
+              <div className={s.groupLabel}>{m.nav[g.label]}</div>
+              <ul className={s.list}>
+                {g.items
+                  .filter((item) => item.href !== '/notifications') // the bell in the top bar
+                  .map((item) => {
+                    const Icon = ICONS[item.icon] ?? FileText;
+                    return (
+                      <li key={item.href}>
+                        <Link href={item.href} className={s.link} aria-current={active === item.href ? 'page' : undefined}>
+                          <Icon size={19} strokeWidth={1.75} aria-hidden />
+                          {m.nav[item.label]}
+                        </Link>
+                      </li>
+                    );
+                  })}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className={s.phoneTools}>
+          {languageButton}
+          {themeButton}
+        </div>
         <div className={s.foot}>
+          <Avatar name={name} />
           <div className={s.who}>
             <strong>{name}</strong>
             <span>{m.roles[user.role]}</span>
           </div>
-          <div className={s.footActions}>
-            <Button variant="ghost" size="small" onClick={toggleTheme} aria-label={resolved === 'dark' ? m.theme.toLight : m.theme.toDark} title={resolved === 'dark' ? m.theme.toLight : m.theme.toDark}>
-              {resolved === 'dark' ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
-            </Button>
-            <Button variant="ghost" size="small" onClick={switchLocale} aria-label={m.nav.languageLabel} lang={locale === 'ar' ? 'en' : 'ar'}>
-              <Languages size={16} aria-hidden />
-              {m.nav.language}
-            </Button>
-            <Button variant="ghost" size="small" onClick={signOut}>
-              <LogOut size={16} aria-hidden className="flip-rtl" />
-              {m.common.signOut}
-            </Button>
-          </div>
+          <button type="button" className={s.signOut} onClick={signOut} aria-label={m.common.signOut} title={m.common.signOut}>
+            <LogOut size={18} aria-hidden className="flip-rtl" />
+          </button>
         </div>
       </nav>
       <div className={s.main}>
         <header className={s.topbar}>
-          <Button variant="ghost" size="icon" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="app-nav" aria-label={m.nav.menu}>
-            {open ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
-          </Button>
-          {brand}
-          <span style={{ marginInlineStart: 'auto' }} />
-          <Button variant="ghost" size="icon" onClick={() => setSearchOpen(true)} aria-label={m.palette.open}>
+          <button type="button" className={s.menu} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="app-nav" aria-label={m.nav.menu}>
+            {open ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
+          </button>
+          <div className={s.topBrand}>{brand}</div>
+          <button type="button" className={p.trigger} onClick={() => setSearchOpen(true)} aria-label={m.palette.open} aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}>
             <Search size={18} aria-hidden />
-          </Button>
-          <Link href="/notifications" className={s.link} aria-label={`${m.nav.notifications} ${unread}`}>
-            <Bell size={18} aria-hidden />
-            {unread > 0 ? <span className={s.count}>{unread}</span> : null}
-          </Link>
+            <span>{m.palette.placeholder}</span>
+            <kbd className={p.kbd} aria-hidden>{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+          </button>
+          <div className={s.tools}>
+            <div className={s.wideTools}>
+              {languageButton}
+              {themeButton}
+            </div>
+            <Link href="/notifications" className={s.tool} aria-label={`${m.nav.notifications} ${unread}`} aria-current={active === '/notifications' ? 'page' : undefined}>
+              <Bell size={19} aria-hidden />
+              {unread > 0 ? <span className={s.count}>{unread > 99 ? '99+' : unread}</span> : null}
+            </Link>
+          </div>
         </header>
         <main id="main" className={s.content} tabIndex={-1} aria-label={fill(m.nav.signedInAs, { name })}>
-          {simulated ? <p className={s.demo}>{m.nav.simulated}</p> : null}
           {children}
+          {simulated ? (
+            <p className={s.demo}>
+              <Info size={15} aria-hidden />
+              {m.nav.simulated}
+            </p>
+          ) : null}
         </main>
+        {tabs.length > 2 ? (
+          <nav className={s.tabs} aria-label={m.nav.shortcuts}>
+            {tabs.map((item) => {
+              const Icon = ICONS[item.icon] ?? FileText;
+              return (
+                <Link key={item.href} href={item.href} aria-current={active === item.href ? 'page' : undefined}>
+                  <Icon size={21} strokeWidth={1.75} aria-hidden />
+                  <span>{m.nav[item.label]}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        ) : null}
       </div>
       <IdleGuard onSignOut={signOut} />
       <CommandPalette role={user.role} open={searchOpen} onOpenChange={setSearchOpen} />

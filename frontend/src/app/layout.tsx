@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource/readex-pro/300.css';
-import '@fontsource/readex-pro/400.css';
-import '@fontsource/readex-pro/500.css';
-import '@fontsource/readex-pro/600.css';
+import '@fontsource/alexandria/500.css';
+import '@fontsource/alexandria/600.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
 import './globals.css';
 import { getLocale } from '@/i18n/server';
 import { I18nProvider } from '@/i18n/client';
@@ -18,8 +19,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#13294b' },
-    { media: '(prefers-color-scheme: dark)', color: '#0b1524' },
+    { media: '(prefers-color-scheme: light)', color: '#06224a' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a1c38' },
   ],
   width: 'device-width',
   initialScale: 1,

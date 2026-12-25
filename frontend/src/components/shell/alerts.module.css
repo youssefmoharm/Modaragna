@@ -18,9 +18,8 @@
   padding: 0.875rem 0.875rem 1rem 1rem;
   background: var(--paper);
   border: 1px solid var(--line-strong);
-  border-inline-start: 3px solid var(--steel);
   border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.14);
+  box-shadow: var(--shadow);
   overflow: hidden;
   animation: toast-in 260ms var(--ease) both;
 }
@@ -83,5 +82,12 @@
 @media (prefers-reduced-motion: reduce) {
   .timer {
     display: none;
+  }
+}
+@media (max-width: 960px) {
+  /* Clear of the tab bar */
+  .region {
+    inset-block-end: calc(5rem + env(safe-area-inset-bottom, 0px));
+    inset-inline-end: 1rem;
   }
 }

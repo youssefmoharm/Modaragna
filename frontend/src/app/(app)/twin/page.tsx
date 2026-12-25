@@ -9,6 +9,7 @@ import type { TwinArea, TwinBuilding } from '@/lib/types';
 import { PageHeader, Panel, Stat, ui } from '@/components/ui';
 import { TwinView } from '@/components/twin/twin-view';
 import { AutoRefresh } from '@/components/auto-refresh';
+import tw from '@/components/twin/twin.module.css';
 import s from '../pages.module.css';
 
 export const metadata: Metadata = { title: 'Campus twin' };
@@ -33,6 +34,8 @@ export default async function TwinPage({ searchParams }: { searchParams: Promise
   const unavailable = map.areas.filter((a) => a.status === 'unavailable').length;
   const predicted = map.areas.reduce((a, x) => a + (x.prediction?.predicted ?? 0), 0);
   const buildingName = new Map(map.buildings.map((b) => [b.id, b.code]));
+  // Open on the building that most needs a look.
+  const busiest = [...map.buildings].sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1))[0];
   const underused = util?.items.filter((x) => x.underused) ?? [];
 
   return (
@@ -40,17 +43,18 @@ export default async function TwinPage({ searchParams }: { searchParams: Promise
       <AutoRefresh seconds={60} />
       <PageHeader title={m.twin.title} lead={m.twin.lead} />
       <div className={s.stack}>
-        <div className={s.kpis}>
-          <Stat label={m.twin.campusNow} value={f.number(people)} note={fill(m.twin.ofCapacity, { capacity: f.number(capacity) })} />
-          <Stat label={m.twin.busyAreas} value={busy} note={m.twin.busyNote} />
-          <Stat label={m.twin.unavailableAreas} value={unavailable} note={m.twin.unavailableNote} />
-          <Stat label={m.twin.nextHour} value={f.number(Math.round(predicted))} note={m.twin.nextHourNote} />
-        </div>
-        <TwinView buildings={map.buildings} areas={map.areas} initial={sp.building ?? null} generatedAt={map.generatedAt} />
-        <div className={s.colsEven}>
+        <TwinView buildings={map.buildings} areas={map.areas} initial={sp.building ?? busiest?.id ?? null} generatedAt={map.generatedAt}>
+          <div className={tw.figures}>
+            <Stat label={m.twin.campusNow} value={f.number(people)} note={fill(m.twin.ofCapacity, { capacity: f.number(capacity) })} />
+            <Stat label={m.twin.busyAreas} value={busy} note={m.twin.busyNote} />
+            <Stat label={m.twin.unavailableAreas} value={unavailable} note={m.twin.unavailableNote} />
+            <Stat label={m.twin.nextHour} value={f.number(Math.round(predicted))} note={m.twin.nextHourNote} />
+          </div>
+        </TwinView>
+        <div className={s.cols}>
           <Panel title={m.twin.underused} description={fill(m.twin.underusedLead, { threshold: util?.threshold ?? 30 })} flush>
             {underused.length === 0 ? (
-              <p className={s.muted} style={{ padding: '1rem 1.25rem' }}>
+              <p className={s.muted} style={{ padding: '0 1.5rem 1.5rem' }}>
                 {m.twin.noUnderused}
               </p>
             ) : (
@@ -72,7 +76,7 @@ export default async function TwinPage({ searchParams }: { searchParams: Promise
                           <div className={ui.cellSub}>{buildingName.get(x.buildingId)}</div>
                         </td>
                         <td className={ui.num}>
-                          {x.avg} <span className={ui.cellSub}>({x.percent}%)</span>
+                          {x.avg} <span className={s.muted}>({x.percent}%)</span>
                         </td>
                         <td className={ui.num}>{x.peak}</td>
                         <td className={ui.num}>{x.capacity}</td>
