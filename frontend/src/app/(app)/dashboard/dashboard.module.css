@@ -1,0 +1,87 @@
+/* What is true right now, on the same navy ground as the campus twin */
+.live {
+  padding: 1.5rem 1.75rem;
+  border-radius: var(--radius);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.live h2 {
+  margin: 0 0 1rem;
+  font-size: var(--step-1);
+  color: var(--on-brand);
+}
+.liveFigures {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.25rem 1.5rem;
+}
+.liveFigures > div {
+  align-content: start;
+}
+/* Shared Stat component, recoloured for the navy ground */
+.liveFigures span {
+  color: var(--on-brand-2);
+}
+.liveFigures > div > span:nth-child(2) {
+  color: var(--on-brand);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.875rem 1rem;
+  align-items: end;
+}
+.filters :is(select, input) {
+  width: 100%;
+}
+.filterActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.period {
+  display: grid;
+  gap: 1rem;
+}
+.period h2 {
+  margin: 0;
+  font-size: var(--step-1);
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.5rem;
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.figures > div {
+  align-content: start;
+}
+.chart {
+  padding: 0.25rem 1.5rem 1rem;
+}
+
+@media (max-width: 1100px) {
+  .liveFigures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .filters,
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .live,
+  .figures {
+    padding: 1.25rem 1rem;
+  }
+  .filters {
+    gap: 0.75rem;
+  }
+  .chart {
+    padding-inline: 1rem;
+  }
+}

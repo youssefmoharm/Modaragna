@@ -1,0 +1,302 @@
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.stackSm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.cols {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+}
+.colsEven {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .cols,
+  .colsEven {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.spread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.muted {
+  color: var(--text-3);
+  font-size: var(--step--1);
+}
+.small {
+  font-size: var(--step--1);
+}
+
+/* A plain list separated by hairlines */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.list > li {
+  padding: 1rem 1.5rem;
+  border-block-end: 1px solid var(--line);
+}
+.list > li:last-child {
+  border-block-end: 0;
+}
+.itemTitle {
+  display: block;
+  font-weight: 500;
+}
+.itemMeta {
+  display: block;
+  color: var(--text-3);
+  font-size: var(--step--1);
+  margin-block-start: 0.125rem;
+}
+.itemLink {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  margin: -1rem -1.5rem;
+  padding: 1rem 1.5rem;
+}
+.itemLink:hover {
+  background: var(--surface-2);
+  color: inherit;
+}
+.itemLink:hover .itemTitle {
+  color: var(--steel);
+}
+
+/* Time column used for schedules */
+.slot {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+}
+.slotTime {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--step--1);
+  color: var(--text-2);
+  line-height: 1.35;
+}
+.slotTime strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 500;
+  font-size: var(--step-0);
+}
+.now {
+  position: relative;
+}
+.now::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0;
+  width: 3px;
+  background: var(--accent);
+}
+
+/* Meter: a thin bar with the value written beside it */
+.meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.5rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+.meterTrack {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--mist);
+  overflow: hidden;
+}
+.meterFill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--series-1);
+}
+.meterValue {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.chip {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 6px;
+  background: var(--steel-soft);
+  color: var(--ink-2);
+  font-size: var(--step--1);
+}
+
+.prose {
+  line-height: 1.75;
+  max-width: 72ch;
+}
+.prose p + p {
+  margin-block-start: 0.75rem;
+}
+
+/* Key figures: large, side by side on one sheet */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1.25rem 2rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--paper);
+  border-radius: var(--radius);
+}
+.kpis > * {
+  align-content: start;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-block-end: 1rem;
+}
+.toolbar > * {
+  min-width: 160px;
+}
+
+/* A course code carrying its course colour */
+.courseCode {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--course) 13%, var(--paper));
+  color: var(--course);
+  font-size: var(--step--1);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.courseCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 1.5rem;
+}
+.courseCard {
+  display: grid;
+  gap: 1.25rem;
+  align-content: space-between;
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.courseCardHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.courseCardHead h2 {
+  font-size: var(--step-1);
+}
+.courseCardHead p {
+  font-size: var(--step--1);
+  color: var(--text-3);
+}
+.courseCardHead strong {
+  font-family: var(--display);
+  font-size: var(--step-4);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--course);
+}
+
+/* Lecture notes in a reading list */
+.lectures {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lecture {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  gap: 0.5rem 1.5rem;
+  align-items: start;
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--text);
+  text-decoration: none;
+}
+.lecture:hover {
+  color: var(--text);
+  box-shadow: 0 0 0 2px var(--course);
+}
+.lecture h2 {
+  font-size: var(--step-2);
+}
+.lecture p {
+  max-width: 75ch;
+  margin-block-start: 0.5rem;
+  color: var(--text-2);
+}
+.lecture > svg {
+  align-self: center;
+  color: var(--course);
+}
+.lectureSide {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+@media (max-width: 700px) {
+  .lecture {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.25rem 1rem;
+  }
+  .lecture > svg {
+    display: none;
+  }
+  .lectureSide {
+    display: flex;
+    align-items: center;
+  }
+  .list > li,
+  .itemLink {
+    padding-inline: 1rem;
+  }
+  .itemLink {
+    margin-inline: -1rem;
+  }
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 1.25rem 1rem;
+  }
+  .slot {
+    grid-template-columns: 4rem minmax(0, 1fr);
+  }
+  .slot > :last-child:nth-child(3) {
+    grid-column: 2;
+  }
+}
