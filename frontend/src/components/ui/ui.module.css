@@ -368,6 +368,9 @@ select.input {
 :global([dir='rtl']) .dialog {
   transform: translate(50%, -50%);
 }
+.dialogWide {
+  width: min(920px, calc(100vw - 2rem));
+}
 .dialog h2 {
   font-size: var(--step-1);
 }

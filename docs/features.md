@@ -4,7 +4,7 @@ Each functional requirement from Section 2 (`docs/requirements/`) with where it 
 checked. "Automated" means a test in this repository runs it on every CI build; "checked by hand" means
 it was exercised in the running app (English and Arabic screenshots) but has no automated test yet.
 
-**Test totals at the time of writing:** 132 unit and integration tests across 16 packages, and 37
+**Test totals at the time of writing:** 151 unit and integration tests across 16 packages, and 39
 browser tests (functional, WCAG 2.1 AA scans of every role's screens in both languages, and a phone-size
 check), all passing.
 
@@ -24,6 +24,7 @@ check), all passing.
 | **FR12 Notifications** | In-app inbox and email for camera, minutes, energy, forecast and timetable events; per-person alert settings | notification · `/notifications`, `/settings` | Automated: text tests in both languages; inbox checked by hand |
 | **FR13 Reports** | Occupancy, energy, prediction accuracy and attendance reports with CSV and PDF export, limited by role | report · `/reports`, `/reports/[id]` | Automated: CSV safety and PDF rendering tests, role limits in contracts tests; exports downloaded by hand |
 | **FR14 Timetable** | Sessions with room and instructor clash checks, "what if" moves, change notifications | timetable · `/timetable` | Automated: time arithmetic tests (2); clash rules checked by hand |
+| **Room requests** (smart campus phase 2) | Instructors and TAs ask for a room for one date or to move a weekly class for good; rooms that fit are suggested with reasons while they type; each request gets a priority score `40·emergency + min(25, 50·(people÷seats − 1)) + 15·current room unavailable + importance (exam 15, lab 10, lecture 8, other 3) + urgency (15 within 48 h, 8 within 7 days)`, with the breakdown shown; equal scores go first come, first served, then by a sequence number; the administrator books a room, offers another (the requester accepts or declines) or refuses with a reason; everyone involved is notified. TAs cannot get laboratories, and restricted labs stay with their department | timetable · `/requests` | Automated: timetable-service integration tests (larger room, two instructors racing for one room, booking vs weekly class refused by the database, TA lab refusal audited, other-department lab refused, tie-break order, room made unavailable after the request, offer and accept, reject needs a reason, access limits) and unit tests for the score and the recommender; e2e request → suggestions → administrator books it, and TA lab refusal |
 | **FR15 Attendance** | Face recognition in rooms with an attendance camera; elsewhere a QR code that rotates every 30 seconds, scanned or typed; instructor corrections with a reason | attendance · `/attendance`, `/attendance/scan`, `/teaching` | Automated: code rotation and face matching tests (7); e2e instructor opens a session and a student checks in, and a wrong code is refused |
 
 ## Cross-cutting requirements

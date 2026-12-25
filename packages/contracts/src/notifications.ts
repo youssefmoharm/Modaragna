@@ -15,6 +15,14 @@ const en: Catalog = {
   'occupancy_forecast_high.body': 'Predicted occupancy for the next hour is {predicted}% of capacity.',
   'timetable_change.title': 'Timetable change: {course}',
   'timetable_change.body': 'Your {course} session moved to {room}, {day} {start}–{end}.',
+  'room_request_new.title': 'New room request: {course}',
+  'room_request_new.body': '{requester} asked for a room for {course} on {when}. Priority {score}.',
+  'room_request_approved.title': 'Room request approved: {course}',
+  'room_request_approved.body': '{course} on {when} is booked in {room}.',
+  'room_request_rejected.title': 'Room request not approved: {course}',
+  'room_request_rejected.body': 'Your request for {course} on {when} was not approved: {note}',
+  'room_request_alternative.title': 'Another room offered: {course}',
+  'room_request_alternative.body': 'For {course} on {when} the administrator offers {room}. Accept or decline it on the requests page.',
 };
 const ar: Catalog = {
   'camera_offline.title': 'كاميرا غير متصلة: {camera}',
@@ -31,6 +39,14 @@ const ar: Catalog = {
   'occupancy_forecast_high.body': 'الإشغال المتوقع خلال الساعة القادمة {predicted}٪ من السعة.',
   'timetable_change.title': 'تغيير في الجدول: {course}',
   'timetable_change.body': 'نُقلت محاضرة {course} إلى {room}، {day} {start}–{end}.',
+  'room_request_new.title': 'طلب قاعة جديد: {course}',
+  'room_request_new.body': 'طلب {requester} قاعة لمقرر {course} في {when}. الأولوية {score}.',
+  'room_request_approved.title': 'تمت الموافقة على طلب القاعة: {course}',
+  'room_request_approved.body': 'تم حجز {room} لمقرر {course} في {when}.',
+  'room_request_rejected.title': 'لم تتم الموافقة على طلب القاعة: {course}',
+  'room_request_rejected.body': 'لم تتم الموافقة على طلبك لمقرر {course} في {when}: {note}',
+  'room_request_alternative.title': 'قاعة بديلة مقترحة: {course}',
+  'room_request_alternative.body': 'يقترح المسؤول {room} لمقرر {course} في {when}. اقبلها أو ارفضها من صفحة الطلبات.',
 };
 export const DAY_NAMES: Record<string, Record<string, string>> = {
   en: { sat: 'Saturday', sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday' },

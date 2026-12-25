@@ -157,6 +157,7 @@ export const NOTIFICATION_TYPES = [
   'energy_recommendation',
   'occupancy_forecast_high',
   'timetable_change',
+  'room_request',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const NOTIFICATION_RETENTION_DAYS = 30;
@@ -202,9 +203,9 @@ export const ATTENDANCE_FAILURES = [
 /** Which notification types each role can receive (drives the settings page, FR 12.3). */
 export const NOTIFICATION_TYPES_BY_ROLE: Record<(typeof ROLES)[number], readonly NotificationType[]> = {
   student: ['timetable_change'],
-  instructor: ['minutes_ready', 'timetable_change'],
-  teaching_assistant: ['timetable_change'],
-  administrator: ['occupancy_forecast_high'],
+  instructor: ['minutes_ready', 'timetable_change', 'room_request'],
+  teaching_assistant: ['timetable_change', 'room_request'],
+  administrator: ['occupancy_forecast_high', 'room_request'],
   facility_manager: ['energy_recommendation', 'occupancy_forecast_high'],
   it_administrator: ['camera_offline'],
 };

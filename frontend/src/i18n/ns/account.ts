@@ -13,6 +13,7 @@ const en = {
     settings: 'Choose which alerts you get',
   },
   settings: {
+    type_room_request: 'Room requests',
     title: 'Settings',
     lead: 'Your profile, password, language and alerts.',
     profile: 'Profile',
@@ -63,6 +64,7 @@ const ar: typeof en = {
     settings: 'اختر التنبيهات التي تصلك',
   },
   settings: {
+    type_room_request: 'طلبات القاعات',
     title: 'الإعدادات',
     lead: 'ملفك الشخصي وكلمة المرور واللغة والتنبيهات.',
     profile: 'الملف الشخصي',

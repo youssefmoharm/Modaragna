@@ -1,4 +1,4 @@
-import { expect, type Page, type APIRequestContext } from '@playwright/test';
+import { expect, test, type Page, type APIRequestContext } from '@playwright/test';
 
 export const PASSWORD = process.env.DEMO_PASSWORD ?? 'Modaragna-2026';
 export const ACCOUNTS = {
@@ -15,7 +15,20 @@ export async function signIn(page: Page, email: string, locale: 'en' | 'ar' = 'e
   await page.goto('/login');
   await page.getByLabel(locale === 'ar' ? 'البريد الجامعي' : 'University email').fill(email);
   await page.getByLabel(locale === 'ar' ? 'كلمة المرور' : 'Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: locale === 'ar' ? 'تسجيل الدخول' : 'Sign in' }).click();
+  // Sign-in is rate limited per address (20 a minute). The suite signs in more often than a person
+  // would, so when the limit answers, wait as long as it says and try again.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.getByRole('button', { name: locale === 'ar' ? 'تسجيل الدخول' : 'Sign in' }).click();
+    const limited = page.getByText(/Rate limit exceeded, retry in (\d+) seconds/);
+    const outcome = await Promise.race([
+      page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 15_000 }).then(() => 'in' as const),
+      limited.waitFor({ timeout: 15_000 }).then(() => 'limited' as const),
+    ]).catch(() => 'unknown' as const);
+    if (outcome !== 'limited') break;
+    const seconds = Number((await limited.textContent())?.match(/(\d+) seconds/)?.[1] ?? 30);
+    test.info().setTimeout(test.info().timeout + (seconds + 1) * 1000);
+    await page.waitForTimeout((seconds + 1) * 1000);
+  }
   await expect(page).not.toHaveURL(/\/login/);
   // The sign-in lands on / and then moves to the role's home page; wait for that so the next navigation does not race it.
   await page.waitForURL((u) => u.pathname !== '/' && !u.pathname.startsWith('/login'));

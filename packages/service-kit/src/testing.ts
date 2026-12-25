@@ -45,7 +45,9 @@ export async function resetSchema(sql: import('./db.js').Sql): Promise<void> {
 
 /**
  * Stands in for the User Service and any other peer: serves the test signing key at
- * /.well-known/jwks.json, records every other request (audit writes, notifications) and answers 200.
+ * /.well-known/jwks.json, records every other request (audit writes, notifications) and answers it.
+ * Each answer is matched by path prefix, in order; an answer may be a function of the path and body,
+ * so one fake can answer per user or per id. null answers 404; no answer at all answers 503.
  * Point a service at it with USER_SERVICE_URL / <NAME>_SERVICE_URL.
  */
 export async function fakePeers(jwk: Record<string, unknown>, answers: Record<string, unknown> = {}) {
@@ -63,7 +65,12 @@ export async function fakePeers(jwk: Record<string, unknown>, answers: Record<st
       let body: unknown = raw;
       try { body = raw ? JSON.parse(raw) : null; } catch { /* keep text */ }
       calls.push({ method: req.method ?? 'GET', path, body });
-      const answer = Object.entries(answers).find(([p]) => path.startsWith(p))?.[1];
+      const found = Object.entries(answers).find(([p]) => path.startsWith(p))?.[1];
+      const answer = typeof found === 'function' ? (found as (path: string, body: unknown) => unknown)(path, body) : found;
+      if (answer === null) {
+        res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { code: 'not_found' } }));
+        return;
+      }
       if (answer === undefined) {
         res.writeHead(503, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { code: 'unavailable' } }));
         return;

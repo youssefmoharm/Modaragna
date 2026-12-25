@@ -3,6 +3,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export type Sql = postgres.Sql<Record<string, unknown>>;
+/** A connection or an open transaction: either can run queries. */
+export type Db = Sql | postgres.TransactionSql<Record<string, unknown>>;
 
 /**
  * Each service connects with its own database role and only sees its own schema
