@@ -27,7 +27,7 @@ function send(form: FormData, onProgress: (p: number) => void): Promise<{ status
   });
 }
 
-export function UploadButton({ courses }: { courses: { id: string; label: string }[] }) {
+export function UploadButton({ courses, needsTranscript }: { courses: { id: string; label: string }[]; needsTranscript: boolean }) {
   const { m, f } = useI18n();
   const router = useRouter();
   const errorText = useErrorText();
@@ -114,8 +114,8 @@ export function UploadButton({ courses }: { courses: { id: string; label: string
             <Field label={m.recordings.file} htmlFor="u-file" hint={file ? `${file.name} · ${f.bytes(file.size)}` : m.recordings.fileHint} error={tooBig ? m.errors.file_too_large : undefined}>
               <Input id="u-file" type="file" accept={ACCEPT} required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             </Field>
-            <Field label={m.recordings.transcript} htmlFor="u-tx" optional={m.common.optional} hint={m.recordings.transcriptHint}>
-              <Textarea id="u-tx" value={transcript} onChange={(e) => setTranscript(e.target.value)} rows={4} />
+            <Field label={m.recordings.transcript} htmlFor="u-tx" optional={needsTranscript ? undefined : m.common.optional} hint={needsTranscript ? m.live.transcriptNeeded : m.recordings.transcriptHint}>
+              <Textarea id="u-tx" value={transcript} onChange={(e) => setTranscript(e.target.value)} rows={4} required={needsTranscript} minLength={needsTranscript ? 41 : undefined} />
             </Field>
             {progress !== null ? (
               <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={fill(m.recordings.uploading, { percent: f.percent(progress) })}>

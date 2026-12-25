@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { areaStatus, COUNT_INTERVAL_SECONDS, OFFLINE_ALERT_MINUTES, OFFLINE_UNAVAILABLE_MINUTES } from '@modaragna/contracts';
-import { createService, every, loadConfig, notify, start, type ServiceContext } from '@modaragna/service-kit';
+import { simulateExternals, areaStatus, COUNT_INTERVAL_SECONDS, OFFLINE_ALERT_MINUTES, OFFLINE_UNAVAILABLE_MINUTES } from '@modaragna/contracts';
+import { conflict, createService, every, HttpError, loadConfig, notify, start, type ServiceContext } from '@modaragna/service-kit';
 import { countPeople, type Frame } from './counter.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +23,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
   /* ---------- FR 4.1, 4.3, 4.7: count every 60 s, discard frames, never in teaching rooms ---------- */
   async function countCycle(now = new Date()) {
     const { items: cameras } = await call<{ items: Camera[] }>('campus', '/internal/cameras');
+    if (!simulateExternals()) return liveCycle(cameras, now);
     const perArea = new Map<string, number>();
     for (const cam of cameras.filter((c) => c.active)) {
       try {
@@ -51,6 +52,57 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     const ids = cameras.map((c) => c.id);
     await sql`delete from camera_health where ${ids.length ? sql`camera_id not in ${sql(ids)}` : sql`true`}`;
   }
+
+  /**
+   * Live installations: counters push their number (POST /counters/report). Every minute the areas whose
+   * active counters have all reported recently get one count. An area with a silent counter gets none,
+   * because a partial sum would look like a real, lower number.
+   */
+  async function liveCycle(all: Camera[], now: Date) {
+    const cameras = all.filter((c) => c.active && c.purpose === 'occupancy' && c.spaceKind === 'shared_area');
+    const ids = cameras.map((c) => c.id);
+    await sql`delete from camera_health where ${ids.length ? sql`camera_id not in ${sql(ids)}` : sql`true`}`;
+    await sql`delete from counter_reports where ${ids.length ? sql`camera_id not in ${sql(ids)}` : sql`true`}`;
+    if (!ids.length) return;
+    const reports = new Map((await sql`select camera_id, people, reported_at from counter_reports`).map((r) => [String(r.cameraId), r]));
+    const fresh = (id: string) => {
+      const r = reports.get(id);
+      return !!r && now.getTime() - (r.reportedAt as Date).getTime() < OFFLINE_UNAVAILABLE_MINUTES * 60_000;
+    };
+    const areas = new Map<string, Camera[]>();
+    for (const cam of cameras) {
+      areas.set(cam.spaceId, [...(areas.get(cam.spaceId) ?? []), cam]);
+      const last = (reports.get(cam.id)?.reportedAt as Date | undefined) ?? null;
+      const online = fresh(cam.id);
+      await sql`
+        insert into camera_health (camera_id, area_id, purpose, online, last_seen_at, offline_since, last_error, checked_at)
+        values (${cam.id}, ${cam.spaceId}, ${cam.purpose}, ${online}, ${last}, ${online ? null : (last ?? now)}, ${online ? null : 'no report'}, now())
+        on conflict (camera_id) do update set online = excluded.online, last_seen_at = excluded.last_seen_at, area_id = excluded.area_id,
+          offline_since = case when excluded.online then null else coalesce(camera_health.offline_since, excluded.offline_since) end,
+          alerted_at = case when excluded.online then null else camera_health.alerted_at end, last_error = excluded.last_error, checked_at = now()`;
+    }
+    const minute = new Date(Math.floor(now.getTime() / 60000) * 60000);
+    for (const [areaId, cams] of areas) {
+      if (!cams.every((c) => fresh(c.id))) continue;
+      const people = cams.reduce((n, c) => n + Number(reports.get(c.id)!.people), 0);
+      await sql`insert into counts (area_id, counted_at, people) values (${areaId}, ${minute}, ${people}) on conflict do nothing`;
+    }
+  }
+
+  /* A people counter reports how many people it sees now. It signs in with its own key, not as a person. */
+  app.post('/counters/report', async (req) => {
+    if (simulateExternals()) throw conflict('counters_simulated', 'Camera feeds are simulated in this installation.');
+    const key = /^Bearer (mdk_\S+)$/.exec(req.headers.authorization ?? '')?.[1];
+    if (!key) throw new HttpError(401, 'unauthenticated', 'Send the counter key in the Authorization header: Bearer mdk_...');
+    const { camera } = await call<{ camera: { id: string } | null }>('campus', '/internal/cameras/verify-key', { body: { key } });
+    if (!camera) throw new HttpError(401, 'unauthenticated', 'This counter key is not valid, or the counter is disabled.');
+    // Strict: a device that tries to send images or anything else is refused, not quietly trimmed.
+    const { people } = ctx.parse(z.strictObject({ people: z.number().int().min(0).max(20_000) }), req.body);
+    await sql`
+      insert into counter_reports (camera_id, people, reported_at) values (${camera.id}, ${people}, now())
+      on conflict (camera_id) do update set people = excluded.people, reported_at = excluded.reported_at`;
+    return { ok: true };
+  });
 
   /* FR 4.6: alert IT administrators once per outage longer than 10 minutes. */
   async function offlineAlerts() {

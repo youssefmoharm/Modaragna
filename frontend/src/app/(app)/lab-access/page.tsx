@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getI18n } from '@/i18n/server';
-import { requireRole } from '@/lib/session';
+import { getPlatform, requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import { Notice, PageHeader, Panel, ui } from '@/components/ui';
 import { MyLabs } from '@/components/labs/my-labs';
@@ -31,23 +31,25 @@ async function teachingStaff(): Promise<PersonOption[]> {
 export default async function LabAccessPage({ searchParams }: { searchParams: Promise<{ view?: string; result?: string }> }) {
   const me = await requireRole('instructor', 'teaching_assistant', 'administrator', 'it_administrator');
   const { m } = await getI18n();
+  const { simulated } = await getPlatform();
+  const banner = simulated ? m.labs.simulatedBanner : m.live.labsBanner;
   const sp = await searchParams;
   const { items: labs } = await serverFetch<{ items: Lab[] }>('campus', '/lab-access/labs');
 
   if (me.role === 'instructor' || me.role === 'teaching_assistant') {
     return (
       <>
-        <PageHeader title={m.labs.title} lead={m.labs.leadTeaching} />
+        <PageHeader title={m.labs.title} lead={simulated ? m.labs.leadTeaching : m.live.labsTeaching} />
         <div className={s.stack}>
-          <Notice tone="info">{m.labs.simulatedBanner}</Notice>
-          <MyLabs labs={labs} canRequest={me.role === 'instructor'} />
+          <Notice tone="info">{banner}</Notice>
+          <MyLabs labs={labs} canRequest={me.role === 'instructor'} simulated={simulated} />
         </div>
       </>
     );
   }
 
   const admin = me.role === 'administrator';
-  const views: readonly string[] = admin ? ADMIN_VIEWS : IT_VIEWS;
+  const views: readonly string[] = admin ? ADMIN_VIEWS : simulated ? IT_VIEWS : ['log'];
   const view = views.includes(sp.view ?? '') ? sp.view! : views[0]!;
   const result = (RESULTS as readonly string[]).includes(sp.result ?? '') ? sp.result! : 'all';
 
@@ -95,9 +97,9 @@ export default async function LabAccessPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title={m.labs.title} lead={admin ? m.labs.leadAdmin : m.labs.leadIt} actions={actions} />
+      <PageHeader title={m.labs.title} lead={admin ? m.labs.leadAdmin : simulated ? m.labs.leadIt : m.live.labsIt} actions={actions} />
       <div className={s.stack}>
-        <Notice tone="info">{m.labs.simulatedBanner}</Notice>
+        <Notice tone="info">{banner}</Notice>
         <nav className={ui.segmented} aria-label={m.labs.title} style={{ justifySelf: 'start' }}>
           {views.map((v) => (
             <Link key={v} href={`/lab-access?view=${v}`} aria-current={v === view ? 'page' : undefined}>

@@ -9,6 +9,7 @@ import { pick } from '@/lib/pick';
 import { Empty, PageHeader, Panel, Tag, ui } from '@/components/ui';
 import { BuildingDialog, DeleteSpace, SpaceDialog, type BuildingRow, type EquipmentType, type SpaceRow } from '@/components/admin/campus-forms';
 import type { Department } from '@/lib/departments';
+import { ImportCsv } from '@/components/admin/import-csv';
 import { DeleteBuilding } from '@/components/admin/delete-building';
 import s from '../pages.module.css';
 import c from './campus.module.css';
@@ -31,7 +32,7 @@ export default async function CampusAdminPage({ searchParams }: { searchParams: 
   const detail = selected ? await serverFetch<{ building: BuildingRow; spaces: SpaceRow[] }>('campus', `/buildings/${selected.id}`) : null;
   return (
     <>
-      <PageHeader title={m.campusAdmin.title} lead={m.campusAdmin.lead} actions={<BuildingDialog departments={departments} />} />
+      <PageHeader title={m.campusAdmin.title} lead={m.campusAdmin.lead} actions={<><ImportCsv kind="rooms" /><BuildingDialog departments={departments} /></>} />
       {buildings.length === 0 ? (
         <Panel>
           <Empty title={m.campusAdmin.noBuildings} />
