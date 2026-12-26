@@ -48,12 +48,12 @@ export function toPdf(doc: ReportDoc): Promise<Buffer> {
     pdf.on('data', (c: Buffer) => chunks.push(c));
     pdf.on('end', () => resolve(Buffer.concat(chunks)));
     pdf.on('error', reject);
-    for (const script of ['arabic', 'latin'] as const) for (const weight of [400, 600] as const) pdf.registerFont(`${script}-${weight}`, fontFile(script, weight));
 
     const pageWidth = pdf.page.width - MARGIN * 2;
     const bottom = pdf.page.height - MARGIN;
     // An empty feature list still makes the font engine shape a piece as a whole, so Arabic letters join.
-    const pick = (p: Piece, st: Style) => pdf.font(`${p.arabic ? 'arabic' : 'latin'}-${st.bold ? 600 : 400}`).fontSize(st.size);
+    // Fonts go by their file path only: a second name for the same file makes the library open it again for every cell.
+    const pick = (p: Piece, st: Style) => pdf.font(fontFile(p.arabic ? 'arabic' : 'latin', st.bold ? 600 : 400)).fontSize(st.size);
     const measure = (s: string, st: Style) => visualPieces(s, rtl).reduce((w, p) => w + pick(p, st).widthOfString(p.text, { features: [] }), 0);
     const lineHeight = (st: Style) => st.size * 1.55;
     const layout = (text: string, width: number, st: Style) => wrap(text, width, (s) => measure(s, st));
