@@ -171,6 +171,13 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
     expect(items.every((i) => i.userEmail === 'teacher@test.edu' && i.result === 'failure')).toBe(true);
   });
 
+  it('refuses text with a zero character instead of failing', async () => {
+    const it_ = await as('it@test.edu');
+    const res = await app.inject({ url: '/audit?user=a%00b', headers: { cookie: it_.cookie } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe('validation_failed');
+  });
+
   it('manages departments and will not delete one that people belong to', async () => {
     const admin = await as('admin@test.edu');
     const bad = await app.inject({ method: 'POST', url: '/departments', headers: { cookie: admin.cookie }, payload: { code: 'cs dept', name: 'Bad' } });
