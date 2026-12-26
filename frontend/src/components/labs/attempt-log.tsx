@@ -7,7 +7,7 @@ import { Empty, ui } from '@/components/ui';
 import { ResultTag, useLabText } from './parts';
 import type { Attempt } from './types';
 
-/** The attempt log. Every row is a simulated attempt; none is a verified physical entry. */
+/** The attempt log. Only rows from a door reader are physical; the others are simulated and say so. */
 export function AttemptLog({ items, incidentLinks }: { items: Attempt[]; incidentLinks: boolean }) {
   const { m, f } = useI18n();
   const t = useLabText();
@@ -30,8 +30,8 @@ export function AttemptLog({ items, incidentLinks }: { items: Attempt[]; inciden
             <tr key={a.id}>
               <td>{f.dateTime(a.attemptedAt)}</td>
               <td>
-                <span className={ui.cellMain}>{t.person(a.person)}</span>
-                <span className={ui.cellSub}>{m.roles[a.userRole as 'instructor'] ?? a.userRole}</span>
+                <span className={ui.cellMain}>{a.rule === 'unknown_card' ? m.live.unknownCard : t.person(a.person)}</span>
+                {a.userRole ? <span className={ui.cellSub}>{m.roles[a.userRole as 'instructor'] ?? a.userRole}</span> : null}
               </td>
               <td>{t.labName(a.buildingCode, a.spaceName, a.spaceNameAr)}</td>
               <td>
@@ -47,7 +47,7 @@ export function AttemptLog({ items, incidentLinks }: { items: Attempt[]; inciden
               </td>
               <td>
                 <span className={ui.cellMain}>{m.labs[`source_${a.source}`]}</span>
-                <span className={ui.cellSub}>{m.labs.verifiedNo}</span>
+                {a.source === 'door_reader' ? null : <span className={ui.cellSub}>{m.labs.verifiedNo}</span>}
               </td>
             </tr>
           ))}

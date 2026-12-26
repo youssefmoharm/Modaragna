@@ -9,6 +9,7 @@ There are two ways to run it, and one setting separates them:
 |---|---|---|
 | `SIMULATE_EXTERNALS` | `true` | `false` |
 | People, courses, rooms | made-up demo data | your own, from CSV files or typed in |
+| Laboratory doors | simulated entries | your own card readers; a door without one is not controlled |
 | People counts | simulated cameras | your own counting devices; no device, no number |
 | Attendance | simulated face recognition and QR codes | QR codes, and corrections by the instructor |
 | Email | caught by Mailpit, nothing is sent | your mail server |
@@ -69,7 +70,7 @@ because later files refer to earlier ones:
 1. **Departments**: type them in.
 2. **Rooms** (Campus → Import rooms), **people** (Users → Import people), then **courses and class lists**
    (Courses → Import courses).
-3. **Timetable**: add the weekly classes.
+3. **Timetable**: import the weekly classes (Timetable → Import timetable) or add them one by one.
 
 Every import takes a CSV file saved from Excel or Google Sheets, up to 20,000 rows. It first shows what
 would change and which lines have a problem. Nothing is saved until you confirm, and lines with a problem
@@ -78,11 +79,13 @@ are skipped. Importing the same file again changes nothing, and an empty cell ne
 | File | Required columns | Optional columns |
 |---|---|---|
 | Rooms | `building_code`, `name`, `kind`, `floor`, `capacity` | `name_ar`, `area_type`, `department`, `restricted`; for a new building's first row `building_name`, `building_name_ar`, `latitude`, `longitude` |
-| People | `email`, `full_name`, `role` | `full_name_ar`, `student_number`, `department` |
+| People | `email`, `full_name`, `role` | `full_name_ar`, `student_number`, `department`, `card_number` |
 | Courses | `course_code`, `course_title`, `term` | `course_title_ar`, `student_number`, `instructor_email` |
+| Timetable | `course_code`, `building_code`, `room`, `day`, `start_time`, `end_time` | `term` (when a code exists in several terms), `instructor_email` (when a course has several) |
 
 The courses file has one row per student in a course. New people get a welcome email with a link to set
 their password, 50 emails a minute. An import never changes the role of an existing account.
+The timetable import never moves or removes a class; it adds the ones that are missing and skips clashes.
 
 ### Connect people counters
 
@@ -98,6 +101,60 @@ curl -X POST https://campus.example.edu/api/occupancy/counters/report \
 
 Only the number is accepted, never an image. An area with several counters gets their sum. If a counter
 is silent for 3 minutes its area shows no number, and IT is alerted after 10 minutes.
+
+### Connect laboratory doors
+
+A door controller that can send a web request asks the platform whether to open:
+
+1. Put each person's card number on their account (the `card_number` column, or Users → the person).
+   Capitals, spaces, colons and dashes do not matter. Use the number the reader actually sends; some
+   readers send the same card in another form.
+2. As IT, open Lab access → Door readers and add one reader per door. Its key is shown once.
+3. For each card, the controller sends:
+
+```sh
+curl -X POST https://campus.example.edu/api/campus/lab-access/door \
+  -H "Authorization: Bearer <key>" -H "Content-Type: application/json" -d '{"card": "04A21B9C"}'
+```
+
+The answer is `{"open": true, "reason": "department"}` or `{"open": false, "reason": "outside_hours"}`.
+Open the door only on `"open": true`. The rules are those on the Lab access screen. Every card is logged, and
+a refusal or an unknown card raises an incident for IT.
+
+**Safety.** Leaving must never depend on this system: doors need a mechanical exit and must follow the
+local fire rules. Decide what the controller does when it gets no answer, and keep a physical key.
+A card number can be copied from many cheap cards, so do not make this the only protection for
+dangerous or valuable equipment.
+
+### Turn on speech-to-text
+
+Without it, instructors attach a transcript to each recording. There are two ways to have recordings
+transcribed:
+
+- **On this server, without a key.** Add `--speech small` to `setup-env.mjs`. On a server that is already
+  installed, add these lines to `.env` and run `docker compose up -d --build --wait`:
+
+  ```sh
+  COMPOSE_PROFILES=speech
+  SPEECH_MODEL=small
+  ASR_URL=http://speech:8080/v1/audio/transcriptions
+  ASR_TIMEOUT_MINUTES=360
+  ```
+
+  The first start downloads the model from huggingface.co and checks it. After that, no recording leaves
+  the server. Recordings are handled one at a time.
+
+  | `SPEECH_MODEL` | Download |
+  |---|---|
+  | `tiny`, `base` | 75 MB, 142 MB: quick, many mistakes, poor in Arabic |
+  | `small` | 466 MB |
+  | `medium` | 1.5 GB |
+  | `large-v3-turbo-q5_0` | 547 MB: more accurate than `small`, and slower |
+
+  Plan for at least 2 GB of memory on top of the 4 GB, and try one real lecture before choosing a model.
+- **With OpenAI.** Set `OPENAI_API_KEY`. Recordings up to 25 MB are sent to OpenAI.
+
+Transcripts contain mistakes either way, so instructors review the minutes before students see them.
 
 ### Rehearse it first
 

@@ -8,14 +8,17 @@ import { MyLabs } from '@/components/labs/my-labs';
 import { GrantAccess, GrantList } from '@/components/labs/grants';
 import { PolicyList } from '@/components/labs/policies';
 import { Simulator } from '@/components/labs/simulator';
+import { AddReader, ReaderList } from '@/components/labs/door-readers';
 import { AttemptLog } from '@/components/labs/attempt-log';
-import type { Attempt, Grant, Lab, PersonOption } from '@/components/labs/types';
+import { fill } from '@/lib/format';
+import type { Attempt, DoorReader, Grant, Lab, PersonOption } from '@/components/labs/types';
 import s from '../pages.module.css';
 
 export const metadata: Metadata = { title: 'Laboratory access' };
 
 const ADMIN_VIEWS = ['grants', 'policies', 'log'] as const;
 const IT_VIEWS = ['simulator', 'log'] as const;
+const LIVE_IT_VIEWS = ['readers', 'log'] as const;
 const RESULTS = ['all', 'denied', 'allowed'] as const;
 
 /** Teaching staff with laboratory access in scope: the people a grant or a simulated check can be about. */
@@ -30,9 +33,8 @@ async function teachingStaff(): Promise<PersonOption[]> {
 
 export default async function LabAccessPage({ searchParams }: { searchParams: Promise<{ view?: string; result?: string }> }) {
   const me = await requireRole('instructor', 'teaching_assistant', 'administrator', 'it_administrator');
-  const { m } = await getI18n();
+  const { m, f } = await getI18n();
   const { simulated } = await getPlatform();
-  const banner = simulated ? m.labs.simulatedBanner : m.live.labsBanner;
   const sp = await searchParams;
   const { items: labs } = await serverFetch<{ items: Lab[] }>('campus', '/lab-access/labs');
 
@@ -41,7 +43,7 @@ export default async function LabAccessPage({ searchParams }: { searchParams: Pr
       <>
         <PageHeader title={m.labs.title} lead={simulated ? m.labs.leadTeaching : m.live.labsTeaching} />
         <div className={s.stack}>
-          <Notice tone="info">{banner}</Notice>
+          {simulated ? <Notice tone="info">{m.labs.simulatedBanner}</Notice> : null}
           <MyLabs labs={labs} canRequest={me.role === 'instructor'} simulated={simulated} />
         </div>
       </>
@@ -49,7 +51,9 @@ export default async function LabAccessPage({ searchParams }: { searchParams: Pr
   }
 
   const admin = me.role === 'administrator';
-  const views: readonly string[] = admin ? ADMIN_VIEWS : simulated ? IT_VIEWS : ['log'];
+  const views: readonly string[] = admin ? ADMIN_VIEWS : simulated ? IT_VIEWS : LIVE_IT_VIEWS;
+  const readers = simulated ? [] : (await serverFetch<{ items: DoorReader[] }>('campus', '/lab-access/readers')).items;
+  const banner = simulated ? m.labs.simulatedBanner : readers.length ? fill(m.live.readerConnected, { n: f.number(readers.length) }) : m.live.labsBanner;
   const view = views.includes(sp.view ?? '') ? sp.view! : views[0]!;
   const result = (RESULTS as readonly string[]).includes(sp.result ?? '') ? sp.result! : 'all';
 
@@ -71,6 +75,13 @@ export default async function LabAccessPage({ searchParams }: { searchParams: Pr
           <AttemptLog items={items} incidentLinks />
         </Panel>
       </>
+    );
+  } else if (view === 'readers') {
+    actions = <AddReader labs={labs} />;
+    body = (
+      <Panel title={m.live.readers} description={m.live.readersLead}>
+        <ReaderList items={readers} />
+      </Panel>
     );
   } else if (view === 'policies') {
     const { items: depts } = await serverFetch<{ items: { id: string; code: string }[] }>('user', '/departments');
@@ -103,7 +114,7 @@ export default async function LabAccessPage({ searchParams }: { searchParams: Pr
         <nav className={ui.segmented} aria-label={m.labs.title} style={{ justifySelf: 'start' }}>
           {views.map((v) => (
             <Link key={v} href={`/lab-access?view=${v}`} aria-current={v === view ? 'page' : undefined}>
-              {m.labs[`view_${v as 'grants'}`]}
+              {v === 'readers' ? m.live.readers : m.labs[`view_${v as 'grants'}`]}
             </Link>
           ))}
         </nav>
