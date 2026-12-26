@@ -1,4 +1,3 @@
-import * as ort from 'onnxruntime-node';
 import { INPUT, type Detail, type View } from './frame.js';
 
 /** A person in the whole picture, as fractions of its width and height. */
@@ -55,6 +54,9 @@ export function unique(boxes: Box[]): Box[] {
 }
 
 export async function loadDetector(modelFile: string, threads?: number) {
+  // ONNX Runtime sends usage data to Microsoft unless this is set before it loads. Only the number may leave.
+  process.env.ORT_DISABLE_TELEMETRY = '1';
+  const ort = await import('onnxruntime-node');
   const session = await ort.InferenceSession.create(modelFile, { executionProviders: ['cpu'], ...(threads ? { intraOpNumThreads: threads } : {}) });
   /** How many people are in the picture. Only the number leaves this function. */
   return async (looks: View[], confidence: number): Promise<number> => {
