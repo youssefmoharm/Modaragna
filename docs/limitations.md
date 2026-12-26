@@ -29,11 +29,10 @@ inventing data for it.
   live installation refuses the upload and asks for a transcript.
 - The hosted Whisper API accepts files up to 25 MB. Longer recordings need a self-hosted endpoint in
   `ASR_URL`.
-- The Claude and Whisper code paths have not been run against the real APIs in this environment, because
+- The Claude and OpenAI code paths have not been run against the real APIs in this environment, because
   no keys were provided.
-- The speech-to-text container (`--speech`) builds and starts, but it has not transcribed a real recording
-  yet: the model download was blocked where it was developed. Accuracy in Arabic, speed and memory use are
-  unmeasured.
+- The speech-to-text container (`--speech`) was tried with short recordings of clear read speech, not with a
+  real lecture. Its best measured model got about 1 Arabic word in 10 wrong. See `docs/deployment.md`.
 
 ## Product
 
