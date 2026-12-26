@@ -138,7 +138,7 @@ test('an instructor signs in from the welcome email, takes attendance, and a stu
   const upload = page.getByRole('dialog');
   await upload.getByLabel('Course').selectOption({ label: 'CS101 · Programming' });
   await upload.getByLabel('Lecture title').fill('Loops');
-  await upload.getByLabel('Recording file').setInputFiles({ name: 'loops.wav', mimeType: 'audio/wav', buffer: Buffer.concat([Buffer.from('RIFF\0\0\0\0WAVEfmt '), Buffer.alloc(4000)]) });
+  await upload.getByLabel('Recording or slides').setInputFiles({ name: 'loops.wav', mimeType: 'audio/wav', buffer: Buffer.concat([Buffer.from('RIFF\0\0\0\0WAVEfmt '), Buffer.alloc(4000)]) });
   await upload.getByLabel('Transcript').fill('Today we study loops. A for loop repeats a block of code a fixed number of times. A while loop repeats until its condition is false.');
   await upload.getByRole('button', { name: 'Upload a recording' }).click();
   const recordings = async () => (await (await page.request.get('/api/lectures/recordings')).json()).items;
