@@ -20,7 +20,7 @@ export const STOPWORDS = new Set(
     'a an the and or but if then than so of to in on at by for with from as is are was were be been being this that these those it its ' +
     'we you they he she i me my our your their them us do does did not no yes can could will would should may might must have has had ' +
     'what which who whom when where why how all any each some such very just also into about over under again more most other only own same ' +
-    'too here there now ok okay every still many much each so let lets let\'s going go get got like right well yeah one two three first second next today class lecture ' +
+    'too here there now ok okay every still many much each so let lets let\'s going go get got like right well yeah one two three first second next today class lecture different ' +
     'في من على الى إلى عن مع هذا هذه ذلك تلك هو هي هم انا أنا نحن انت أنت كان كانت يكون تكون التي الذي الذين ما ماذا لماذا كيف متى اين أين ' +
     'لا نعم او أو ثم لكن لان لأن اذا إذا قد كل بعض اي أي عند بين حتى كما ايضا أيضا يعني طيب خلاص كده ده دي اللي يا و ف ب ل هنا هناك جدا'
   ).split(/\s+/),
@@ -29,7 +29,7 @@ export const STOPWORDS = new Set(
 export function sentences(text: string): string[] {
   return text
     .replace(/\s+/g, ' ')
-    .split(/(?<=[.!?؟。])\s+|\n+/)
+    .split(/(?<=[.!?؟。])(?<!\b(?:etc|e\.g|i\.e|vs|dr|prof|fig)\.)\s+|\n+/i)
     .map((s) => s.trim())
     .filter((s) => s.length > 12);
 }

@@ -32,7 +32,7 @@ export const STOPWORDS = new Set(
 export function sentences(text: string): string[] {
   return text
     .replace(/\s+/g, ' ')
-    .split(/(?<=[.!?؟。])\s+|\n+/)
+    .split(/(?<=[.!?؟。])(?<!\b(?:etc|e\.g|i\.e|vs|dr|prof|fig)\.)\s+|\n+/i)
     .map((s) => s.trim())
     .filter((s) => s.length > 12);
 }

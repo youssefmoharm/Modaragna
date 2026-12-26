@@ -11,8 +11,9 @@ import { Button, Field, Input, Notice, Select, Textarea, ui } from '@/components
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { useErrorText } from '@/components/ui/use-error';
 
-const ACCEPT = '.mp3,.mp4,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,video/mp4,audio/x-m4a';
+const ACCEPT = '.mp3,.mp4,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,video/mp4,audio/x-m4a,.pdf,application/pdf';
 const MAX = 2 * 1024 * 1024 * 1024;
+const MAX_SLIDES = 100 * 1024 * 1024;
 
 /** Sends the form with XMLHttpRequest so the upload can show progress. */
 function send(form: FormData, onProgress: (p: number) => void): Promise<{ status: number; body: unknown }> {
@@ -40,7 +41,9 @@ export function UploadButton({ courses, needsTranscript }: { courses: { id: stri
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const tooBig = !!file && file.size > MAX;
+  const slides = !!file && /\.pdf$/i.test(file.name);
+  const tooBig = !!file && file.size > (slides ? MAX_SLIDES : MAX);
+  const transcriptRequired = needsTranscript && !slides;
 
   const submit = async () => {
     if (!file) return;
@@ -51,7 +54,7 @@ export function UploadButton({ courses, needsTranscript }: { courses: { id: stri
       fd.append('courseId', courseId);
       fd.append('title', title);
       fd.append('lectureDate', date);
-      if (transcript.trim()) fd.append('transcript', transcript.trim());
+      if (transcript.trim() && !slides) fd.append('transcript', transcript.trim());
       fd.append('file', file);
       return fd;
     };
@@ -111,12 +114,14 @@ export function UploadButton({ courses, needsTranscript }: { courses: { id: stri
                 <Input id="u-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>
-            <Field label={m.recordings.file} htmlFor="u-file" hint={file ? `${file.name} · ${f.bytes(file.size)}` : m.recordings.fileHint} error={tooBig ? m.errors.file_too_large : undefined}>
+            <Field label={m.recordings.file} htmlFor="u-file" hint={file ? `${file.name} · ${f.bytes(file.size)}` : m.recordings.fileHint} error={tooBig ? (slides ? m.errors.slides_too_large : m.errors.file_too_large) : undefined}>
               <Input id="u-file" type="file" accept={ACCEPT} required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             </Field>
-            <Field label={m.recordings.transcript} htmlFor="u-tx" optional={needsTranscript ? undefined : m.common.optional} hint={needsTranscript ? m.live.transcriptNeeded : m.recordings.transcriptHint}>
-              <Textarea id="u-tx" value={transcript} onChange={(e) => setTranscript(e.target.value)} rows={4} required={needsTranscript} minLength={needsTranscript ? 41 : undefined} />
-            </Field>
+            {slides ? null : (
+              <Field label={m.recordings.transcript} htmlFor="u-tx" optional={transcriptRequired ? undefined : m.common.optional} hint={transcriptRequired ? m.live.transcriptNeeded : m.recordings.transcriptHint}>
+                <Textarea id="u-tx" value={transcript} onChange={(e) => setTranscript(e.target.value)} rows={4} required={transcriptRequired} minLength={transcriptRequired ? 41 : undefined} />
+              </Field>
+            )}
             {progress !== null ? (
               <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={fill(m.recordings.uploading, { percent: f.percent(progress) })}>
                 <div style={{ height: 6, background: 'var(--mist)', borderRadius: 3, overflow: 'hidden' }}>

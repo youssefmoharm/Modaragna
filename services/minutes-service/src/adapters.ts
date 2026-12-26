@@ -1,11 +1,12 @@
 import { stat } from 'node:fs/promises';
 import { sendRecording } from './speech.js';
+import { readSlides } from './slides.js';
 import { simulateExternals, transcriptionConfigured, minutesContent, type MinutesContent } from '@modaragna/contracts';
 import { generateBuiltin } from './builtin.js';
 import { hasArabic } from './text.js';
 
 /** IASR — speech recognition. Whisper when configured; otherwise the transcript is supplied or simulated. */
-export type Transcript = { text: string; language: string; source: 'whisper' | 'provided' | 'simulated' };
+export type Transcript = { text: string; language: string; source: 'whisper' | 'provided' | 'simulated' | 'slides' };
 
 const WHISPER_API_LIMIT = 25 * 1024 * 1024;
 
@@ -18,6 +19,10 @@ export async function transcribe(opts: {
 }): Promise<Transcript> {
   const env = opts.env ?? process.env;
   if (opts.provided && opts.provided.trim().length > 40) return { text: opts.provided.trim(), language: detect(opts.provided), source: 'provided' };
+  if (/\.pdf$/i.test(opts.fileName)) {
+    const text = await readSlides(opts.filePath);
+    return { text, language: detect(text), source: 'slides' };
+  }
   // Unset values arrive as empty strings from .env files, so an empty ASR_URL means none.
   const url = env.ASR_URL || 'https://api.openai.com/v1/audio/transcriptions';
   if (transcriptionConfigured(env)) {
@@ -75,7 +80,7 @@ async function withClaude(transcript: string, meta: { title: string; course: str
       model: env.ANTHROPIC_MODEL ?? 'claude-sonnet-5-5',
       max_tokens: 4000,
       system:
-        'You write lecture minutes for university students. Use only facts stated in the transcript. Never add outside knowledge. ' +
+        'You write lecture minutes for university students. Use only facts stated in the transcript, which may be the text of the slides. Never add outside knowledge. ' +
         'Reply with one JSON object and nothing else: {"summary": string, "keyConcepts": string[], "actionItems": string[], ' +
         '"quiz": [{"question": string, "options": string[4], "answerIndex": number}]}. Give 5 to 8 quiz questions.',
       messages: [{ role: 'user', content: `Course: ${meta.course}\nLecture: ${meta.title}\nWrite in ${lang}.\n\nTranscript:\n${transcript.slice(0, 150_000)}` }],

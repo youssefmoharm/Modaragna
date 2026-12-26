@@ -17,6 +17,7 @@
     "@modaragna/contracts": "workspace:*",
     "@modaragna/service-kit": "workspace:*",
     "fastify": "5.12.9",
+    "unpdf": "3.1.0",
     "zod": "4.6.7"
   }
 }
