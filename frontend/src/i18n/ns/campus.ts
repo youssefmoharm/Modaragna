@@ -117,19 +117,8 @@ const en = {
     generating: 'Generating…',
     noAccess: 'Your role cannot view this report type.',
     by: 'By',
-    col: {
-      building: 'Building', name: 'Name', capacity: 'Capacity', avg: 'Average', avgPercent: 'Average %', peak: 'Peak', peakPercent: 'Peak %',
-      area: 'Area', code: 'Building', kwh: 'Energy (kWh)', readingDays: 'Days with readings', avgOccupancy: 'Avg occupancy',
-      avgOccupancyPercent: 'Avg occupancy %', errorPercent: 'Average error %', samples: 'Predictions checked', feature: 'Feature',
-      stores: 'Fields stored', personal: 'Personal data', images: 'Images',
-    } as Record<string, string>,
     notesTitle: 'Notes',
-    tableTitle: { Buildings: 'Buildings', 'Shared areas': 'Shared areas', 'Data stored by each feature': 'Data stored by each feature' } as Record<string, string>,
-    note_utilization: 'Averages and peaks cover opening hours (07:00–22:00). Only shared areas are counted.',
-    note_energy: 'Energy comes from uploaded meter readings. Occupancy is the daily average during opening hours.',
-    note_prediction_accuracy: 'Mean absolute error of the next-hour prediction as a percentage of capacity. Across shared areas: {value}%. Target: 15% or less.',
     noRows: 'No data for this period.',
-    langNote: 'Exported files are in English.',
   },
 };
 
@@ -252,19 +241,8 @@ const ar: typeof en = {
     generating: 'جارٍ الإنشاء…',
     noAccess: 'دورك لا يسمح بعرض هذا النوع من التقارير.',
     by: 'بواسطة',
-    col: {
-      building: 'المبنى', name: 'الاسم', capacity: 'السعة', avg: 'المتوسط', avgPercent: 'المتوسط ٪', peak: 'الذروة', peakPercent: 'الذروة ٪',
-      area: 'المنطقة', code: 'المبنى', kwh: 'الطاقة (ك.و.س)', readingDays: 'أيام بها قراءات', avgOccupancy: 'متوسط الإشغال',
-      avgOccupancyPercent: 'متوسط الإشغال ٪', errorPercent: 'متوسط الخطأ ٪', samples: 'توقعات مُتحقق منها', feature: 'الخاصية',
-      stores: 'الحقول المخزنة', personal: 'بيانات شخصية', images: 'صور',
-    } as Record<string, string>,
     notesTitle: 'ملاحظات',
-    tableTitle: { Buildings: 'المباني', 'Shared areas': 'المناطق المشتركة', 'Data stored by each feature': 'البيانات المخزنة لكل ميزة' } as Record<string, string>,
-    note_utilization: 'المتوسطات والذروات تغطي ساعات العمل (07:00–22:00). تُحتسب المناطق المشتركة فقط.',
-    note_energy: 'بيانات الطاقة مأخوذة من قراءات العدادات المرفوعة. الإشغال هو المتوسط اليومي خلال ساعات العمل.',
-    note_prediction_accuracy: 'متوسط الخطأ المطلق لتوقع الساعة التالية كنسبة من السعة. في المناطق المشتركة: {value}٪. الهدف: 15٪ أو أقل.',
     noRows: 'لا توجد بيانات لهذه الفترة.',
-    langNote: 'الملفات المصدّرة باللغة الإنجليزية.',
   },
 };
 

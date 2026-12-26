@@ -1,9 +1,10 @@
 // Bundles every backend service (and the demo seed) into frontend/demo/ so the web app can
 // run them in-process on Vercel (DEMO_IN_PROCESS=true). Each service keeps its folder layout
 // (demo/services/<name>/src/index.mjs next to demo/services/<name>/migrations) because
-// services find their migrations relative to their own file. Demo only: production runs
+// services find their migrations and fonts relative to their own file. Demo only: production runs
 // each service in its own container.
 import { build } from 'esbuild';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +30,10 @@ for (const dir of await readdir(path.join(repo, 'services'))) {
   const src = path.join(repo, 'services', dir, 'src');
   entries.push({ name: dir, entry: path.join(src, dir === 'user-service' ? 'app.ts' : 'main.ts'), outfile: path.join(out, 'services', dir, 'src', 'index.mjs') });
   await mkdir(path.join(out, 'services', dir), { recursive: true });
-  await cp(path.join(repo, 'services', dir, 'migrations'), path.join(out, 'services', dir, 'migrations'), { recursive: true });
+  for (const folder of ['migrations', 'assets']) {
+    const from = path.join(repo, 'services', dir, folder);
+    if (existsSync(from)) await cp(from, path.join(out, 'services', dir, folder), { recursive: true });
+  }
 }
 entries.push({ name: 'user-config', entry: path.join(repo, 'services/user-service/src/config.ts'), outfile: path.join(out, 'services/user-service/src/config.mjs') });
 entries.push({ name: 'seed', entry: path.join(repo, 'tools/seed/src/seed.ts'), outfile: path.join(out, 'tools/seed/src/index.mjs') });
