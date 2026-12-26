@@ -179,9 +179,11 @@ export function MinutesReview({ data }: { data: ReviewData }) {
       </div>
 
       <aside className={s.side}>
-        <Panel title={m.review.listen} actions={<RecordingStatusTag status={recording.status} />}>
+        <Panel title={recording.format === 'pdf' ? m.review.slides : m.review.listen} actions={<RecordingStatusTag status={recording.status} />}>
           <div className={s.media}>
-            {recording.format === 'mp4' ? (
+            {recording.format === 'pdf' ? (
+              <a href={`/api/lectures/recordings/${recording.id}/media`} target="_blank" rel="noreferrer">{m.review.openSlides}</a>
+            ) : recording.format === 'mp4' ? (
               <video controls preload="metadata" src={`/api/lectures/recordings/${recording.id}/media`} style={{ width: '100%' }} />
             ) : (
               <audio controls preload="metadata" src={`/api/lectures/recordings/${recording.id}/media`} style={{ width: '100%' }} />

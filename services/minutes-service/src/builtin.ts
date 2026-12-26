@@ -41,7 +41,8 @@ export function generateBuiltin(transcript: string): MinutesContent {
 function concepts(text: string, tf: Map<string, number>): string[] {
   // Two-word phrases that repeat are usually the lecture's terms ("gradient descent", "التعلم الموحد").
   const words = text
-    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .replace(/['’]/g, '')
+    .replace(/[^\p{L}\p{N}\s-]+/gu, ' | ') // a phrase does not run across punctuation
     .split(/\s+/)
     .filter(Boolean);
   const bigrams = new Map<string, number>();
@@ -59,7 +60,14 @@ function concepts(text: string, tf: Map<string, number>): string[] {
     .map(([w]) => w)
     .filter((w) => !phrases.some((p) => p.toLowerCase().includes(w)));
   const out: string[] = [];
-  for (const c of [...phrases, ...singles]) if (!out.some((o) => o.toLowerCase() === c.toLowerCase())) out.push(c);
+  // "data warehouse", "data warehouses" and "warehouse data" are one concept, and would make unfair quiz options.
+  const key = (c: string) => c.toLowerCase().split(' ').map((w) => (w.length > 4 ? w.replace(/(?<!s)s$/, '') : w)).sort().join(' ');
+  const seen = new Set<string>();
+  for (const c of [...phrases, ...singles]) {
+    if (seen.has(key(c))) continue;
+    seen.add(key(c));
+    out.push(c);
+  }
   return out;
 }
 
@@ -73,7 +81,7 @@ function makeQuiz(sents: string[], keyConcepts: string[]): MinutesContent['quiz'
   const pool = keyConcepts.length >= 4 ? keyConcepts : [...keyConcepts, ...fallbackTerms(sents)].slice(0, 8);
   for (const concept of pool) {
     const re = new RegExp(`(^|[^\\p{L}])(${escape(concept)})(?=[^\\p{L}]|$)`, 'iu');
-    const sentence = sents.find((s) => re.test(s) && !used.has(s) && s.length < 260);
+    const sentence = sents.find((s) => re.test(s) && !used.has(s) && s.length < 260 && !/[?؟]$/.test(s));
     if (!sentence) continue;
     used.add(sentence);
     const distractors = pool.filter((c) => c.toLowerCase() !== concept.toLowerCase()).slice(0, 3);

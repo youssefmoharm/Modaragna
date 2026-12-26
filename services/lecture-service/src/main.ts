@@ -6,7 +6,7 @@ import { Transform } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import multipart from '@fastify/multipart';
 import { z } from 'zod';
-import { MAX_RECORDING_BYTES, RECORDING_FORMATS, RECORDING_STATUSES, simulateExternals, transcriptionConfigured } from '@modaragna/contracts';
+import { MAX_RECORDING_BYTES, MAX_SLIDES_BYTES, RECORDING_FORMATS, RECORDING_STATUSES, simulateExternals, transcriptionConfigured } from '@modaragna/contracts';
 import { badRequest, createService, forbidden, HttpError, loadConfig, notFound, start } from '@modaragna/service-kit';
 import { formatFromName, matches, MIME, sniffFormat, type Format } from './media.js';
 
@@ -78,7 +78,7 @@ export async function buildApp() {
         const format = formatFromName(part.filename);
         if (!format) {
           part.file.resume();
-          throw new HttpError(415, 'unsupported_format', `“${part.filename}” is not a supported format. Use MP3, MP4, WAV or M4A, up to 2 GB.`, {
+          throw new HttpError(415, 'unsupported_format', `“${part.filename}” is not a supported format. Use MP3, MP4, WAV or M4A, up to 2 GB, or slides as PDF.`, {
             allowed: RECORDING_FORMATS,
             maxBytes: MAX_RECORDING_BYTES,
           });
@@ -99,9 +99,13 @@ export async function buildApp() {
           await rm(target, { force: true });
           throw new HttpError(413, 'file_too_large', 'The file is larger than 2 GB. Split the recording or compress it, then upload again.', { maxBytes: MAX_RECORDING_BYTES });
         }
+        if (format === 'pdf' && size > MAX_SLIDES_BYTES) {
+          await rm(target, { force: true });
+          throw new HttpError(413, 'slides_too_large', 'The slides are larger than 100 MB. Export them with smaller pictures, then upload again.', { maxBytes: MAX_SLIDES_BYTES });
+        }
         if (!matches(format, sniffFormat(head))) {
           await rm(target, { force: true });
-          throw new HttpError(415, 'unsupported_format', `“${part.filename}” does not contain ${format.toUpperCase()} audio or video. Use MP3, MP4, WAV or M4A.`, {
+          throw new HttpError(415, 'unsupported_format', `“${part.filename}” is not really a ${format.toUpperCase()} file. Use MP3, MP4, WAV or M4A, or slides as PDF.`, {
             allowed: RECORDING_FORMATS,
           });
         }
@@ -113,7 +117,7 @@ export async function buildApp() {
         throw new HttpError(413, 'file_too_large', 'The file is larger than 2 GB. Split the recording or compress it, then upload again.', { maxBytes: MAX_RECORDING_BYTES });
       throw err;
     }
-    if (!saved) throw badRequest('file_missing', 'Choose a recording to upload.');
+    if (!saved) throw badRequest('file_missing', 'Choose a recording or slides to upload.');
     const meta = ctx.parse(
       z.object({
         courseId: z.uuid(),
@@ -123,7 +127,7 @@ export async function buildApp() {
       }),
       fields,
     );
-    if (!simulateExternals() && !transcriptionConfigured() && (meta.transcript ?? '').length <= 40) {
+    if (saved.format !== 'pdf' && !simulateExternals() && !transcriptionConfigured() && (meta.transcript ?? '').length <= 40) {
       await rm(path.join(dir, saved.key), { force: true });
       throw badRequest('transcript_required', 'Speech-to-text is not set up here. Paste the transcript with the recording.');
     }
