@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { canViewReport, REPORT_ACCESS, REPORT_TYPES, type ReportType, type Role } from '@modaragna/contracts';
 import { badRequest, createService, forbidden, loadConfig, notFound, start } from '@modaragna/service-kit';
-import { toCsv, toPdf, type ReportDoc } from './render.js';
+import { toDoc } from './doc.js';
+import { toCsv, toPdf } from './render.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -108,7 +109,7 @@ export async function buildApp() {
         ...att.tables
           .filter((t) => ['records', 'corrections', 'attempts'].includes(t.tableName))
           .map((t) => ({ feature: `Attendance (${t.tableName})`, stores: t.columns.join(', '), personal: 'Student ID', images: 'No — camera frames are discarded after matching' })),
-        { feature: 'Lecture recordings', stores: 'course, instructor, title, date, audio/video file', personal: 'Instructor voice', images: 'Video recordings uploaded by instructors' },
+        { feature: 'Lecture recordings', stores: 'course, instructor, title, date, audio, video or slides file', personal: 'Instructor voice', images: 'Video recordings uploaded by instructors' },
         { feature: 'Audit log', stores: 'user, email, action, result, time, IP address', personal: 'Yes', images: 'No' },
       ],
     };
@@ -122,6 +123,7 @@ export async function buildApp() {
     return accuracy(from, to);
   }
 
+  const language = z.enum(['en', 'ar']).default('en');
   const guard = { preHandler: ctx.requirePermission('reports.read') };
   const allowed = (role: Role) => REPORT_TYPES.filter((t) => canViewReport(role, t));
 
@@ -160,22 +162,24 @@ export async function buildApp() {
     return r;
   };
 
-  app.get<{ Params: { id: string } }>('/:id', guard, async (req) => {
+  app.get<{ Params: { id: string }; Querystring: { lang?: string } }>('/:id', guard, async (req) => {
     const me = ctx.user(req);
+    const lang = ctx.parse(language, req.query.lang);
     const r = await load(ctx.parse(z.uuid(), req.params.id), me.role, req);
     // The same tables the PDF and CSV exports contain, so the screen matches the files.
-    return { report: r, doc: toDoc(r.type as ReportType, r.data as never, r.periodFrom as Date | null, r.periodTo as Date | null) };
+    return { report: r, doc: toDoc(r.type as ReportType, r.data as never, r.periodFrom as Date | null, r.periodTo as Date | null, lang) };
   });
 
   /* FR 13.5 export, FR 11.2 audit of every export */
-  app.get<{ Params: { id: string }; Querystring: { format?: string } }>('/:id/export', guard, async (req, reply) => {
+  app.get<{ Params: { id: string }; Querystring: { format?: string; lang?: string } }>('/:id/export', guard, async (req, reply) => {
     const me = ctx.user(req);
     const format = ctx.parse(z.enum(['pdf', 'csv']), req.query.format ?? 'pdf');
+    const lang = ctx.parse(language, req.query.lang);
     const r = await load(ctx.parse(z.uuid(), req.params.id), me.role, req);
-    const doc = toDoc(r.type as ReportType, r.data as never, r.periodFrom as Date | null, r.periodTo as Date | null);
+    const doc = toDoc(r.type as ReportType, r.data as never, r.periodFrom as Date | null, r.periodTo as Date | null, lang);
     await sql`insert into exports (report_id, format, exported_by) values (${r.id as string}, ${format}, ${me.userId})`;
     await call('user', '/internal/audit', {
-      body: { userId: me.userId, action: 'report_exported', result: 'success', detail: { reportId: r.id, type: r.type, format }, ip: req.ip },
+      body: { userId: me.userId, action: 'report_exported', result: 'success', detail: { reportId: r.id, type: r.type, format, lang }, ip: req.ip },
     });
     const name = `modaragna-${r.type}-${(r.periodFrom as Date | null)?.toISOString().slice(0, 10) ?? new Date().toISOString().slice(0, 10)}.${format}`;
     reply.header('content-disposition', `attachment; filename="${name}"`).header('cache-control', 'no-store');
@@ -185,46 +189,6 @@ export async function buildApp() {
 
   app.get('/access', guard, async () => ({ access: REPORT_ACCESS }));
   return ctx;
-}
-
-const TITLES: Record<ReportType, string> = {
-  utilization: 'Utilization report',
-  energy: 'Energy report',
-  prediction_accuracy: 'Prediction accuracy report',
-  privacy: 'Privacy report',
-};
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function toDoc(type: ReportType, data: any, from: Date | null, to: Date | null): ReportDoc {
-  const period = from && to ? `${from.toISOString().slice(0, 10)} to ${to.toISOString().slice(0, 10)}` : 'Current platform state';
-  if (type === 'utilization')
-    return {
-      title: TITLES[type], subtitle: period, notes: ['Averages and peaks cover opening hours (07:00–22:00). Only shared areas are counted.'],
-      tables: [
-        { title: 'Buildings', columns: [{ key: 'building', label: 'Building' }, { key: 'name', label: 'Name' }, { key: 'capacity', label: 'Shared capacity', align: 'right' }, { key: 'avg', label: 'Average', align: 'right' }, { key: 'avgPercent', label: 'Average %', align: 'right' }, { key: 'peak', label: 'Peak', align: 'right' }, { key: 'peakPercent', label: 'Peak %', align: 'right' }], rows: data.buildings },
-        { title: 'Shared areas', columns: [{ key: 'building', label: 'Building' }, { key: 'area', label: 'Area' }, { key: 'capacity', label: 'Capacity', align: 'right' }, { key: 'avg', label: 'Average', align: 'right' }, { key: 'avgPercent', label: 'Average %', align: 'right' }, { key: 'peak', label: 'Peak', align: 'right' }, { key: 'peakPercent', label: 'Peak %', align: 'right' }], rows: data.areas },
-      ],
-    };
-  if (type === 'energy')
-    return {
-      title: TITLES[type], subtitle: period, notes: ['Energy comes from uploaded meter readings. Occupancy is the daily average during opening hours.'],
-      tables: [{ title: 'Buildings', columns: [{ key: 'code', label: 'Building' }, { key: 'name', label: 'Name' }, { key: 'kwh', label: 'Energy (kWh)', align: 'right' }, { key: 'readingDays', label: 'Days with readings', align: 'right' }, { key: 'avgOccupancy', label: 'Avg occupancy', align: 'right' }, { key: 'avgOccupancyPercent', label: 'Avg occupancy %', align: 'right' }], rows: data.items }],
-    };
-  if (type === 'prediction_accuracy')
-    return {
-      title: TITLES[type], subtitle: period,
-      notes: [`Mean absolute error of the next-hour prediction as a percentage of capacity. Across shared areas: ${data.overallAreaErrorPercent ?? '—'}%. Target: 15% or less.`],
-      tables: [{ title: 'Buildings', columns: [{ key: 'building', label: 'Building' }, { key: 'name', label: 'Name' }, { key: 'errorPercent', label: 'Average error %', align: 'right' }, { key: 'samples', label: 'Predictions checked', align: 'right' }], rows: data.buildings }],
-    };
-  return {
-    title: TITLES[type], subtitle: period,
-    notes: [
-      data.occupancyHoldsImagesOrIdentifiers
-        ? 'WARNING: occupancy data holds fields beyond area, time and count. Investigate immediately.'
-        : `Occupancy data holds no image and no personal identifier. Stored fields: ${data.occupancyCountColumns.join(', ')}.`,
-    ],
-    tables: [{ title: 'Data stored by each feature', columns: [{ key: 'feature', label: 'Feature' }, { key: 'stores', label: 'Fields stored' }, { key: 'personal', label: 'Personal data' }, { key: 'images', label: 'Images' }], rows: data.features }],
-  };
 }
 
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) await start(await buildApp());
