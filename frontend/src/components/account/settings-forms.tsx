@@ -44,6 +44,7 @@ export function PasswordForm() {
   const { busy, flash, run } = useSubmit();
   return (
     <form
+      method="post"
       className={ui.formGrid}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -92,6 +93,7 @@ export function AlertsForm({ initial }: { initial: Pref[] }) {
     setPrefs((ps) => ps.map((p) => (p.type === type ? { ...p, ...patch, email: (patch.enabled ?? p.enabled) ? (patch.email ?? p.email) : false } : p)));
   return (
     <form
+      method="post"
       className={ui.formGrid}
       onSubmit={(e) => {
         e.preventDefault();

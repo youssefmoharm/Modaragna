@@ -16,7 +16,7 @@ type Item = { id: string; type: ReportType; periodFrom: string | null; periodTo:
 
 export default async function ReportsPage() {
   await requireRole('administrator', 'facility_manager', 'it_administrator');
-  const { m, f } = await getI18n();
+  const { m, f, locale } = await getI18n();
   const data = await serverFetch<{ types: ReportType[]; recent: Item[] }>('report', '/');
   return (
     <>
@@ -48,9 +48,9 @@ export default async function ReportsPage() {
                       </td>
                       <td>{f.dateTime(r.generatedAt)}</td>
                       <td style={{ textAlign: 'end', whiteSpace: 'nowrap' }}>
-                        <a href={`/api/reports/${r.id}/export?format=pdf`} download>{m.reports.exportPdf}</a>
+                        <a href={`/api/reports/${r.id}/export?format=pdf&lang=${locale}`} download>{m.reports.exportPdf}</a>
                         {' · '}
-                        <a href={`/api/reports/${r.id}/export?format=csv`} download>{m.reports.exportCsv}</a>
+                        <a href={`/api/reports/${r.id}/export?format=csv&lang=${locale}`} download>{m.reports.exportCsv}</a>
                       </td>
                     </tr>
                   ))}

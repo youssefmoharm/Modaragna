@@ -24,6 +24,22 @@ services:
     volumes: [models:/models]
     networks: [internal]
 
+  # Optional people counting from IP cameras: see "Count people with your cameras" in docs/deployment.md.
+  # Pictures are read, counted and dropped in memory; only the number goes to the occupancy service.
+  counter:
+    profiles: [counter]
+    build: { context: ., dockerfile: infra/counter/Dockerfile }
+    image: modaragna/people-counter
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      COUNTER_SERVER: http://occupancy:4003
+      COUNTER_THREADS: ${COUNTER_THREADS:-}
+    volumes: ["./counter:/config:ro"]
+    networks: [internal]
+
   # Every night: one database dump and one archive of the recordings, in ./backup on the server.
   backup:
     image: postgres:16-alpine

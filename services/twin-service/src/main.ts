@@ -144,7 +144,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
   }
   if (opts.jobs !== false) every(sql, 'twin.flags', 60, trackFlags, app.log);
 
-  return ctx;
+  return Object.assign(ctx, { trackFlags });
 }
 
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) await start(await buildApp());

@@ -68,7 +68,7 @@ export function ReportFault({ rooms }: { rooms: RoomOption[] }) {
         {m.maint.report}
       </Button>
       <Dialog open={open} onOpenChange={setOpen} title={m.maint.report} description={m.maint.reportLead}>
-        <form className={s.form} onSubmit={submit}>
+        <form method="post" className={s.form} onSubmit={submit}>
           {flash ? <Notice tone={flash.tone} live>{flash.text}</Notice> : null}
           <Field label={m.maint.room} htmlFor="mt-room">
             <Select id="mt-room" required value={form.spaceId} onChange={set('spaceId')}>
@@ -230,7 +230,7 @@ function ResolveDialog({ ticket: t, onClose }: { ticket: Ticket; onClose: () => 
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={m.maint.resolveTitle} description={t.title}>
-      <form className={s.form} onSubmit={submit}>
+      <form method="post" className={s.form} onSubmit={submit}>
         {flash ? <Notice tone={flash.tone} live>{flash.text}</Notice> : null}
         <Field label={m.maint.resolution} htmlFor="mt-res" hint={m.maint.resolutionHint}>
           <Textarea id="mt-res" rows={3} required minLength={5} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />

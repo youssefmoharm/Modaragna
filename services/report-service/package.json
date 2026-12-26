@@ -16,11 +16,13 @@
     "@fastify/cookie": "11.1.5",
     "@modaragna/contracts": "workspace:*",
     "@modaragna/service-kit": "workspace:*",
+    "bidi-js": "1.1.0",
     "fastify": "5.12.9",
     "zod": "4.6.7",
     "pdfkit": "0.17.2"
   },
   "devDependencies": {
-    "@types/pdfkit": "0.17.7"
+    "@types/pdfkit": "0.17.7",
+    "unpdf": "3.1.0"
   }
 }

@@ -201,6 +201,7 @@ export function NewRequest({
         wide
       >
         <form
+          method="post"
           className={s.formLayout}
           onSubmit={async (e) => {
             e.preventDefault();

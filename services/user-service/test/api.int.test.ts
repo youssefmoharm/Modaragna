@@ -171,6 +171,13 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
     expect(items.every((i) => i.userEmail === 'teacher@test.edu' && i.result === 'failure')).toBe(true);
   });
 
+  it('refuses text with a zero character instead of failing', async () => {
+    const it_ = await as('it@test.edu');
+    const res = await app.inject({ url: '/audit?user=a%00b', headers: { cookie: it_.cookie } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe('validation_failed');
+  });
+
   it('manages departments and will not delete one that people belong to', async () => {
     const admin = await as('admin@test.edu');
     const bad = await app.inject({ method: 'POST', url: '/departments', headers: { cookie: admin.cookie }, payload: { code: 'cs dept', name: 'Bad' } });
@@ -219,5 +226,61 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
     await app.inject({ method: 'PATCH', url: `/users/${ids.ta}`, headers: { cookie: admin.cookie }, payload: { role: 'instructor' } });
     const [left] = await sql`select count(*)::int as n from ta_assignments where ta_id = ${ids.ta!}`;
     expect(left!.n).toBe(0);
+  });
+
+  it('ends a session after 30 minutes without activity, and refuses its token from then on (FR 1.4)', async () => {
+    const me = await as('teacher@test.edu');
+    const refresh = () => app.inject({ method: 'POST', url: '/auth/refresh', headers: { cookie: me.cookie } });
+    const active = await refresh();
+    expect(active.statusCode).toBe(200);
+    expect(active.json().user).toMatchObject({ email: 'teacher@test.edu' });
+
+    await sql`update sessions set last_active_at = now() - interval '31 minutes' where token_hash = ${createHash('sha256').update(me.refresh).digest('hex')}`;
+    const idle = await refresh();
+    expect(idle.statusCode).toBe(401);
+    expect(idle.json().error.code).toBe('session_expired');
+    await sql`update sessions set last_active_at = now() where token_hash = ${createHash('sha256').update(me.refresh).digest('hex')}`;
+    expect((await refresh()).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/auth/refresh' })).json().error.code).toBe('unauthenticated');
+  });
+
+  it('signs out this device only, and records it (FR 1.5)', async () => {
+    const [here, elsewhere] = [await as('teacher@test.edu'), await as('teacher@test.edu')];
+    const refresh = (cookie: string) => app.inject({ method: 'POST', url: '/auth/refresh', headers: { cookie } });
+    const out = await app.inject({ method: 'POST', url: '/auth/logout', headers: { cookie: here.cookie } });
+    expect(cookieOf(out, 'mod_rt')).toBe('');
+    expect((await refresh(here.cookie)).statusCode).toBe(401);
+    expect((await refresh(elsewhere.cookie)).statusCode).toBe(200);
+    const [row] = await sql`select count(*)::int as n from audit_events where user_id = ${ids.instructor!} and action = 'sign_out'`;
+    expect(row!.n).toBe(1);
+  });
+
+  it('changes a password only with the current one, and signs out every other device', async () => {
+    const [here, elsewhere] = [await as('ta@test.edu'), await as('ta@test.edu')];
+    const change = (currentPassword: string, newPassword: string) =>
+      app.inject({ method: 'POST', url: '/auth/change-password', headers: { cookie: here.cookie }, payload: { currentPassword, newPassword } });
+    expect((await change('not-my-password-1', 'Another-horse-43')).json().error.code).toBe('invalid_credentials');
+    expect((await change(PASSWORD, 'Another-horse-43')).statusCode).toBe(200);
+    const refresh = (cookie: string) => app.inject({ method: 'POST', url: '/auth/refresh', headers: { cookie } });
+    expect((await refresh(elsewhere.cookie)).statusCode).toBe(401);
+    expect((await refresh(here.cookie)).statusCode).toBe(200);
+    expect((await login('ta@test.edu')).statusCode).toBe(401);
+    expect((await login('ta@test.edu', 'Another-horse-43')).statusCode).toBe(200);
+    expect((await change('Another-horse-43', PASSWORD)).statusCode).toBe(200);
+  });
+
+  it('gives other services only what they ask for, and nothing without a service token', async () => {
+    const { signServiceToken } = await import('@modaragna/service-kit');
+    const headers = { authorization: `Service ${await signServiceToken('notification', process.env.INTERNAL_SERVICE_SECRET!)}` };
+    const lookup = (payload: object, h: Record<string, string> = headers) => app.inject({ method: 'POST', url: '/internal/users/lookup', headers: h, payload });
+    const person = await as('admin@test.edu');
+    expect((await lookup({ roles: ['student'] }, {})).statusCode).toBe(401);
+    expect((await lookup({ roles: ['student'] }, { cookie: person.cookie })).statusCode).toBe(401);
+    const found = (await lookup({ roles: ['student'], ids: [ids.instructor] })).json().items as { email: string }[];
+    expect(found.map((u) => u.email)).toEqual(expect.arrayContaining(['student@test.edu', 'teacher@test.edu']));
+    expect(found.some((u) => u.email === 'it@test.edu')).toBe(false);
+    expect((await lookup({})).json()).toEqual({ items: [] });
+    const missing = await app.inject({ url: '/internal/users/00000000-0000-4000-8000-000000000000/profile', headers });
+    expect(missing.statusCode).toBe(404);
   });
 });

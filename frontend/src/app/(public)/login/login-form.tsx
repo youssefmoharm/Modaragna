@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useI18n } from '@/i18n/client';
 import { api } from '@/lib/api-client';
+import { useEarlyInput } from '@/lib/early-input';
 import { Button, Field, Input, Notice } from '@/components/ui';
 import { useErrorText } from '@/components/ui/use-error';
 import s from '../auth.module.css';
@@ -22,6 +23,7 @@ export function LoginForm({ next, demo }: { next?: string; demo: { email: string
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEarlyInput({ email: setEmail, password: setPassword });
   const submitRef = useRef<HTMLButtonElement>(null);
 
   const submit = async (e: React.FormEvent) => {
@@ -40,7 +42,7 @@ export function LoginForm({ next, demo }: { next?: string; demo: { email: string
 
   return (
     <>
-      <form className={s.form} onSubmit={submit} noValidate>
+      <form method="post" className={s.form} onSubmit={submit} noValidate>
         {error ? (
           <Notice tone="bad" live>
             {error}

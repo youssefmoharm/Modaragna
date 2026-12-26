@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod.js';
 import { ROLES } from './roles.js';
 
 /* ---------- shared primitives ---------- */
@@ -139,8 +139,11 @@ export const thresholdsInput = z
   .refine((t) => t.lowPercent < t.highPercent, { message: 'low_must_be_below_high', path: ['lowPercent'] });
 
 /* ---------- lectures (FR8, FR9, FR10) ---------- */
-export const RECORDING_FORMATS = ['mp3', 'mp4', 'wav', 'm4a'] as const;
+/** Recordings, and slides as PDF. */
+export const RECORDING_FORMATS = ['mp3', 'mp4', 'wav', 'm4a', 'pdf'] as const;
 export const MAX_RECORDING_BYTES = 2 * 1024 * 1024 * 1024;
+/** Slides are read in memory. */
+export const MAX_SLIDES_BYTES = 100 * 1024 * 1024;
 export const RECORDING_STATUSES = ['uploaded', 'processing', 'ready', 'failed'] as const;
 export type RecordingStatus = (typeof RECORDING_STATUSES)[number];
 export const MIN_QUIZ_QUESTIONS = 5;

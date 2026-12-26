@@ -99,8 +99,44 @@ curl -X POST https://campus.example.edu/api/occupancy/counters/report \
   -H "Authorization: Bearer <key>" -H "Content-Type: application/json" -d '{"people": 12}'
 ```
 
-Only the number is accepted, never an image. An area with several counters gets their sum. If a counter
-is silent for 3 minutes its area shows no number, and IT is alerted after 10 minutes.
+Only the number is accepted, never an image. An area with several counters gets their sum. If one of them
+is silent for 3 minutes the area shows no number, because the rest would look like a real, lower count, and IT is alerted after 10 minutes.
+
+### Count people with your cameras
+
+`tools/people-counter` turns ordinary IP cameras into people counters. It takes one picture per camera every
+minute, counts the people in memory and sends only the number. Pictures are never saved or sent, and camera
+addresses are never written to the log. It looks for people, not faces, and cannot tell who anyone is.
+
+1. On the Cameras screen, register a counter for each camera and choose **Create key**.
+2. On the server, make a folder `counter` next to `docker-compose.yml`, and copy
+   `tools/people-counter/cameras.example.json` into it as `cameras.json`. Fill in each camera's address and
+   key. The file holds camera passwords, so git ignores it. The container runs as its own user and must be able to
+   read the file (`chmod 644`), so do not keep it on a server that other people sign in to.
+3. Compare its numbers with what you see, without sending anything:
+
+   ```sh
+   docker compose --profile counter build counter
+   docker compose run --rm counter --once --dry-run
+   ```
+4. Add `counter` to `COMPOSE_PROFILES` in `.env` (`COMPOSE_PROFILES=counter`, or `speech,counter`), then run
+   `docker compose up -d --wait`.
+
+If the server cannot reach the cameras, run the same image on a computer near them and set `"server"` in
+`cameras.json` to `https://campus.example.edu/api/occupancy`.
+
+**How accurate it is.** Measured on 84 public street and shopping-mall photos (MOT17), against the people who are
+at least a quarter visible:
+
+| `"detail"` | Average error | Pictures within 10% or 1 person | All pictures together | Time per picture, 4 cores |
+|---|---|---|---|---|
+| `normal` | 2.7 of 14.8 people | 39% | 101% of the real total | about 1.3 seconds |
+| `fast` | 4.1 of 14.8 people | 30% | 86% of the real total | about 0.3 seconds |
+
+So it is good enough to tell quiet from busy, but **it does not reach the accuracy target** (NFR5: within 10%
+in 90% of pictures) on these crowded photos. It has not been measured on a real campus camera. A camera mounted high, with a clear view of the
+whole area, does better than one looking along a crowd. With `normal`, 4 cores handle at most about 40 cameras a
+minute with nothing else running; give a larger campus its own computer for counting.
 
 ### Connect laboratory doors
 
@@ -164,6 +200,20 @@ transcribed:
 
 Transcripts contain mistakes either way, so instructors review the minutes before students see them.
 
+### How many people it can serve
+
+Measured with `scripts/load-test.mjs`: 1,000 signed-in people for 2 minutes with 50 simulated cameras, on one machine with
+4 processor cores and 16 GB of memory that also ran the test itself.
+
+| Each person opens a screen every | Pages, 95% within | Current count, 95% within | Failures |
+|---|---|---|---|
+| 30 seconds | 0.1 to 0.5 seconds | 0.03 seconds | none |
+| 15 seconds | 2.6 seconds (target 2; without the extra cameras) | 0.05 seconds | none |
+
+Pages need the most processor time. The web app starts one process per core, up to 4; `WEB_PROCESSES` changes that. The
+test ran over plain HTTP on the same machine, so it does not include your network or encryption. Repeat it on your
+own server with the demo data before relying on these numbers.
+
 ### Rehearse it first
 
 `--domain localhost` installs the live setup on one machine with a certificate made by Caddy.
@@ -215,6 +265,7 @@ Migrations only move forward; take a backup before every update:
 
 `.github/workflows/ci.yml` runs on every push and pull request:
 
-- **check**: type checks, unit tests and integration tests against a Postgres service container.
+- **check**: type checks, unit tests and integration tests against a Postgres service container. Every service must
+  keep 70% of its lines covered.
 - **e2e**: builds the Docker images, starts the full stack, seeds it, and runs the Playwright suite
-  (functional, accessibility and phone-size tests) through the gateway.
+  (functional, accessibility and phone-size tests, and every screen in Chromium, Firefox and WebKit) through the gateway.

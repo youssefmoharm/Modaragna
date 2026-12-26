@@ -1,0 +1,7 @@
+{
+  "everySeconds": 60,
+  "detail": "normal",
+  "cameras": [
+    { "name": "Library, ground floor", "url": "rtsp://viewer:password@10.0.0.21/stream1", "key": "mdk_paste-the-key-from-the-Cameras-screen" }
+  ]
+}

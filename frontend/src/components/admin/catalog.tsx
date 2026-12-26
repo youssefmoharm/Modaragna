@@ -41,6 +41,7 @@ export function CatalogDialog({ kind, item }: { kind: Kind; item?: Item }) {
       )}
       <Dialog open={open} onOpenChange={setOpen} title={item ? t.editTitle : t.add} description={t.codeHint}>
         <form
+          method="post"
           className={ui.formGrid}
           onSubmit={async (e) => {
             e.preventDefault();

@@ -4,6 +4,6 @@ export default defineConfig({
     environment: 'node',
     testTimeout: 20000,
     fileParallelism: false,
-    coverage: { provider: 'v8', include: ['src/**'], exclude: ['src/main.ts'], thresholds: { lines: 70, statements: 70 } },
+    coverage: { provider: 'v8', include: ['src/**'], thresholds: { lines: 70, statements: 70 } },
   },
 });

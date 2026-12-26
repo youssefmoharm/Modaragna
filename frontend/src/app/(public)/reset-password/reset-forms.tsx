@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { api, ApiError } from '@/lib/api-client';
+import { useEarlyInput } from '@/lib/early-input';
 import { fill } from '@/lib/format';
 import { Button, ButtonLink, Field, Input, Notice } from '@/components/ui';
 import { useErrorText } from '@/components/ui/use-error';
@@ -12,11 +13,13 @@ export function ResetRequest() {
   const { m } = useI18n();
   const errorText = useErrorText();
   const [email, setEmail] = useState('');
+  useEarlyInput({ email: setEmail });
   const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle');
   const [error, setError] = useState<string | null>(null);
   if (state === 'sent') return <Notice tone="ok" live>{fill(m.auth.resetSent, { email })}</Notice>;
   return (
     <form
+      method="post"
       className={s.form}
       noValidate
       onSubmit={async (e) => {
@@ -48,6 +51,7 @@ export function ResetConfirm({ token }: { token: string }) {
   const errorText = useErrorText();
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
+  useEarlyInput({ pw: setPw, pw2: setPw2 });
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   const [error, setError] = useState<string | null>(null);
   const weak = pw.length > 0 && (pw.length < 10 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw));
@@ -61,6 +65,7 @@ export function ResetConfirm({ token }: { token: string }) {
     );
   return (
     <form
+      method="post"
       className={s.form}
       noValidate
       onSubmit={async (e) => {

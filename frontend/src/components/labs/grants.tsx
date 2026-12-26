@@ -147,7 +147,7 @@ export function GrantAccess({ labs, people }: { labs: Lab[]; people: PersonOptio
         {m.labs.grant}
       </Button>
       <Dialog open={open} onOpenChange={setOpen} title={m.labs.grantTitle} description={m.labs.grantLead}>
-        <form className={s.form} onSubmit={submit}>
+        <form method="post" className={s.form} onSubmit={submit}>
           {flash ? <Notice tone={flash.tone} live>{flash.text}</Notice> : null}
           <Field label={m.labs.lab} htmlFor="ga-lab">
             <Select id="ga-lab" required value={form.spaceId} onChange={set('spaceId')}>
