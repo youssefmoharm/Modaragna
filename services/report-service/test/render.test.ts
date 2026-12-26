@@ -1,5 +1,6 @@
+import fs from 'node:fs';
 import { extractText, getDocumentProxy } from 'unpdf';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { visualPieces, wrap } from '../src/bidi.js';
 import { toDoc } from '../src/doc.js';
 import { toCsv, toPdf, type ReportDoc } from '../src/render.js';
@@ -29,6 +30,15 @@ describe('report export (FR 13.5)', () => {
     const { text } = await extractText(pdf, { mergePages: true });
     expect(text).toContain('Utilization report');
     expect(text).toContain('42.3');
+  });
+
+  it('opens each font file once, however long the report', async () => {
+    const open = vi.spyOn(fs, 'readFileSync');
+    await toPdf(toDoc('utilization', usage(40), from, to));
+    const fonts = open.mock.calls.filter(([f]) => String(f).endsWith('.woff')).length;
+    open.mockRestore();
+    expect(fonts).toBeGreaterThan(0);
+    expect(fonts).toBeLessThanOrEqual(4);
   });
 
   it('continues a long table on new pages and repeats its header', async () => {
