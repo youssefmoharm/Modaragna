@@ -14,3 +14,5 @@ tsconfig.tsbuildinfo
 next-env.d.ts
 frontend/AGENTS.md
 /backup/
+# Camera addresses with their passwords, and counter keys.
+/counter/

@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "cd .. && pnpm install --frozen-lockfile",
+  "installCommand": "cd .. && pnpm install --frozen-lockfile --filter '!@modaragna/people-counter'",
   "buildCommand": "cd .. && pnpm --filter @modaragna/contracts --filter @modaragna/service-kit run build && pnpm --filter @modaragna/web run build:demo"
 }
