@@ -41,7 +41,7 @@ export function IncidentList({ items, canManage, openId }: { items: Incident[]; 
                   <td>
                     <SeverityTag severity={i.severity} />
                   </td>
-                  <td>{t.person(i.person)}</td>
+                  <td>{i.reason === 'unknown_card' ? m.live.unknownCard : t.person(i.person)}</td>
                   <td>{t.labName(i.buildingCode, i.spaceName, i.spaceNameAr)}</td>
                   <td>
                     <span className={ui.cellMain}>{t.rule(i.reason)}</span>
@@ -52,7 +52,7 @@ export function IncidentList({ items, canManage, openId }: { items: Incident[]; 
                     <IncidentStatusTag status={i.status} />
                   </td>
                   <td>
-                    <Button size="small" onClick={() => setOpen(i.id)} aria-label={`${m.labs.openIncident}: ${t.person(i.person)}`}>
+                    <Button size="small" onClick={() => setOpen(i.id)} aria-label={`${m.labs.openIncident}: ${(i.reason === 'unknown_card' ? m.live.unknownCard : t.person(i.person))}`}>
                       {m.labs.openIncident}
                     </Button>
                   </td>
@@ -102,8 +102,8 @@ function IncidentDetail({ id, canManage, onClose }: { id: string; canManage: boo
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={i ? fill(m.labs.incidentTitle, { person: t.person(i.person), lab: t.labName(i.buildingCode, i.spaceName, i.spaceNameAr) }) : m.labs.incident}
-      description={m.labs.simulatedBanner}
+      title={i ? fill(m.labs.incidentTitle, { person: (i.reason === 'unknown_card' ? m.live.unknownCard : t.person(i.person)), lab: t.labName(i.buildingCode, i.spaceName, i.spaceNameAr) }) : m.labs.incident}
+      description={data?.attempts.every((a) => a.source === 'door_reader') ? undefined : m.labs.simulatedBanner}
       wide
     >
       <div className={s.stack}>

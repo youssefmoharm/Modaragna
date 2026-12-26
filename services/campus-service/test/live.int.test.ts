@@ -10,6 +10,8 @@ describe.skipIf(!hasDb)('Campus in a live installation', () => {
   let ctx: Awaited<ReturnType<typeof import('../src/main.js').buildApp>>;
   let peers: Awaited<ReturnType<typeof fakePeers>>;
   const t: Record<string, string> = {};
+  const holder = (role: string, over = {}) => ({ id: crypto.randomUUID(), fullName: `The ${role}`, email: `${role}@test.edu`, role, active: true, departmentId: CS, ...over });
+  const holders: Record<string, ReturnType<typeof holder>> = { AAAA1111: holder('instructor'), BBBB2222: holder('teaching_assistant'), CCCC3333: holder('instructor', { active: false }) };
   const post = (who: string, url: string, payload: object) => ctx.app.inject({ method: 'POST', url, headers: { authorization: `Bearer ${t[who]}` }, payload });
   const verify = async (key: string) =>
     (await ctx.app.inject({
@@ -19,8 +21,10 @@ describe.skipIf(!hasDb)('Campus in a live installation', () => {
 
   beforeAll(async () => {
     const keys = await testKeys();
-    peers = await fakePeers(keys.jwk as Record<string, unknown>, { '/internal/departments': { items: [{ id: CS, code: 'CS' }] }, '/internal/audit': { ok: true } });
-    process.env.USER_SERVICE_URL = peers.url;
+    peers = await fakePeers(keys.jwk as Record<string, unknown>, { '/internal/departments': { items: [{ id: CS, code: 'CS' }] }, '/internal/audit': { ok: true }, '/internal/notify': { ok: true },
+      '/internal/users/by-card': (_: string, body: unknown) => ({ user: holders[(body as { card: string }).card] ?? null }),
+    });
+    for (const name of ['USER', 'NOTIFICATION']) process.env[`${name}_SERVICE_URL`] = peers.url;
     process.env.SIMULATE_EXTERNALS = 'false';
     for (const [who, role] of [['admin', 'administrator'], ['it', 'it_administrator'], ['teacher', 'instructor']] as const) t[who] = await keys.sign(crypto.randomUUID(), role);
     ctx = await (await import('../src/main.js')).buildApp();
@@ -90,5 +94,46 @@ describe.skipIf(!hasDb)('Campus in a live installation', () => {
     expect((await post('teacher', '/lab-access/attempts', { spaceId: lab })).json().error.code).toBe('simulation_off');
     expect((await post('it', '/lab-access/simulate', { spaceId: lab, userId: crypto.randomUUID() })).json().error.code).toBe('simulation_off');
     expect((await ctx.sql`select count(*)::int as n from lab_access_attempts`)[0]!.n).toBe(0);
+  });
+
+  it('opens a door for the right card, refuses the others, and logs both as physical', async () => {
+    const lab = String((await ctx.sql`select id from spaces where name = 'Lab 1'`)[0]!.id);
+    await ctx.sql`update spaces set access_days = '{sat,sun,mon,tue,wed,thu,fri}', access_open_min = 0, access_close_min = 1440 where id = ${lab}`;
+    expect((await post('admin', '/lab-access/readers', { spaceId: lab, label: 'Main door' })).statusCode).toBe(403);
+    const made = (await post('it', '/lab-access/readers', { spaceId: lab, label: 'Main door' })).json();
+    const swipe = (card: unknown, key: string) => ctx.app.inject({ method: 'POST', url: '/lab-access/door', headers: { authorization: `Bearer ${key}` }, payload: { card } });
+
+    // The same card however the reader writes it.
+    expect((await swipe('aa:aa:11:11', made.key)).json()).toEqual({ open: true, reason: 'department' });
+    expect((await swipe('BBBB2222', made.key)).json()).toEqual({ open: false, reason: 'ta_needs_grant' });
+    expect((await swipe('CCCC3333', made.key)).json()).toEqual({ open: false, reason: 'inactive_account' });
+    for (let i = 0; i < 3; i++) expect((await swipe('DDDD4444', made.key)).json()).toEqual({ open: false, reason: 'unknown_card' });
+    expect((await swipe('!', made.key)).statusCode).toBe(400);
+    expect((await swipe('AAAA1111', `${made.key}x`)).statusCode).toBe(401);
+    expect((await swipe('AAAA1111', t.it!)).statusCode).toBe(401);
+
+    const log = await ctx.sql`select decision, source, verified_physical, entry_recorded, actor_id, reader_id from lab_access_attempts order by id`;
+    expect(log).toHaveLength(6);
+    expect(log[0]).toEqual({ decision: 'allowed', source: 'door_reader', verifiedPhysical: true, entryRecorded: true, actorId: null, readerId: made.reader.id });
+    // Repeats of the unknown card are one incident, raised to high.
+    expect(await ctx.sql`select severity, attempt_count from lab_incidents where user_id is null`).toEqual([{ severity: 'high', attemptCount: 3 }]);
+    const alerts = peers.calls.filter((c) => c.path === '/internal/notify').map((c) => (c.body as { bodyKey: string }).bodyKey);
+    expect(alerts).toContain('lab_door_alert.body.unknown_card');
+    expect(alerts.every((k) => k.startsWith('lab_door_alert.'))).toBe(true);
+    const list = await ctx.app.inject({ method: 'GET', url: '/lab-access/readers', headers: { authorization: `Bearer ${t.it}` } });
+    expect(list.body).not.toMatch(/mdr_|keyHash/);
+    expect(list.json().items[0].lastSeenAt).not.toBeNull();
+
+    const second = (await post('it', `/lab-access/readers/${made.reader.id}/key`, {})).json().key as string;
+    expect((await swipe('AAAA1111', made.key)).statusCode).toBe(401);
+    expect((await swipe('AAAA1111', second)).statusCode).toBe(200);
+    await ctx.app.inject({ method: 'DELETE', url: `/lab-access/readers/${made.reader.id}`, headers: { authorization: `Bearer ${t.it}` } });
+    expect((await swipe('AAAA1111', second)).statusCode).toBe(401);
+  });
+
+  it('keeps physical entries impossible to fake in the database', async () => {
+    const lab = String((await ctx.sql`select id from spaces where name = 'Lab 1'`)[0]!.id);
+    await expect(ctx.sql`insert into lab_access_attempts (space_id, user_id, decision, reason, rule, source, verified_physical, actor_id)
+      values (${lab}, ${crypto.randomUUID()}, 'allowed', 'x', 'department', 'it_simulator', true, ${crypto.randomUUID()})`).rejects.toThrow(/lab_attempts_physical/);
   });
 });

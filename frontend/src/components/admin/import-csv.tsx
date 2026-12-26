@@ -11,7 +11,7 @@ import { Button, Field, Input, Notice, ui } from '@/components/ui';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { useSubmit } from '@/components/ui/use-submit';
 
-const ENDPOINT: Record<ImportKind, string> = { people: '/users/imports/people', enrolments: '/users/imports/enrolments', rooms: '/campus/imports/rooms' };
+const ENDPOINT: Record<ImportKind, string> = { people: '/users/imports/people', enrolments: '/users/imports/enrolments', rooms: '/campus/imports/rooms', timetable: '/timetable/imports/timetable' };
 /** Counts that mean the import would change something. */
 const CHANGES = ['create', 'update', 'newBuildings', 'newCourses', 'enrol', 'remove', 'instructors'];
 const SHOWN_ERRORS = 100;
@@ -126,7 +126,7 @@ export function ImportCsv({ kind }: { kind: ImportKind }) {
                   {t.template}
                 </Button>
               </div>
-              {kind !== 'rooms' ? (
+              {kind === 'people' || kind === 'enrolments' ? (
                 <div>
                   <label className={ui.checkbox}>
                     <input type="checkbox" checked={option} onChange={(e) => setOption(e.target.checked)} />

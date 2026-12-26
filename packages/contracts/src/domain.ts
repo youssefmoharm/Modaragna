@@ -22,12 +22,23 @@ export const resetRequest = z.object({ email: universityEmail });
 export const resetConfirm = z.object({ token: z.string().min(20).max(200), password: passwordSchema });
 export const changePasswordRequest = z.object({ currentPassword: z.string().min(1), newPassword: passwordSchema });
 
+/**
+ * An access card number as readers and spreadsheets write it: letters and digits, in any case, with
+ * spaces, colons or dashes between them. Stored one way, so "04:a2:1b:9c" and "04A21B9C" are the same card.
+ */
+export const cardNumber = z
+  .string()
+  .max(64)
+  .transform((v) => v.replace(/[\s:-]/g, '').toUpperCase())
+  .pipe(z.string().regex(/^[0-9A-Z]{4,32}$/, 'invalid_card_number'));
+
 export const createUserRequest = z.object({
   email: universityEmail,
   fullName: z.string().trim().min(2).max(120),
   fullNameAr: z.string().trim().max(120).optional().nullable(),
   role: roleSchema,
   studentNumber: z.string().trim().max(32).optional().nullable(),
+  cardNumber: cardNumber.optional().nullable(),
   departmentId: z.uuid().optional().nullable(),
 });
 export const updateUserRequest = createUserRequest.partial().extend({ active: z.boolean().optional() });

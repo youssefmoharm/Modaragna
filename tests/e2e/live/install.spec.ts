@@ -76,12 +76,12 @@ test('imports rooms, people and courses, and skips the bad rows', async ({ page 
 
   await page.goto('/users');
   await importFile(page, 'Import people', csv('people.csv', [
-    'email,full_name,full_name_ar,role,student_number,department',
-    'dr.hoda@campus.test,Hoda Kamal,هدى كمال,instructor,,CS',
-    'omar@campus.test,Omar Adel,عمر عادل,student,20260001,CS',
-    'sara@campus.test,Sara Nabil,سارة نبيل,student,20260002,CS',
-    'it@campus.test,Nour Said,نور سعيد,it administrator,,',
-    'broken,No Email,,student,,',
+    'email,full_name,full_name_ar,role,student_number,department,card_number',
+    'dr.hoda@campus.test,Hoda Kamal,هدى كمال,instructor,,CS,04:A2:1B:9C',
+    'omar@campus.test,Omar Adel,عمر عادل,student,20260001,CS,',
+    'sara@campus.test,Sara Nabil,سارة نبيل,student,20260002,CS,',
+    'it@campus.test,Nour Said,نور سعيد,it administrator,,,',
+    'broken,No Email,,student,,,',
   ].join('\n')), [/^New 4$/, /Line 6.*broken.*Not a valid email/]);
 
   await page.goto('/courses');
@@ -91,19 +91,20 @@ test('imports rooms, people and courses, and skips the bad rows', async ({ page 
     'CS101,Programming,Spring 2027,20260002,',
   ].join('\n')), [/^New courses 1$/, /^Students added 2$/, /^Instructors assigned 1$/]);
   await expect(page.getByRole('row', { name: /CS101.*Hoda Kamal/ })).toBeVisible();
+
+  await page.goto('/timetable');
+  await importFile(page, 'Import timetable', csv('timetable.csv', [
+    'course_code,building_code,room,day,start_time,end_time',
+    'CS101,ENG,Hall 101,Monday,10:00,11:30',
+    'CS101,ENG,Lab 201,Mon,11:00,12:00',
+  ].join('\n')), [/^New 1$/, /Line 3.*already has a class/]);
+  await expect(page.getByText('CS101').first()).toBeVisible();
 });
 
 test('an instructor signs in from the welcome email, takes attendance, and a student checks in', async ({ page, browser }) => {
   const admin = await browser.newContext({ ignoreHTTPSErrors: true });
   const a = await admin.newPage();
   await signIn(a, 'admin@campus.test');
-  const courses = (await (await a.request.get('/api/users/courses')).json()).items;
-  const rooms = (await (await a.request.get('/api/campus/spaces')).json()).items;
-  const teacher = (await (await a.request.get('/api/users/users?role=instructor')).json()).items[0];
-  const made = await a.request.post('/api/timetable/sessions', {
-    data: { courseId: courses[0].id, instructorId: teacher.id, roomId: rooms.find((r: { name: string }) => r.name === 'Hall 101').id, weekday: 'mon', startTime: '10:00', endTime: '11:30' },
-  });
-  expect(made.ok()).toBeTruthy();
   await a.goto('/dashboard');
   await expect(a.getByRole('heading', { name: 'Campus operations' })).toBeVisible();
   await expect(a.getByRole('heading', { name: 'Set up your campus' })).toHaveCount(0); // every step now has data
@@ -133,7 +134,7 @@ test('an instructor signs in from the welcome email, takes attendance, and a stu
 
   // Lab rules are shown, but there is nothing that pretends to open a door.
   await page.goto('/lab-access');
-  await expect(page.getByText('No door readers are connected.').first()).toBeVisible();
+  await expect(page.getByText('Lab 201').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Simulate entry' })).toHaveCount(0);
 });
 
@@ -157,4 +158,33 @@ test('IT connects a people counter and its number appears; without it there is n
   expect((await device.post('/api/occupancy/counters/report', { headers: { authorization: `Bearer ${key}` }, data: { people: 37 } })).status()).toBe(200);
   await device.dispose();
   await expect.poll(async () => (await area()).count, { timeout: 75_000, intervals: [3000] }).toBe(37);
+});
+
+test('IT connects a door reader, and a card opens the door or raises an incident', async ({ page, playwright }) => {
+  await signIn(page, 'it@campus.test');
+  await page.goto('/lab-access');
+  await expect(page.getByText('No door readers are connected.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add a reader' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Laboratory').selectOption({ label: 'ENG · Lab 201' });
+  await dialog.getByLabel('Door', { exact: true }).fill('Main door');
+  await dialog.getByRole('button', { name: 'Add a reader' }).click();
+  const key = await dialog.locator('#dr-key').inputValue();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('row', { name: /Main door.*No card yet/ })).toBeVisible();
+
+  const reader = await playwright.request.newContext({ baseURL: process.env.BASE_URL ?? 'https://localhost', ignoreHTTPSErrors: true });
+  const swipe = async (card: string, bearer = key) => reader.post('/api/campus/lab-access/door', { headers: { authorization: `Bearer ${bearer}` }, data: { card } });
+  expect((await swipe('04A21B9C', 'mdr_wrong')).status()).toBe(401);
+  // The instructor's own card; whether it opens depends only on the laboratory's opening hours at this moment.
+  const known = await (await swipe('04a21b9c')).json();
+  expect([{ open: true, reason: 'unrestricted' }, { open: false, reason: 'outside_hours' }]).toContainEqual(known);
+  expect(await (await swipe('FFFFFFFF')).json()).toEqual({ open: false, reason: 'unknown_card' });
+  await reader.dispose();
+
+  await page.goto('/lab-access?view=log');
+  await expect(page.getByRole('row', { name: /Hoda Kamal.*Door reader/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Unknown card.*Refused.*Door reader/ })).toBeVisible();
+  await page.goto('/incidents');
+  await expect(page.getByRole('row', { name: /Unknown card/ })).toBeVisible();
 });

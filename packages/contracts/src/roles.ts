@@ -51,6 +51,7 @@ export const PERMISSIONS = {
   'labaccess.policy': ['administrator'],
   'labaccess.read': ['administrator', 'it_administrator'],
   'labaccess.simulate': ['it_administrator'],
+  'labaccess.readers': ['it_administrator'],
   'incidents.read': ['administrator', 'it_administrator'],
   'incidents.manage': ['it_administrator'],
   'attendance.submit': ['student'],

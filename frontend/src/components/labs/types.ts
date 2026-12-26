@@ -1,7 +1,7 @@
 export type Weekday = 'sat' | 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri';
 export type Rule =
   | 'grant' | 'department' | 'unrestricted' | 'inactive_account' | 'lab_unavailable'
-  | 'outside_hours' | 'ta_needs_grant' | 'other_department' | 'role_not_permitted';
+  | 'outside_hours' | 'ta_needs_grant' | 'other_department' | 'role_not_permitted' | 'unknown_card';
 type Person = { fullName: string; fullNameAr: string | null } | null;
 
 export type Lab = {
@@ -40,12 +40,12 @@ export type Grant = {
 export type Attempt = {
   id: number;
   spaceId: string;
-  userId: string;
-  userRole: string;
+  userId: string | null;
+  userRole: string | null;
   attemptedAt: string;
   decision: 'allowed' | 'denied';
   rule: Rule;
-  source: 'self_service_simulated' | 'it_simulator';
+  source: 'self_service_simulated' | 'it_simulator' | 'door_reader';
   incidentId: string | null;
   spaceName: string;
   spaceNameAr: string | null;
@@ -78,5 +78,7 @@ export type IncidentNote = {
   createdAt: string;
   author: Person;
 };
+
+export type DoorReader = { id: string; spaceId: string; label: string; lastSeenAt: string | null; spaceName: string; spaceNameAr: string | null; buildingCode: string };
 
 export type PersonOption = { id: string; fullName: string; fullNameAr: string | null; role: string };

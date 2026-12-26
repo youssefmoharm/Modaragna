@@ -4,6 +4,7 @@ import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import type { Course, TimetableSession } from '@/lib/types';
+import { ImportCsv } from '@/components/admin/import-csv';
 import { Empty, PageHeader, Panel } from '@/components/ui';
 import { WeekGrid } from '@/components/timetable/week-grid';
 import { TimetableEditor, type Room } from '@/components/timetable/editor';
@@ -23,7 +24,7 @@ export default async function TimetablePage() {
     const rooms = spaces.items.filter((r) => r.kind !== 'shared_area').sort((a, b) => `${a.buildingCode}${a.name}`.localeCompare(`${b.buildingCode}${b.name}`));
     return (
       <>
-        <PageHeader title={m.timetable.title} lead={m.timetable.leadAdmin} />
+        <PageHeader title={m.timetable.title} lead={m.timetable.leadAdmin} actions={<ImportCsv kind="timetable" />} />
         <TimetableEditor sessions={items} courses={courses.items} rooms={rooms} />
       </>
     );

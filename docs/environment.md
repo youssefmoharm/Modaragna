@@ -72,6 +72,8 @@ output as such. See [`ai/README.md`](../ai/README.md).
 | `OPENAI_API_KEY` | empty | Turns on hosted Whisper transcription (files up to 25 MB). |
 | `ASR_URL` | empty | A self-hosted, OpenAI-compatible transcription endpoint (for example a Whisper server). Takes priority over the hosted API and has no size limit. |
 | `ASR_MODEL` | `whisper-1` | Model name sent to the transcription endpoint. |
+| `ASR_API_KEY` | empty | Key for the endpoint in `ASR_URL`, if it needs one. `OPENAI_API_KEY` is never sent there. |
+| `ASR_TIMEOUT_MINUTES` | `14` | How long to wait for one transcript. `setup-env.mjs --speech` sets 360. |
 
 ## Forecasts
 
@@ -93,6 +95,8 @@ These are read by `docker-compose.yml`, not by the services.
 | Variable | Default | What it does |
 |---|---|---|
 | `COMPOSE_FILE` | `docker-compose.yml` | A live installation uses `docker-compose.yml:docker-compose.live.yml`. |
+| `COMPOSE_PROFILES` | empty | `speech` also runs speech-to-text on this server (live only). |
+| `SPEECH_MODEL`, `SPEECH_THREADS` | `small`, all cores | The speech model, and how many processor cores it uses. |
 | `BACKUP_HOUR_UTC`, `BACKUP_KEEP_DAYS` | `1`, `14` | Live only: when the nightly backup runs, and how many days are kept. |
 | `ENV_FILE` | `.env` | Which env file the containers load. |
 | `GATEWAY_PORT` | `8080` | Host port of the Caddy gateway (HTTP). |

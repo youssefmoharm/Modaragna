@@ -38,7 +38,7 @@ administrator), each with its own home screen and menu, in English or Arabic wit
 - **Room requests.** Teaching staff ask for a room and see which ones fit. Each request gets an explained
   priority score, an administrator decides, and the database refuses double bookings.
 - **Lab access and maintenance.** Rules by role, department and hours, temporary grants, incidents for IT, and
-  fault reports from report to repair. Entry attempts are simulated: no door hardware is connected.
+  fault reports from report to repair. Card readers at the doors can ask whether to open; the demo simulates them.
 - **Operations.** A filterable dashboard, 7-day room forecasts, unusual-pattern checks with their rules shown,
   and an assistant that answers a fixed set of questions from the records.
 - **Timetable, reports and administration.** Room and instructor clash checks, "what if" simulations,
@@ -145,7 +145,7 @@ Diagrams are in [`diagrams/`](diagrams/), requirements and Scrum documents in [`
 
 ## Quality
 
-- **191 unit and integration tests** across 16 packages, run against a real database.
+- **200 unit and integration tests** across 16 packages, run against a real database.
 - **53 browser tests**: sign-in for every role, QR attendance, account management, a phone layout, and a
   WCAG 2.1 AA scan of every role's screens in English and Arabic.
 - Requirement-by-requirement coverage, and how each was verified, is in

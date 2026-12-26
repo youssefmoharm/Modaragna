@@ -36,6 +36,7 @@ export function UserCreate({ departments }: { departments: Department[] }) {
               fullNameAr: String(fd.get('fullNameAr') || '') || null,
               role,
               studentNumber: role === 'student' ? String(fd.get('studentNumber') || '') || null : null,
+              cardNumber: String(fd.get('cardNumber') || '').trim() || null,
               departmentId: String(fd.get('departmentId') || '') || null,
             };
             const r = await run(() => api<{ user: { id: string } }>('/users/users', { method: 'POST', body }));
@@ -69,6 +70,9 @@ export function UserCreate({ departments }: { departments: Department[] }) {
               </Field>
             ) : null}
           </div>
+          <Field label={m.users.cardNumber} htmlFor="u-card" optional={m.users.optional} hint={m.users.cardHint}>
+            <Input id="u-card" name="cardNumber" maxLength={64} dir="ltr" autoComplete="off" />
+          </Field>
           <Field label={m.users.department} htmlFor="u-dept" optional={m.users.optional}>
             <Select id="u-dept" name="departmentId" defaultValue="">
               <option value="">{m.users.noDepartment}</option>
