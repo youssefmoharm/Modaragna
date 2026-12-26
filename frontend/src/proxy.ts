@@ -4,10 +4,42 @@ import { serviceUrl } from '@modaragna/contracts';
 const PUBLIC = ['/login', '/reset-password'];
 
 /**
+ * What a page may load. Scripts run only from this site or with the page's one-time code (Next.js adds it to its
+ * own inline scripts), so text that someone typed can never run as a script. Styles are looser, because React
+ * writes style attributes.
+ */
+function contentPolicy(nonce: string) {
+  const dev = process.env.NODE_ENV === 'development';
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}'${dev ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    `connect-src 'self'${dev ? ' ws:' : ''}`,
+    "media-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+export async function proxy(req: NextRequest) {
+  const policy = contentPolicy(crypto.randomUUID().replaceAll('-', ''));
+  // Next.js reads the code from the request header while it renders the page.
+  const headers = new Headers(req.headers);
+  headers.set('content-security-policy', policy);
+  const res = await route(req, headers);
+  res.headers.set('content-security-policy', policy);
+  return res;
+}
+
+/**
  * Runs before every page. A missing access cookie with a valid refresh cookie is
  * renewed here (navigating counts as activity); otherwise the person signs in.
  */
-export async function proxy(req: NextRequest) {
+async function route(req: NextRequest, headers: Headers): Promise<NextResponse> {
   const { pathname, search } = req.nextUrl;
   const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const access = req.cookies.get('mod_at')?.value;
@@ -15,7 +47,7 @@ export async function proxy(req: NextRequest) {
 
   if (access) {
     if (pathname === '/login') return NextResponse.redirect(new URL('/', req.url));
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers } });
   }
 
   if (refresh) {
@@ -25,14 +57,13 @@ export async function proxy(req: NextRequest) {
     }).catch(() => null);
     if (res?.ok) {
       const { accessToken } = (await res.json()) as { accessToken: string };
-      const headers = new Headers(req.headers);
       headers.set('cookie', `${req.headers.get('cookie') ?? ''}; mod_at=${accessToken}`);
       const next = pathname === '/login' ? NextResponse.redirect(new URL('/', req.url)) : NextResponse.next({ request: { headers } });
       for (const c of res.headers.getSetCookie()) next.headers.append('set-cookie', c);
       return next;
     }
     if (isPublic) {
-      const out = NextResponse.next();
+      const out = NextResponse.next({ request: { headers } });
       out.cookies.delete('mod_rt');
       return out;
     }
@@ -41,7 +72,7 @@ export async function proxy(req: NextRequest) {
     return out;
   }
 
-  if (isPublic) return NextResponse.next();
+  if (isPublic) return NextResponse.next({ request: { headers } });
   const target = pathname === '/' ? '/login' : `/login?next=${encodeURIComponent(pathname + search)}`;
   return NextResponse.redirect(new URL(target, req.url));
 }

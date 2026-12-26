@@ -57,7 +57,7 @@ export function ImportCsv({ kind }: { kind: ImportKind }) {
         {t[kind]}
       </Button>
       <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)} title={t[`${kind}Title`]} description={t[`${kind}Lead`]} wide>
-        <form className={ui.formGrid} onSubmit={(e) => { e.preventDefault(); void send(!!result); }}>
+        <form method="post" className={ui.formGrid} onSubmit={(e) => { e.preventDefault(); void send(!!result); }}>
           {flash ? <Notice tone={flash.tone} live>{flash.text}</Notice> : null}
           {result ? (
             <>

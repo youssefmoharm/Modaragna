@@ -42,7 +42,7 @@ export function Simulator({ labs, people }: { labs: Lab[]; people: PersonOption[
   };
   return (
     <div className={s.stack}>
-      <form className={`${s.form} ${s.simForm}`} onSubmit={submit}>
+      <form method="post" className={`${s.form} ${s.simForm}`} onSubmit={submit}>
         <Field label={m.labs.person} htmlFor="sim-person">
           <Select id="sim-person" required value={form.userId} onChange={set('userId')}>
             <option value="">{m.labs.choosePerson}</option>

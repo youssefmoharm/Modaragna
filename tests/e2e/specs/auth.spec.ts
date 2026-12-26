@@ -69,3 +69,30 @@ test('what is typed or filled in before the page is ready still counts', async (
   await page.getByRole('button', { name: 'Sign in' }).click({ timeout: 10_000 });
   await expect(page).not.toHaveURL(/\/login/);
 });
+
+test('a password never ends up in the page address, even when the page scripts do not load', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/login');
+  await page.getByLabel('Password', { exact: true }).fill('secret-in-the-form');
+  await page.getByLabel('Password', { exact: true }).press('Enter');
+  await page.waitForLoadState();
+  expect(page.url()).not.toContain('secret-in-the-form');
+  await expect(page.locator('form')).toHaveAttribute('method', 'post');
+  await context.close();
+});
+
+test('only the scripts of this site can run on a page', async ({ page }) => {
+  const policy = async () => (await page.goto('/login'))!.headers()['content-security-policy']!;
+  const [first, second] = [await policy(), await policy()];
+  const code = (p: string) => /script-src 'self' 'nonce-([0-9a-f]{32})'(;|$)/.exec(p)?.[1];
+  expect(code(first)).toBeTruthy();
+  expect(code(second)).not.toBe(code(first));
+  const ran = await page.evaluate(() => {
+    const s = document.createElement('script');
+    s.textContent = 'window.injected = true';
+    document.body.append(s);
+    return 'injected' in window;
+  });
+  expect(ran).toBe(false);
+});

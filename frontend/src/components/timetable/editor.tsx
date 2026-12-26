@@ -195,6 +195,7 @@ export function TimetableEditor({ sessions, courses, rooms }: { sessions: Timeta
       <Dialog open={!!draft && !confirmDelete} onOpenChange={(o) => !o && setDraft(null)} title={draft?.id ? m.timetable.editTitle : m.timetable.addTitle}>
         {draft ? (
           <form
+            method="post"
             className={ui.formGrid}
             onSubmit={(e) => {
               e.preventDefault();

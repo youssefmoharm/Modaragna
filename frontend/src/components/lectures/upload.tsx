@@ -97,7 +97,7 @@ export function UploadButton({ courses, needsTranscript }: { courses: { id: stri
             </DialogActions>
           </>
         ) : (
-          <form className={ui.formGrid} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <form method="post" className={ui.formGrid} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
             {error ? <Notice tone="bad" live>{error}</Notice> : null}
             <Field label={m.recordings.course} htmlFor="u-course">
               <Select id="u-course" value={courseId} onChange={(e) => setCourseId(e.target.value)} required>

@@ -285,6 +285,7 @@ export function Roster({ initial }: { initial: RosterData }) {
       <Dialog open={!!fix} onOpenChange={(o) => !o && setFix(null)} title={fix ? fill(m.teaching.correctionTitle, { name: pick(locale, fix.student.fullName, fix.student.fullNameAr) }) : ''}>
         {fix ? (
           <form
+            method="post"
             className={ui.formGrid}
             onSubmit={(e) => {
               e.preventDefault();
