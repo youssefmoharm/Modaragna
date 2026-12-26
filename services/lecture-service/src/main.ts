@@ -118,17 +118,23 @@ export async function buildApp() {
       throw err;
     }
     if (!saved) throw badRequest('file_missing', 'Choose a recording or slides to upload.');
-    const meta = ctx.parse(
-      z.object({
+    const discard = () => rm(path.join(dir, saved!.key), { force: true });
+    const checked = z
+      .object({
         courseId: z.uuid(),
         title: z.string().trim().min(2).max(160),
         lectureDate: z.iso.date(),
         transcript: z.string().trim().max(1_000_000).optional(),
-      }),
-      fields,
-    );
+      })
+      .safeParse(fields);
+    // Fields may come after the file, so they are checked again here; a refused upload leaves no file behind.
+    if (!checked.success) {
+      await discard();
+      throw badRequest('validation_failed', 'Some fields are not valid.', checked.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+    }
+    const meta = checked.data;
     if (saved.format !== 'pdf' && !simulateExternals() && !transcriptionConfigured() && (meta.transcript ?? '').length <= 40) {
-      await rm(path.join(dir, saved.key), { force: true });
+      await discard();
       throw badRequest('transcript_required', 'Speech-to-text is not set up here. Paste the transcript with the recording.');
     }
     const [row] = await sql`

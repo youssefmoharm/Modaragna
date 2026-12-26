@@ -28,6 +28,7 @@ describe('retrieval', () => {
     expect(defines(['snowflake', 'schema'], 'Snowflake schema: a refinement of the star schema.')).toBe(true);
     expect(defines(['مستودع', 'بيان'], 'مستودع البيانات هو مخزن منفصل.')).toBe(true);
     expect(defines(['data', 'warehouse'], 'We load the data warehouse nightly.')).toBe(false);
+    expect(defines(['data', 'warehouse'], 'The data warehouse is used by every department.')).toBe(false);
     expect(defines(['data', 'warehouse'], 'The time horizon for the data warehouse is long.')).toBe(false);
   });
   it('extracts the most relevant sentences', () => {

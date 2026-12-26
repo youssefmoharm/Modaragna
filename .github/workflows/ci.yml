@@ -46,7 +46,8 @@ jobs:
       - name: Create the test database
         run: sh scripts/test-db.sh
       - run: pnpm typecheck
-      - run: pnpm test
+      - name: Tests, with at least 70% of every service covered
+        run: pnpm test:coverage
 
   e2e:
     name: End-to-end (Docker Compose stack)
