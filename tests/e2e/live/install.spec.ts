@@ -132,6 +132,18 @@ test('an instructor signs in from the welcome email, takes attendance, and a stu
   const roster = await (await page.request.get(`/api/attendance/occurrences/${occurrence.id}`)).json();
   expect(roster).toMatchObject({ enrolled: 2, present: 1 });
 
+  // A recording is saved, and its transcript becomes minutes to review.
+  await page.goto('/lectures');
+  await page.getByRole('button', { name: 'Upload a recording' }).first().click();
+  const upload = page.getByRole('dialog');
+  await upload.getByLabel('Course').selectOption({ label: 'CS101 · Programming' });
+  await upload.getByLabel('Lecture title').fill('Loops');
+  await upload.getByLabel('Recording file').setInputFiles({ name: 'loops.wav', mimeType: 'audio/wav', buffer: Buffer.concat([Buffer.from('RIFF\0\0\0\0WAVEfmt '), Buffer.alloc(4000)]) });
+  await upload.getByLabel('Transcript').fill('Today we study loops. A for loop repeats a block of code a fixed number of times. A while loop repeats until its condition is false.');
+  await upload.getByRole('button', { name: 'Upload a recording' }).click();
+  const recordings = async () => (await (await page.request.get('/api/lectures/recordings')).json()).items;
+  await expect.poll(async () => (await recordings())[0]?.status, { timeout: 60_000, intervals: [2000] }).toBe('ready');
+
   // Lab rules are shown, but there is nothing that pretends to open a door.
   await page.goto('/lab-access');
   await expect(page.getByText('Lab 201').first()).toBeVisible();

@@ -43,7 +43,7 @@ inventing data for it.
 
 ## Testing gaps
 
-- The upload → transcription → minutes flow was checked in development but not yet inside Docker.
+- The live installation test uploads a recording with a transcript; transcription itself is not part of the automated tests.
 - The twin service has no automated tests of its own; its status rules are tested in the shared contracts.
 - Timetable clash checks, energy screens and report exports were checked by hand only.
 - Coverage thresholds (70%) are configured per service but not yet enforced in CI.
