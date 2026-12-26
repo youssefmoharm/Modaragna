@@ -14,7 +14,7 @@ import { useSubmit } from '@/components/ui/use-submit';
 
 type Space = { id: string; name: string; nameAr: string | null; kind: 'classroom' | 'laboratory' | 'shared_area'; buildingCode: string };
 
-export function RegisterCamera({ spaces }: { spaces: Space[] }) {
+export function RegisterCamera({ spaces, live = false }: { spaces: Space[]; live?: boolean }) {
   const { m, locale } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -29,7 +29,7 @@ export function RegisterCamera({ spaces }: { spaces: Space[] }) {
         <Plus size={16} aria-hidden />
         {m.cameras.add}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen} title={m.cameras.addTitle} description={m.cameras.purposeHint}>
+      <Dialog open={open} onOpenChange={setOpen} title={m.cameras.addTitle} description={live ? (spaces.length ? m.live.countersLead : m.live.noSharedAreas) : m.cameras.purposeHint}>
         <form
           className={ui.formGrid}
           onSubmit={async (e) => {
@@ -61,12 +61,14 @@ export function RegisterCamera({ spaces }: { spaces: Space[] }) {
               <Input id="c-purpose" value={m.cameras[`purpose_${purpose}`]} readOnly aria-readonly />
             </Field>
           </div>
-          <Field label={m.cameras.streamUrl} htmlFor="c-url" optional={m.users.optional}>
-            <Input id="c-url" name="streamUrl" maxLength={300} dir="ltr" placeholder="rtsp://" />
-          </Field>
+          {live ? null : (
+            <Field label={m.cameras.streamUrl} htmlFor="c-url" optional={m.users.optional}>
+              <Input id="c-url" name="streamUrl" maxLength={300} dir="ltr" placeholder="rtsp://" />
+            </Field>
+          )}
           <DialogActions>
             <Button onClick={() => setOpen(false)}>{m.common.cancel}</Button>
-            <Button type="submit" variant="primary" busy={busy}>{m.cameras.add}</Button>
+            <Button type="submit" variant="primary" busy={busy} disabled={!space}>{m.cameras.add}</Button>
           </DialogActions>
         </form>
       </Dialog>

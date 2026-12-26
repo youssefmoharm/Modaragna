@@ -1,14 +1,17 @@
 import path from 'node:path';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { buildingInput, cameraInput, equipmentInput, spaceEquipmentInput, spaceInput } from '@modaragna/contracts';
+import { buildingInput, cameraInput, equipmentInput, spaceEquipmentInput, simulateExternals, spaceInput } from '@modaragna/contracts';
 import { badRequest, conflict, createService, HttpError, loadConfig, notFound, start, type ServiceContext, type Sql } from '@modaragna/service-kit';
 
+import { campusImportRoutes } from './imports.js';
 import { labAccessRoutes } from './lab-access.js';
 import { maintenanceRoutes } from './maintenance.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const simulate = () => process.env.SIMULATE_EXTERNALS !== 'false';
+const simulate = simulateExternals;
+const keyHash = (key: string) => createHash('sha256').update(key).digest('hex');
 
 export async function buildApp() {
   const config = loadConfig(4002);
@@ -201,7 +204,7 @@ export async function buildApp() {
       throw conflict('space_has_maintenance_history', 'This room has maintenance records, which are kept. Mark it unavailable instead.', { tickets: tickets!.n });
     const cams = await sql`select id from cameras where space_id = ${id}`;
     await sql`delete from spaces where id = ${id}`;
-    for (const c of cams) await call('externals', `/internal/cameras/${c.id}`, { method: 'DELETE' }).catch(() => {});
+    if (simulate()) for (const c of cams) await call('externals', `/internal/cameras/${c.id}`, { method: 'DELETE' }).catch(() => {});
     await audit(req, 'space_deleted', { id, name: s.name, hadHistory: hasHistory });
     return { ok: true };
   });
@@ -260,7 +263,7 @@ export async function buildApp() {
   const camGuard = { preHandler: ctx.requirePermission('cameras.manage') };
   app.get('/cameras', camGuard, async () => {
     const items = await sql`
-      select c.*, s.name as space_name, s.name_ar as space_name_ar, s.kind as space_kind, b.code as building_code, b.name as building_name
+      select c.id, c.space_id, c.label, c.purpose, c.stream_url, c.active, c.created_at, c.key_created_at, s.name as space_name, s.name_ar as space_name_ar, s.kind as space_kind, b.code as building_code, b.name as building_name
       from cameras c join spaces s on s.id = c.space_id join buildings b on b.id = s.building_id
       order by b.code, s.name, c.label`;
     const health = await call<{ items: { cameraId: string; online: boolean; lastSeenAt: string | null; offlineSince: string | null }[] }>(
@@ -283,8 +286,11 @@ export async function buildApp() {
       throw badRequest('purpose_not_allowed', 'Occupancy cameras can only be placed in shared areas. Classrooms and laboratories are never counted.');
     if (c.purpose === 'attendance' && space.kind === 'shared_area')
       throw badRequest('purpose_not_allowed', 'Attendance cameras can only be placed in classrooms or laboratories.');
+    // Recognising faces needs a real model and a data protection review; until then attendance uses the QR code.
+    if (c.purpose === 'attendance' && !simulate()) throw badRequest('face_recognition_off', 'Attendance cameras are not available. Classes use the QR code.');
     const [row] = await sql`
-      insert into cameras (space_id, label, purpose, stream_url) values (${c.spaceId}, ${c.label}, ${c.purpose}, ${c.streamUrl ?? null}) returning *`;
+      insert into cameras (space_id, label, purpose, stream_url) values (${c.spaceId}, ${c.label}, ${c.purpose}, ${c.streamUrl ?? null})
+      returning id, space_id, label, purpose, stream_url, active, created_at`;
     if (simulate())
       await call('externals', `/internal/cameras/${row!.id}/profile`, {
         method: 'PUT',
@@ -300,7 +306,7 @@ export async function buildApp() {
     const [row] = await sql`
       update cameras set label = coalesce(${body.label ?? null}, label), active = coalesce(${body.active ?? null}, active),
         stream_url = ${body.streamUrl === undefined ? sql`stream_url` : body.streamUrl}
-      where id = ${id} returning *`;
+      where id = ${id} returning id, space_id, label, purpose, stream_url, active, created_at`;
     if (!row) throw notFound('camera');
     await audit(req, 'camera_updated', { id, ...body });
     return { camera: row };
@@ -310,13 +316,27 @@ export async function buildApp() {
     const id = ctx.parse(z.uuid(), req.params.id);
     const [row] = await sql`delete from cameras where id = ${id} returning id`;
     if (!row) throw notFound('camera');
-    await call('externals', `/internal/cameras/${id}`, { method: 'DELETE' }).catch(() => {});
+    if (simulate()) await call('externals', `/internal/cameras/${id}`, { method: 'DELETE' }).catch(() => {});
     await audit(req, 'camera_removed', { id });
     return { ok: true };
   });
 
+  /* A private key for a real people counter. It is shown once; a new key stops the old one at once. */
+  app.post<{ Params: { id: string } }>('/cameras/:id/key', camGuard, async (req) => {
+    const id = ctx.parse(z.uuid(), req.params.id);
+    if (simulate()) throw conflict('counters_simulated', 'Camera feeds are simulated in this installation, so counters cannot be connected.');
+    const [cam] = await sql`select purpose from cameras where id = ${id}`;
+    if (!cam) throw notFound('camera');
+    if (cam.purpose !== 'occupancy') throw badRequest('purpose_not_allowed', 'Only people counters in shared areas report counts.');
+    const key = `mdk_${id.replaceAll('-', '')}_${randomBytes(32).toString('base64url')}`;
+    await sql`update cameras set key_hash = ${keyHash(key)}, key_created_at = now() where id = ${id}`;
+    await audit(req, 'counter_key_created', { id });
+    return { key };
+  });
+
   /* ---------------- ICampus for other services ---------------- */
   internal(ctx, spaceSelect);
+  campusImportRoutes(ctx);
   labAccessRoutes(ctx);
   maintenanceRoutes(ctx);
 
@@ -337,6 +357,14 @@ function internal(ctx: ServiceContext, spaceSelect: () => unknown) {
     const [s] = await sql`${spaceSelect() as never} where s.id = ${ctx.parse(z.uuid(), req.params.id)}`;
     if (!s) throw notFound('space');
     return { space: s };
+  });
+  /* Which camera a counter's key belongs to, for the Occupancy service. */
+  app.post('/internal/cameras/verify-key', svc, async (req) => {
+    const { key } = ctx.parse(z.object({ key: z.string().max(200) }), req.body);
+    const id = /^mdk_([0-9a-f]{32})_/.exec(key)?.[1]?.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+    const [cam] = id ? await sql`select id, active, purpose, key_hash from cameras where id = ${id}` : [];
+    const ok = !!cam?.keyHash && timingSafeEqual(Buffer.from(String(cam.keyHash)), Buffer.from(keyHash(key)));
+    return { camera: ok && cam!.active && cam!.purpose === 'occupancy' ? { id: cam!.id } : null };
   });
   app.get<{ Querystring: { purpose?: string } }>('/internal/cameras', svc, async (req) => {
     const purpose = req.query.purpose ?? null;

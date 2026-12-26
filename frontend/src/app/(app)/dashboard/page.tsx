@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getI18n } from '@/i18n/server';
-import { requireRole } from '@/lib/session';
+import { getPlatform, requireRole } from '@/lib/session';
+import { SetupSteps } from '@/components/admin/setup-steps';
 import { serverFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
@@ -32,9 +33,10 @@ const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireRole('administrator', 'it_administrator');
+  const me = await requireRole('administrator', 'it_administrator');
   const { m, f, locale } = await getI18n();
   const t = m.dash;
+  const { simulated } = await getPlatform();
   const sp = await searchParams;
   // Only well-formed values reach the service; it validates them again.
   const q = new URLSearchParams();
@@ -58,6 +60,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title={t.title} lead={t.lead} actions={<ButtonLink href="/rooms">{t.more}</ButtonLink>} />
       <div className={s.stack}>
+        {!simulated && me.role === 'administrator' ? <SetupSteps /> : null}
         <section className={c.live} aria-labelledby="now">
           <h2 id="now">{t.roomsNow}</h2>
           <div className={c.liveFigures}>
@@ -137,7 +140,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <Stat label={t.openRequests} value={f.number(d.requests.open)} note={fill(t.urgentNote, { n: d.requests.urgentOpen })} />
             <Stat label={t.decided} value={`${f.number(d.requests.approved)} / ${f.number(d.requests.rejected)}`} note={fill(t.createdNote, { n: d.requests.created })} />
             <Stat label={t.incidents} value={f.number(d.access.openIncidents)} note={fill(t.highNote, { n: d.access.bySeverity.high })} />
-            <Stat label={t.denied} value={f.number(d.access.denied)} note={fill(t.deniedNote, { n: d.access.attempts })} />
+            <Stat label={t.denied} value={f.number(d.access.denied)} note={fill(simulated ? t.deniedNote : m.live.labAttempts, { n: d.access.attempts })} />
           </div>
         </section>
 
@@ -188,7 +191,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           )}
         </Panel>
 
-        <Panel title={t.labsTitle} description={t.labsLead} id="labs" flush>
+        <Panel title={t.labsTitle} description={simulated ? t.labsLead : m.live.labsState} id="labs" flush>
           {d.labs.length ? (
             <div className={ui.tableWrap} tabIndex={0}>
               <table className={ui.table}>

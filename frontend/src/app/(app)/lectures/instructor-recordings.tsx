@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Mic } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { serverFetch } from '@/lib/api-server';
+import { getPlatform } from '@/lib/session';
 import { courseColor } from '@/lib/course-color';
 import { pick } from '@/lib/pick';
 import type { Course } from '@/lib/types';
@@ -31,6 +32,7 @@ export async function InstructorRecordings() {
     serverFetch<{ items: { id: string; recordingId: string; lectureTitle: string; createdAt: string }[] }>('minutes', '/review-queue'),
     serverFetch<{ items: Course[] }>('user', '/courses'),
   ]);
+  const platform = await getPlatform();
   const byId = new Map(courses.items.map((c) => [c.id, c]));
   const busy = recs.items.some((r) => r.status === 'uploaded' || r.status === 'processing');
   return (
@@ -38,7 +40,7 @@ export async function InstructorRecordings() {
       <PageHeader
         title={m.recordings.title}
         lead={m.recordings.lead}
-        actions={<UploadButton courses={courses.items.map((c) => ({ id: c.id, label: `${c.code} · ${pick(locale, c.title, c.titleAr)}` }))} />}
+        actions={<UploadButton needsTranscript={!platform.simulated && !platform.transcription} courses={courses.items.map((c) => ({ id: c.id, label: `${c.code} · ${pick(locale, c.title, c.titleAr)}` }))} />}
       />
       {busy ? <AutoRefresh seconds={10} /> : null}
       <div className={s.stack}>

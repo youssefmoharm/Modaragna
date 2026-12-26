@@ -6,7 +6,7 @@ import { Transform } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import multipart from '@fastify/multipart';
 import { z } from 'zod';
-import { MAX_RECORDING_BYTES, RECORDING_FORMATS, RECORDING_STATUSES } from '@modaragna/contracts';
+import { MAX_RECORDING_BYTES, RECORDING_FORMATS, RECORDING_STATUSES, simulateExternals, transcriptionConfigured } from '@modaragna/contracts';
 import { badRequest, createService, forbidden, HttpError, loadConfig, notFound, start } from '@modaragna/service-kit';
 import { formatFromName, matches, MIME, sniffFormat, type Format } from './media.js';
 
@@ -123,6 +123,10 @@ export async function buildApp() {
       }),
       fields,
     );
+    if (!simulateExternals() && !transcriptionConfigured() && (meta.transcript ?? '').length <= 40) {
+      await rm(path.join(dir, saved.key), { force: true });
+      throw badRequest('transcript_required', 'Speech-to-text is not set up here. Paste the transcript with the recording.');
+    }
     const [row] = await sql`
       insert into recordings (course_id, instructor_id, title, lecture_date, original_name, format, size_bytes, storage_key, provided_transcript)
       values (${meta.courseId}, ${me.userId}, ${meta.title}, ${meta.lectureDate}, ${saved.name}, ${saved.format}, ${saved.size}, ${saved.key}, ${meta.transcript || null})

@@ -11,6 +11,8 @@ export function createMailer(env: Record<string, string | undefined> = process.e
     host: env.SMTP_HOST ?? '127.0.0.1',
     port: Number(env.SMTP_PORT ?? 1025),
     secure: env.SMTP_SECURE === 'true',
+    // A password is only ever sent over an encrypted connection.
+    requireTLS: !!env.SMTP_USER && env.SMTP_SECURE !== 'true',
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD } : undefined,
   });
   const from = env.MAIL_FROM ?? 'Modaragna <no-reply@modaragna.local>';

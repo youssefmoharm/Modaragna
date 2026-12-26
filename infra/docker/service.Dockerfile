@@ -28,6 +28,8 @@ FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
+# A new recordings volume takes its owner from this folder; without it, uploads cannot be saved.
+RUN install -d -o node -g node /data/recordings
 USER node
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||0)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
@@ -35,6 +37,7 @@ CMD ["node", "dist/main.js"]
 
 # The full workspace, used for one-off jobs such as the demo seed.
 FROM base AS tools
+RUN install -d -o node -g node /data/recordings
 COPY . .
 RUN --mount=type=secret,id=npm_ca,required=false \
     --mount=type=cache,id=pnpm-store,target=/pnpm/store \

@@ -208,6 +208,10 @@ const en = {
     empty: 'No records match these filters.',
     system: 'System',
     actions: {
+      people_imported: 'People imported',
+      enrolments_imported: 'Courses and class lists imported',
+      rooms_imported: 'Buildings and rooms imported',
+      counter_key_created: 'People counter key created',
       access_denied: 'Access refused',
       sign_in: 'Sign-in',
       sign_out: 'Sign-out',
@@ -460,6 +464,10 @@ const ar: typeof en = {
     empty: 'لا توجد سجلات تطابق هذه التصفية.',
     system: 'النظام',
     actions: {
+      people_imported: 'استيراد أشخاص',
+      enrolments_imported: 'استيراد مقررات وقوائم طلاب',
+      rooms_imported: 'استيراد مبانٍ وقاعات',
+      counter_key_created: 'إنشاء مفتاح عدّاد أشخاص',
       access_denied: 'رفض وصول',
       sign_in: 'تسجيل دخول',
       sign_out: 'تسجيل خروج',

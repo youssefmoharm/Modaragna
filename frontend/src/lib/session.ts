@@ -1,8 +1,8 @@
 import 'server-only';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
-import type { Role } from '@modaragna/contracts';
-import { serverFetch } from './api-server';
+import type { Platform, Role } from '@modaragna/contracts';
+import { serverFetch, tryServerFetch } from './api-server';
 
 export type Me = { id: string; email: string; fullName: string; fullNameAr: string | null; role: Role; locale: 'en' | 'ar' };
 
@@ -11,6 +11,9 @@ export const getMe = cache(async (): Promise<Me> => {
   const { user } = await serverFetch<{ user: Me }>('user', '/me');
   return user;
 });
+
+/** Whether this installation is a demo or live, and what is connected. Unknown is treated as live with nothing connected. */
+export const getPlatform = cache(async (): Promise<Platform> => (await tryServerFetch<Platform>('user', '/platform')) ?? { simulated: false, transcription: false });
 
 export async function requireRole(...roles: Role[]): Promise<Me> {
   const me = await getMe();

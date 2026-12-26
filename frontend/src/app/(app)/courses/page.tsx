@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { getI18n } from '@/i18n/server';
-import { requireRole } from '@/lib/session';
+import { getPlatform, requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
-import { Notice, PageHeader, Panel, Tag, ui } from '@/components/ui';
+import { Empty, Notice, PageHeader, Panel, Tag, ui } from '@/components/ui';
+import { ImportCsv } from '@/components/admin/import-csv';
 import { AssignInstructors, SisSync } from '@/components/admin/courses';
 import s from '../pages.module.css';
 
@@ -21,15 +22,15 @@ export default async function CoursesPage() {
     serverFetch<{ last: Run | null; intervalMinutes: number }>('user', '/sis/status'),
     serverFetch<{ items: { id: string; fullName: string }[] }>('user', '/users?role=instructor&status=active&pageSize=100'),
     serverFetch<{ items: { id: string; fullName: string }[] }>('user', '/users?role=teaching_assistant&status=active&pageSize=100'),
-    serverFetch<{ simulated: boolean }>('externals', '/sim/status').catch(() => ({ simulated: false })),
+    getPlatform(),
   ]);
   const last = sis.last;
   return (
     <>
-      <PageHeader title={m.courses.title} lead={m.courses.lead} />
+      <PageHeader title={m.courses.title} lead={sim.simulated ? m.courses.lead : m.live.coursesLead} actions={<ImportCsv kind="enrolments" />} />
       <div className={s.cols}>
         <Panel title={m.nav.courses} flush>
-          <div className={ui.tableWrap} tabIndex={0}>
+          {courses.items.length === 0 ? <Empty title={m.live.coursesEmpty} /> : <div className={ui.tableWrap} tabIndex={0}>
             <table className={ui.table}>
               <thead>
                 <tr>
@@ -62,9 +63,14 @@ export default async function CoursesPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
         </Panel>
-        <Panel title={m.courses.sis} actions={sim.simulated ? <Tag>{m.courses.simulated}</Tag> : undefined}>
+        {!sim.simulated ? (
+          <Panel title={m.live.coursesSource}>
+            <p>{m.live.coursesNote}</p>
+          </Panel>
+        ) : (
+        <Panel title={m.courses.sis} actions={<Tag>{m.courses.simulated}</Tag>}>
           <div className={s.stackSm}>
             {last?.error ? (
               <Notice tone="bad">{fill(m.courses.sisFailed, { error: last.error })}</Notice>
@@ -79,6 +85,7 @@ export default async function CoursesPage() {
             <SisSync />
           </div>
         </Panel>
+        )}
       </div>
     </>
   );

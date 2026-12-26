@@ -51,18 +51,21 @@ export function RequestList({
   const [open, setOpen] = useState<string | null>(
     openId && items.some((r) => r.id === openId) ? openId : null,
   );
-  const current = items.find((r) => r.id === open) ?? null;
-
-  if (items.length === 0)
-    return (
-      <Empty
-        icon={<Inbox size={28} aria-hidden />}
-        title={admin ? m.requests.emptyAdmin : m.requests.empty}
-      />
-    );
+  // A decided request leaves the list of waiting ones at the next refresh. Its last known state keeps
+  // the pop-up there until the confirmation has been read.
+  const [last, setLast] = useState<RoomRequest | null>(null);
+  const listed = items.find((r) => r.id === open) ?? null;
+  if (listed && listed !== last) setLast(listed);
+  const current = listed ?? (last?.id === open ? last : null);
 
   return (
     <>
+      {items.length === 0 ? (
+        <Empty
+          icon={<Inbox size={28} aria-hidden />}
+          title={admin ? m.requests.emptyAdmin : m.requests.empty}
+        />
+      ) : (
       <div className={ui.tableWrap} tabIndex={0}>
         <table className={ui.table}>
           <thead>
@@ -159,11 +162,13 @@ export function RequestList({
           </tbody>
         </table>
       </div>
+      )}
       {current ? (
         <RequestDetail
           key={current.id}
           request={current}
           admin={admin}
+          settled={!listed}
           onClose={() => setOpen(null)}
         />
       ) : null}
@@ -174,10 +179,13 @@ export function RequestList({
 function RequestDetail({
   request: r,
   admin,
+  settled,
   onClose,
 }: {
   request: RoomRequest;
   admin: boolean;
+  /** No longer in the list on the page, so its details here are out of date. */
+  settled: boolean;
   onClose: () => void;
 }) {
   const { m, locale } = useI18n();
@@ -238,11 +246,26 @@ function RequestDetail({
       decision === "approve" ? m.requests.approved : m.requests.offeredOk,
     );
 
+  const title = fill(m.requests.detailTitle, { course: r.course?.code ?? "" });
+  if (settled)
+    return (
+      <Dialog open onOpenChange={(o) => !o && onClose()} title={title}>
+        <div className={s.stack}>
+          <Notice tone={flash?.tone ?? "info"} live>
+            {flash?.text ?? m.requests.moved}
+          </Notice>
+          <div className={s.actions}>
+            <Button onClick={onClose}>{m.common.close}</Button>
+          </div>
+        </div>
+      </Dialog>
+    );
+
   return (
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={fill(m.requests.detailTitle, { course: r.course?.code ?? "" })}
+      title={title}
       wide
     >
       <div className={s.formLayout}>

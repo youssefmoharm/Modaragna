@@ -13,3 +13,4 @@ playwright-report/
 tsconfig.tsbuildinfo
 next-env.d.ts
 frontend/AGENTS.md
+/backup/

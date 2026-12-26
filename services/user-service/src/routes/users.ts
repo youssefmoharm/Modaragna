@@ -26,6 +26,12 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
     if (!d) throw badRequest('unknown_department', 'Choose an existing department.');
   };
 
+  const checkStudentNumber = async (number: string | null | undefined, except: string | null = null) => {
+    if (!number) return;
+    const [taken] = await sql`select 1 from users where student_number = ${number} and (${except}::uuid is null or id <> ${except})`;
+    if (taken) throw conflict('student_number_taken', 'Another account already uses this student number.');
+  };
+
   app.get('/users', readGuard, async (req) => {
     const q = ctx.parse(listQuery, req.query);
     const term = q.q ? `%${q.q.toLowerCase()}%` : null;
@@ -67,6 +73,7 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
     const body = ctx.parse(createUserRequest, req.body);
     const [exists] = await sql`select 1 from users where email = ${body.email}`;
     if (exists) throw conflict('email_taken', 'An account with this email already exists.');
+    await checkStudentNumber(body.studentNumber);
     await checkDepartment(body.departmentId);
     const [u] = await sql`
       insert into users (email, full_name, full_name_ar, role, student_number, department_id)
@@ -92,6 +99,7 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
       const [taken] = await sql`select 1 from users where email = ${body.email} and id <> ${id}`;
       if (taken) throw conflict('email_taken', 'An account with this email already exists.');
     }
+    await checkStudentNumber(body.studentNumber, id);
     const set: Record<string, unknown> = {};
     if (body.email !== undefined) set.email = body.email;
     if (body.fullName !== undefined) set.full_name = body.fullName;

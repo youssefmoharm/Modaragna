@@ -6,7 +6,7 @@
  * enforces both. Refusals raise an IT incident, grouped per person and laboratory over 15 minutes.
  */
 import { z } from 'zod';
-import { incidentActionInput, labGrantDecisionInput, labGrantInput, labGrantRequestInput, labPolicyInput } from '@modaragna/contracts';
+import { simulateExternals, incidentActionInput, labGrantDecisionInput, labGrantInput, labGrantRequestInput, labPolicyInput } from '@modaragna/contracts';
 import { badRequest, conflict, notFound, notify, type Db, type ServiceContext } from '@modaragna/service-kit';
 import { decide, severity, type Grant, type Lab, type Person } from './lab-rules.js';
 
@@ -57,6 +57,8 @@ export function labAccessRoutes(ctx: ServiceContext) {
    * Serialised per person and laboratory so repeated attempts are counted exactly.
    */
   async function attempt(req: Parameters<typeof ctx.user>[0], userId: string, spaceId: string, at: Date, source: 'self_service_simulated' | 'it_simulator') {
+    // Made-up entries have no place in a live installation's access log.
+    if (!simulateExternals()) throw conflict('simulation_off', 'Simulated entries are turned off in this installation.');
     const me = ctx.user(req);
     const person = await profile(userId);
     const result = await sql.begin(async (tx) => {

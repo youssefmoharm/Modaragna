@@ -14,7 +14,7 @@ export function useErrorText() {
         return fill(m.errors.invalid_credentials_remaining, { remaining: d.remaining });
       const key = e.code as keyof typeof m.errors;
       const text = m.errors[key];
-      if (typeof text === 'string') return fill(text, { minutes: String(d.minutes ?? 15) });
+      if (typeof text === 'string') return fill(text, { minutes: String(d.minutes ?? 15), columns: String(d.columns ?? '') });
       return e.message;
     }
     if (e instanceof TypeError) return m.errors.network;
