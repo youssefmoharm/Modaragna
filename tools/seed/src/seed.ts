@@ -4,16 +4,16 @@
  *
  *   pnpm seed            # load into an empty database
  *   pnpm seed --reset    # wipe every service's tables first
- *   pnpm seed --first-admin it.office@university.edu "Full Name"
- *                        # real deployments: create only one IT administrator, no demo data
+ *   pnpm seed --first-admin admin@university.edu "Full Name"
+ *                        # live installations: create only the first administrator, no demo data
  */
 import path from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import { createDb, migrate, type Sql } from '@modaragna/service-kit';
-import { priorityScore } from '@modaragna/contracts';
+import { priorityScore, simulateExternals } from '@modaragna/contracts';
 import { expectedPeople } from '../../../services/externals-sim/src/curves.ts';
 import { signatureFor } from '../../../services/externals-sim/src/signatures.ts';
 import { predictNextHour, type Point } from '../../../services/prediction-service/src/model.ts';
@@ -44,31 +44,40 @@ const random = () => ((rnd = (rnd * 1664525 + 1013904223) % 4294967296) / 429496
 const pick = <T>(a: readonly T[]) => a[Math.floor(random() * a.length)]!;
 
 /**
- * Creates one IT administrator with no password. They set it themselves with
- * "Forgot password" on the sign-in page, so no password ever passes through a terminal.
+ * Creates the first administrator of a live installation, who then adds everyone else. They choose their
+ * own password from a one-time link. The link is printed here because email may not work yet, and whoever
+ * can run this already controls the server. Running it again for an account without a password makes a new link.
  */
 async function createFirstAdmin(email = '', fullName = '') {
   const normalized = email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) || fullName.trim().length < 2) {
-    console.error('Usage: pnpm seed --first-admin <email> "<full name>"');
+  const fail = (message: string) => {
+    console.error(message);
     process.exitCode = 1;
-    return;
-  }
-  const [taken] = await db.users!`select 1 from users where lower(email) = ${normalized}`;
-  if (taken) {
-    console.error(`${normalized} already has an account.`);
-    process.exitCode = 1;
-    return;
-  }
-  await db.users!`insert into users (email, full_name, role) values (${normalized}, ${fullName.trim()}, 'it_administrator')`;
-  console.log(`Created IT administrator ${normalized}.`);
-  console.log(`Open ${process.env.PUBLIC_APP_URL ?? 'the sign-in page'}, choose "Forgot password" and follow the emailed link.`);
+  };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) || fullName.trim().length < 2) return fail('Usage: seed --first-admin <email> "<full name>"');
+  const [existing] = await db.users!`select u.id, u.role, exists (select 1 from credentials c where c.user_id = u.id) as has_password from users u where u.email = ${normalized}`;
+  if (existing?.hasPassword) return fail(`${normalized} already has an account with a password. Use "Forgot password" on the sign-in page.`);
+  if (existing && existing.role !== 'administrator') return fail(`${normalized} already has an account with another role.`);
+  const id = existing
+    ? String(existing.id)
+    : String((await db.users!`insert into users (email, full_name, role) values (${normalized}, ${fullName.trim()}, 'administrator') returning id`)[0]!.id);
+  const token = randomBytes(32).toString('base64url');
+  await db.users!`insert into password_resets (token_hash, user_id, expires_at) values (${createHash('sha256').update(token).digest('hex')}, ${id}, now() + interval '24 hours')`;
+  console.log(`Administrator: ${normalized}`);
+  console.log(`Open this link within 24 hours to choose a password. It works once:`);
+  console.log(`${process.env.PUBLIC_APP_URL ?? 'http://localhost:3000'}/reset-password?token=${token}`);
 }
 
 async function main() {
-  console.log('Modaragna demo seed');
-  for (const [schema, dir] of Object.entries(SCHEMAS)) await migrate(db[schema]!, schema, path.join(root, 'services', dir, 'migrations'), () => {});
   const firstAdmin = process.argv.indexOf('--first-admin');
+  // Invented people and a wipe have no place next to real records.
+  if (firstAdmin === -1 && !simulateExternals()) {
+    console.error('This is a live installation (SIMULATE_EXTERNALS=false). Demo data and --reset are refused. Use --first-admin.');
+    process.exitCode = 1;
+    return;
+  }
+  if (firstAdmin === -1) console.log('Modaragna demo seed');
+  for (const [schema, dir] of Object.entries(SCHEMAS)) await migrate(db[schema]!, schema, path.join(root, 'services', dir, 'migrations'), () => {});
   if (firstAdmin !== -1) return createFirstAdmin(process.argv[firstAdmin + 1], process.argv[firstAdmin + 2]);
   if (process.argv.includes('--reset')) await reset();
   const [existing] = await db.users!`select count(*)::int as n from users`;

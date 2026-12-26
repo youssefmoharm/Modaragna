@@ -8,6 +8,7 @@ import { serverFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import { Avatar, Button, ButtonLink, Empty, Input, PageHeader, Panel, Select, Tag, ui } from '@/components/ui';
+import { ImportCsv } from '@/components/admin/import-csv';
 import { UserCreate } from '@/components/admin/user-create';
 import type { Department } from '@/lib/departments';
 import s from '../pages.module.css';
@@ -58,7 +59,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const now = Date.now();
   return (
     <>
-      <PageHeader title={m.users.title} lead={canManage ? m.users.lead : m.users.leadReadOnly} actions={canManage ? <UserCreate departments={departments} /> : undefined} />
+      <PageHeader title={m.users.title} lead={canManage ? m.users.lead : m.users.leadReadOnly} actions={canManage ? <><ImportCsv kind="people" /><UserCreate departments={departments} /></> : undefined} />
       <form className={s.toolbar} method="get" role="search">
         <div style={{ flex: '2 1 260px' }}>
           <label className={ui.label} htmlFor="f-q">{m.users.search}</label>

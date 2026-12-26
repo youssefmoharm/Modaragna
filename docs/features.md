@@ -4,7 +4,7 @@ Each functional requirement from Section 2 (`docs/requirements/`) with where it 
 checked. "Automated" means a test in this repository runs it on every CI build; "checked by hand" means
 it was exercised in the running app (English and Arabic screenshots) but has no automated test yet.
 
-**Test totals at the time of writing:** 166 unit and integration tests across 16 packages, and 53
+**Test totals at the time of writing:** 191 unit and integration tests across 16 packages, and 53
 browser tests (functional, WCAG 2.1 AA scans of every role's screens in both languages, and a phone-size
 check), all passing.
 
@@ -12,6 +12,7 @@ check), all passing.
 |---|---|---|---|
 | **FR1 Authentication** | Sign in, sign out, reset a forgotten password by email, lock after 5 failed attempts for 15 minutes, sign out after 30 idle minutes | user · `/login`, `/reset-password` | Automated: user-service integration tests (lockout, unlock, one-time reset link, same answer for unknown email); e2e sign-in for every role, sign-out, refused admin pages for a student |
 | **FR2 Users** | The administrator creates, edits, deactivates, reactivates and unlocks accounts and puts people in a department; IT can look accounts up but not change them; new people get a welcome email to set their own password; role changes end the person's sessions; SIS courses and enrolments sync on a schedule; instructors and teaching assistants are assigned to courses | user · `/users`, `/users/[id]`, `/courses`, `/departments` | Automated: integration tests (administrator-only changes, IT read-only with the refusal audited, departments, TA assignment enforced in the database, duplicates, role change, no self-lockout); e2e creates an account with a department, IT is refused, a TA sees only their courses |
+| **Live installation** | Import people, courses, class lists and rooms from CSV with a preview and a reason for each skipped line; welcome emails in batches; setup steps on the administrator's dashboard; people counters report with a private key; nothing is simulated | user, campus, occupancy · `/users`, `/courses`, `/campus`, `/campus/cameras`, `/dashboard` | Automated: integration tests in the three services. Rehearsed with `tests/e2e/live` (4 browser tests, run by hand), with a backup restored onto an empty stack |
 | **FR3 Campus structure** | The administrator manages buildings and rooms (department, restricted labs, available or unavailable with a reason, equipment); IT manages cameras and equipment types; spaces with history need a second confirmation to delete | campus · `/campus`, `/campus/cameras`, `/equipment` | Automated: campus-service integration tests (12, including database constraints for restricted labs and unavailable rooms) and e2e camera placement rule, restricted and unavailable rooms |
 | **FR4 Occupancy** | Cameras count people in shared areas every minute; only the number is stored; classrooms and labs are never counted; offline cameras alert facility managers | occupancy, externals-sim | Automated: counter tests, campus rule tests, e2e. Feeds are simulated |
 | **FR5 Digital twin** | Live map of buildings and areas with status colours, history charts, refresh every minute | twin · `/twin`, `/twin/[id]` | Checked by hand (EN/AR); area status rules automated in contracts tests; accessibility scan automated |

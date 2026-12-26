@@ -8,6 +8,7 @@ import { dash } from './ns/dash';
 import { insight } from './ns/insight';
 import { instructor } from './ns/instructor';
 import { labs } from './ns/labs';
+import { live } from './ns/live';
 import { ops } from './ns/ops';
 import { org } from './ns/org';
 import { requests } from './ns/requests';
@@ -24,6 +25,7 @@ export const en = {
   ...insight.en,
   ...instructor.en,
   ...labs.en,
+  ...live.en,
   ...ops.en,
   ...org.en,
   ...requests.en,

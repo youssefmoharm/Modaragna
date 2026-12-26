@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { simulateExternals } from '@modaragna/contracts';
 import { createService, HttpError, loadConfig, notFound, start } from '@modaragna/service-kit';
 import { expectedPeople } from './curves.js';
 import { avatarSvg, observed, randomSignature, seedOf, signatureFor } from './signatures.js';
@@ -17,6 +18,11 @@ export async function buildApp() {
   });
   const { app, sql } = ctx;
   const svc = { preHandler: ctx.requireService };
+  // Defence in depth: even if something still calls the simulator of a live installation, it gets nothing.
+  app.addHook('onRequest', async (req) => {
+    if (!simulateExternals() && !['/health', '/sim/status'].includes(req.url.split('?')[0]!))
+      throw new HttpError(503, 'not_connected', 'Simulated systems are turned off in this installation.');
+  });
 
   /* ---------------- ISIS: getEnrollment (read-only) ---------------- */
   app.get('/internal/sis/enrollments', svc, async () => {
@@ -108,7 +114,7 @@ export async function buildApp() {
   app.get('/sim/status', { preHandler: ctx.authenticate }, async () => {
     const [c] = await sql`select (select count(*) from sis_courses)::int as courses, (select count(*) from portal_students)::int as students, (select count(*) from camera_sim)::int as cameras`;
     return {
-      simulated: process.env.SIMULATE_EXTERNALS !== 'false',
+      simulated: simulateExternals(),
       systems: { sis: 'simulated', portal: 'simulated', cameras: 'simulated', email: 'mailpit' },
       counts: c,
     };

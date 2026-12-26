@@ -7,8 +7,8 @@ node scripts/setup-env.mjs
 ```
 
 The script copies `.env.example` and fills in fresh secrets: an Ed25519 signing key, the internal
-service secret and both database passwords. **Never commit `.env`**; it is in `.gitignore`. Rotate every
-secret before a real deployment.
+service secret and both database passwords. **Never commit `.env`**; it is in `.gitignore`. For a real
+installation use `--live`, described in [deployment.md](deployment.md).
 
 Each service validates its settings when it starts and exits with a clear message if one is missing or
 malformed, so a typo fails fast instead of at the first request.
@@ -25,7 +25,7 @@ malformed, so a typo fails fast instead of at the first request.
 | `INTERNAL_SERVICE_SECRET` | yes | | At least 32 characters. Signs the short-lived tokens services use to call each other. |
 | `PUBLIC_APP_URL` | no | `http://localhost:3000` | The address users open. Used in emails and attendance QR links. |
 | `LOG_LEVEL` | no | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
-| `SIMULATE_EXTERNALS` | no | `true` | Uses the built-in simulators for the SIS, the photo portal and the camera feeds. Simulated data is labelled in the interface. |
+| `SIMULATE_EXTERNALS` | no | `true` | `true` is the demo: the SIS, the photo portal and the camera feeds are simulated and labelled. `false` is a live installation: nothing is simulated, and what has no real source stays empty or off. |
 | `CAMPUS_TZ` | no | `Africa/Cairo` | Time zone for timetables, attendance windows and simulated occupancy. |
 | `<NAME>_SERVICE_URL` | no | `http://127.0.0.1:<port>` | Where each service reaches the others: `USER_`, `CAMPUS_`, `OCCUPANCY_`, `TWIN_`, `PREDICTION_`, `ENERGY_`, `LECTURE_`, `MINUTES_`, `SEARCH_`, `NOTIFICATION_`, `REPORT_`, `TIMETABLE_`, `ATTENDANCE_` and `EXTERNALS_SERVICE_URL`. Docker Compose sets them to the container names. |
 
@@ -45,8 +45,9 @@ malformed, so a typo fails fast instead of at the first request.
 |---|---|---|---|
 | `JWT_PRIVATE_KEY` | yes | | Ed25519 private key, PKCS#8 PEM with newlines written as `\n`. Signs access tokens. Other services fetch the public key from the user service. |
 | `ACCESS_TOKEN_MINUTES` | no | `10` | Lifetime of an access token (1–60). Refresh tokens rotate on every use; sessions end after 30 minutes without activity. |
-| `COOKIE_SECURE` | no | `false` | Set to `true` behind HTTPS so session cookies are only sent over TLS. |
-| `SIS_SYNC_MINUTES` | no | `15` | How often courses and enrolments are pulled from the SIS (or its simulator). |
+| `COOKIE_SECURE` | no | `false` | Set to `true` behind HTTPS so session cookies are only sent over TLS. A live installation with an https address refuses to start without it. |
+| `SIGN_IN_PER_MINUTE` | no | `20` demo, `300` live | Sign-ins allowed per minute from one network address; reset emails get a quarter of it. A campus often shares one public address, so allow for a full lecture hall. Each account still locks after five wrong passwords. |
+| `SIS_SYNC_MINUTES` | no | `15` | How often courses and enrolments are pulled from the SIS simulator; unused in a live installation. |
 
 ## Email
 
@@ -55,7 +56,7 @@ malformed, so a typo fails fast instead of at the first request.
 | `SMTP_HOST` | `127.0.0.1` | SMTP server. In the demo, Mailpit catches every email. |
 | `SMTP_PORT` | `1025` | |
 | `SMTP_SECURE` | `false` | `true` for implicit TLS (usually port 465). |
-| `SMTP_USER`, `SMTP_PASSWORD` | empty | Leave empty for Mailpit. |
+| `SMTP_USER`, `SMTP_PASSWORD` | empty | Leave empty for Mailpit. With a user set, the connection must be encrypted, or nothing is sent. |
 | `MAIL_FROM` | `Modaragna <no-reply@modaragna.local>` | Sender of password, welcome and alert emails. |
 
 ## Lectures and AI
@@ -91,6 +92,8 @@ These are read by `docker-compose.yml`, not by the services.
 
 | Variable | Default | What it does |
 |---|---|---|
+| `COMPOSE_FILE` | `docker-compose.yml` | A live installation uses `docker-compose.yml:docker-compose.live.yml`. |
+| `BACKUP_HOUR_UTC`, `BACKUP_KEEP_DAYS` | `1`, `14` | Live only: when the nightly backup runs, and how many days are kept. |
 | `ENV_FILE` | `.env` | Which env file the containers load. |
 | `GATEWAY_PORT` | `8080` | Host port of the Caddy gateway (HTTP). |
 | `GATEWAY_TLS_PORT` | `443` | Host port for HTTPS when `SITE_ADDRESS` is a domain. |

@@ -31,6 +31,9 @@ test('an instructor asks for a room, sees rooms that fit, and the administrator 
   await expect(detail.getByRole('heading', { name: 'How the priority was worked out' })).toBeVisible();
   await detail.getByRole('button', { name: 'Book this room' }).first().click();
   await expect(detail.getByText('Approved and booked.')).toBeVisible();
+  // The list of waiting requests refreshes behind the pop-up; the confirmation must outlive that.
+  await expect(admin.locator('tbody tr').filter({ hasText: `${size} people` }).filter({ hasText: 'Waiting' })).toHaveCount(0);
+  await expect(detail.getByText('Approved and booked.')).toBeVisible();
 
   await ins.reload();
   await expect(mine(ins).filter({ hasText: 'Approved' })).not.toHaveCount(0);

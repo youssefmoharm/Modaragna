@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getI18n } from '@/i18n/server';
-import { requireRole } from '@/lib/session';
+import { getPlatform, requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import { PageHeader, Panel, Stat, ui } from '@/components/ui';
 import { IncidentList } from '@/components/labs/incidents';
@@ -23,7 +23,7 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
   ]);
   return (
     <>
-      <PageHeader title={m.labs.incidentsTitle} lead={m.labs.incidentsLead} />
+      <PageHeader title={m.labs.incidentsTitle} lead={(await getPlatform()).simulated ? m.labs.incidentsLead : m.live.incidentsLead} />
       <div className={s.stack}>
         <div className={s.kpis}>
           <Stat label={m.labs.statOpen} value={f.number(sum.openIncidents)} />

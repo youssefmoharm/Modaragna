@@ -1,5 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
-import { minutesContent, type MinutesContent } from '@modaragna/contracts';
+import { simulateExternals, transcriptionConfigured, minutesContent, type MinutesContent } from '@modaragna/contracts';
 import { generateBuiltin } from './builtin.js';
 import { hasArabic } from './text.js';
 
@@ -17,8 +17,9 @@ export async function transcribe(opts: {
 }): Promise<Transcript> {
   const env = opts.env ?? process.env;
   if (opts.provided && opts.provided.trim().length > 40) return { text: opts.provided.trim(), language: detect(opts.provided), source: 'provided' };
-  const url = env.ASR_URL ?? (env.OPENAI_API_KEY ? 'https://api.openai.com/v1/audio/transcriptions' : null);
-  if (url) {
+  // Unset values arrive as empty strings from .env files, so an empty ASR_URL means none.
+  const url = env.ASR_URL || 'https://api.openai.com/v1/audio/transcriptions';
+  if (transcriptionConfigured(env)) {
     const { size } = await stat(opts.filePath);
     if (!env.ASR_URL && size > WHISPER_API_LIMIT)
       throw new Error('The hosted Whisper API accepts files up to 25 MB. Configure ASR_URL with a self-hosted Whisper server for longer recordings, or attach a transcript.');
@@ -36,6 +37,7 @@ export async function transcribe(opts: {
     const { text } = (await res.json()) as { text: string };
     return { text, language: detect(text), source: 'whisper' };
   }
+  if (!simulateExternals(env)) throw new Error('No transcript was attached, and speech-to-text is not set up on this installation.');
   const text = opts.simulatedText();
   return { text, language: detect(text), source: 'simulated' };
 }
