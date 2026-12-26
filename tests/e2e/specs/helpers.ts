@@ -66,3 +66,13 @@ export async function apiAs(request: APIRequestContext, email: string) {
   expect(res.ok()).toBeTruthy();
   return request;
 }
+
+/** The main screens of every role. */
+export const SCREENS: [string, string[]][] = [
+  [ACCOUNTS.student, ['/today', '/timetable', '/lectures', '/attendance', '/attendance/scan', '/ask']],
+  [ACCOUNTS.instructor, ['/overview', '/teaching', '/lectures', '/requests', '/lab-access', '/maintenance']],
+  [ACCOUNTS.facility, ['/twin', '/energy', '/reports', '/rooms', '/rooms?view=use']],
+  [ACCOUNTS.ta, ['/overview', '/timetable', '/lab-access']],
+  [ACCOUNTS.administrator, ['/dashboard', '/assistant', '/patterns', '/users', '/departments', '/courses', '/campus', '/equipment', '/requests', '/lab-access', '/incidents']],
+  [ACCOUNTS.it, ['/dashboard', '/maintenance', '/patterns', '/incidents', '/lab-access', '/users', '/campus/cameras', '/equipment', '/audit', '/notifications', '/settings']],
+];
