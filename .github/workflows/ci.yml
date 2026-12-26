@@ -67,7 +67,7 @@ jobs:
       - name: Load demo data
         run: docker compose run --rm seed
       - run: pnpm install --frozen-lockfile --filter @modaragna/e2e
-      - run: pnpm --filter @modaragna/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @modaragna/e2e exec playwright install --with-deps chromium firefox webkit
       - name: Run end-to-end tests
         run: pnpm --filter @modaragna/e2e exec playwright test --trace retain-on-failure
         env:

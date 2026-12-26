@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ACCOUNTS, notice, signIn } from './helpers';
+import { ACCOUNTS, notice, PASSWORD, signIn } from './helpers';
 
 test('an unknown email gets the same message as a wrong password', async ({ page }) => {
   await page.goto('/login');
@@ -52,4 +52,20 @@ test('switching to Arabic turns the layout right-to-left and is remembered', asy
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.getByRole('button', { name: 'التبديل إلى الإنجليزية' }).first().click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+});
+
+test('what is typed or filled in before the page is ready still counts', async ({ page }) => {
+  // A slow phone, or a password manager that is faster than the page: scripts arrive after the fields are filled.
+  let release = () => {};
+  const ready = new Promise<void>((r) => { release = r; });
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+    await ready;
+    await route.continue();
+  });
+  await page.goto('/login', { waitUntil: 'commit' });
+  await page.getByLabel('University email').fill(ACCOUNTS.student);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  release();
+  await page.getByRole('button', { name: 'Sign in' }).click({ timeout: 10_000 });
+  await expect(page).not.toHaveURL(/\/login/);
 });
