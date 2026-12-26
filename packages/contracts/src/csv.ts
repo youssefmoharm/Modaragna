@@ -75,8 +75,9 @@ export function parseCsv(text: string): CsvTable {
 
 /** The columns each import understands. The web app shows them and builds the template file from them. */
 export const IMPORT_COLUMNS = {
-  people: { required: ['email', 'full_name', 'role'], optional: ['full_name_ar', 'student_number', 'department'] },
+  people: { required: ['email', 'full_name', 'role'], optional: ['full_name_ar', 'student_number', 'department', 'card_number'] },
   enrolments: { required: ['course_code', 'course_title', 'term'], optional: ['course_title_ar', 'student_number', 'instructor_email'] },
+  timetable: { required: ['course_code', 'building_code', 'room', 'day', 'start_time', 'end_time'], optional: ['term', 'instructor_email'] },
   rooms: {
     required: ['building_code', 'name', 'kind', 'floor', 'capacity'],
     optional: ['name_ar', 'area_type', 'department', 'restricted', 'building_name', 'building_name_ar', 'latitude', 'longitude'],

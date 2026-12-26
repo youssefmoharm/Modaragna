@@ -7,6 +7,7 @@ import { toMin, toTime } from './time.js';
 import { dashboardRoutes } from './dashboard.js';
 import { patternRoutes } from './patterns.js';
 import { assistantRoutes } from './assistant.js';
+import { timetableImportRoutes } from './imports.js';
 import { insightRoutes } from './insights.js';
 import { requestRoutes } from './requests.js';
 
@@ -285,6 +286,7 @@ export async function buildApp() {
   app.get('/internal/sessions', { preHandler: ctx.requireService }, async () => ({ items: await sql`select * from sessions` }));
 
   requestRoutes(ctx, { pushToAttendance, notifyChange });
+  timetableImportRoutes(ctx, { pushToAttendance });
   insightRoutes(ctx);
   dashboardRoutes(ctx);
   patternRoutes(ctx);

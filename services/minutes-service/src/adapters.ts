@@ -1,4 +1,5 @@
-import { readFile, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
+import { sendRecording } from './speech.js';
 import { simulateExternals, transcriptionConfigured, minutesContent, type MinutesContent } from '@modaragna/contracts';
 import { generateBuiltin } from './builtin.js';
 import { hasArabic } from './text.js';
@@ -23,18 +24,18 @@ export async function transcribe(opts: {
     const { size } = await stat(opts.filePath);
     if (!env.ASR_URL && size > WHISPER_API_LIMIT)
       throw new Error('The hosted Whisper API accepts files up to 25 MB. Configure ASR_URL with a self-hosted Whisper server for longer recordings, or attach a transcript.');
-    const form = new FormData();
-    form.set('file', new Blob([await readFile(opts.filePath)]), opts.fileName);
-    form.set('model', env.ASR_MODEL ?? 'whisper-1');
-    form.set('response_format', 'json');
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: env.OPENAI_API_KEY ? { authorization: `Bearer ${env.OPENAI_API_KEY}` } : {},
-      body: form,
-      signal: AbortSignal.timeout(14 * 60_000), // NFR3: minutes within 15 minutes
+    const text = await sendRecording({
+      url,
+      filePath: opts.filePath,
+      fileName: opts.fileName,
+      size,
+      fields: { model: env.ASR_MODEL || 'whisper-1', response_format: 'json' },
+      // The hosted key belongs to OpenAI; a server in ASR_URL never sees it.
+      apiKey: env.ASR_URL ? env.ASR_API_KEY : env.OPENAI_API_KEY,
+      // NFR3 asks for minutes within 15 minutes; a server without a graphics card needs longer.
+      timeoutMinutes: Number(env.ASR_TIMEOUT_MINUTES) || 14,
     });
-    if (!res.ok) throw new Error(`Transcription service answered ${res.status}`);
-    const { text } = (await res.json()) as { text: string };
+    if (!text) throw new Error('No speech was recognised in this recording. Attach a transcript instead.');
     return { text, language: detect(text), source: 'whisper' };
   }
   if (!simulateExternals(env)) throw new Error('No transcript was attached, and speech-to-text is not set up on this installation.');

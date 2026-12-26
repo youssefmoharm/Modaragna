@@ -19,6 +19,7 @@ export type EditableUser = {
   fullNameAr: string | null;
   role: Role;
   studentNumber: string | null;
+  cardNumber: string | null;
   active: boolean;
   lockedUntil: string | null;
   departmentId: string | null;
@@ -50,6 +51,7 @@ export function UserEdit({ user, isSelf, departments }: { user: EditableUser; is
             fullNameAr: String(fd.get('fullNameAr') || '') || null,
             role,
             studentNumber: role === 'student' ? String(fd.get('studentNumber') || '') || null : null,
+            cardNumber: String(fd.get('cardNumber') || '').trim() || null,
             departmentId: String(fd.get('departmentId') || '') || null,
           };
           const ok = await save.run(() => api(`/users/users/${user.id}`, { method: 'PATCH', body }), m.users.saved);
@@ -82,6 +84,9 @@ export function UserEdit({ user, isSelf, departments }: { user: EditableUser; is
             </Field>
           ) : null}
         </div>
+        <Field label={m.users.cardNumber} htmlFor="e-card" optional={m.users.optional} hint={m.users.cardHint}>
+          <Input id="e-card" name="cardNumber" defaultValue={user.cardNumber ?? ''} maxLength={64} dir="ltr" autoComplete="off" />
+        </Field>
         <Field label={m.users.department} htmlFor="e-dept" optional={m.users.optional}>
           <Select id="e-dept" name="departmentId" defaultValue={user.departmentId ?? ''}>
             <option value="">{m.users.noDepartment}</option>

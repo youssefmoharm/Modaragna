@@ -32,6 +32,12 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
     if (taken) throw conflict('student_number_taken', 'Another account already uses this student number.');
   };
 
+  const checkCard = async (number: string | null | undefined, except: string | null = null) => {
+    if (!number) return;
+    const [taken] = await sql`select 1 from users where card_number = ${number} and (${except}::uuid is null or id <> ${except})`;
+    if (taken) throw conflict('card_number_taken', 'Another account already uses this card.');
+  };
+
   app.get('/users', readGuard, async (req) => {
     const q = ctx.parse(listQuery, req.query);
     const term = q.q ? `%${q.q.toLowerCase()}%` : null;
@@ -53,7 +59,7 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
   app.get<{ Params: { id: string } }>('/users/:id', readGuard, async (req) => {
     const id = ctx.parse(z.uuid(), req.params.id);
     const [u] = await sql`
-      select u.id, u.email, u.full_name, u.full_name_ar, u.role, u.student_number, u.active, u.locked_until, u.created_at,
+      select u.id, u.email, u.full_name, u.full_name_ar, u.role, u.student_number, u.card_number, u.active, u.locked_until, u.created_at,
              u.department_id, d.code as department_code, d.name as department_name, d.name_ar as department_name_ar
       from users u left join departments d on d.id = u.department_id where u.id = ${id}`;
     if (!u) throw notFound('user');
@@ -74,10 +80,11 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
     const [exists] = await sql`select 1 from users where email = ${body.email}`;
     if (exists) throw conflict('email_taken', 'An account with this email already exists.');
     await checkStudentNumber(body.studentNumber);
+    await checkCard(body.cardNumber);
     await checkDepartment(body.departmentId);
     const [u] = await sql`
-      insert into users (email, full_name, full_name_ar, role, student_number, department_id)
-      values (${body.email}, ${body.fullName}, ${body.fullNameAr ?? null}, ${body.role}, ${body.studentNumber ?? null}, ${body.departmentId ?? null})
+      insert into users (email, full_name, full_name_ar, role, student_number, card_number, department_id)
+      values (${body.email}, ${body.fullName}, ${body.fullNameAr ?? null}, ${body.role}, ${body.studentNumber ?? null}, ${body.cardNumber ?? null}, ${body.departmentId ?? null})
       returning id, email, full_name, role, locale`;
     // An unusable random password until the person sets their own through the reset flow.
     await sql`insert into credentials (user_id, password_hash) values (${u!.id as string}, ${await hashPassword(newOpaqueToken())})`;
@@ -100,12 +107,14 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
       if (taken) throw conflict('email_taken', 'An account with this email already exists.');
     }
     await checkStudentNumber(body.studentNumber, id);
+    await checkCard(body.cardNumber, id);
     const set: Record<string, unknown> = {};
     if (body.email !== undefined) set.email = body.email;
     if (body.fullName !== undefined) set.full_name = body.fullName;
     if (body.fullNameAr !== undefined) set.full_name_ar = body.fullNameAr;
     if (body.role !== undefined) set.role = body.role;
     if (body.studentNumber !== undefined) set.student_number = body.studentNumber;
+    if (body.cardNumber !== undefined) set.card_number = body.cardNumber;
     if (body.active !== undefined) set.active = body.active;
     if (body.departmentId !== undefined) {
       await checkDepartment(body.departmentId);

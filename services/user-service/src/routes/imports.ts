@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { importRequest, missingColumns, parseCsv, ROLES, universityEmail, type CsvRow, type ImportError, type ImportKind, type ImportResult } from '@modaragna/contracts';
+import { cardNumber, importRequest, missingColumns, parseCsv, ROLES, universityEmail, type CsvRow, type ImportError, type ImportKind, type ImportResult } from '@modaragna/contracts';
 import { badRequest, type Db, type ServiceContext } from '@modaragna/service-kit';
 import { recordAudit } from '../audit.js';
 import type { UserConfig } from '../config.js';
@@ -16,8 +16,8 @@ export function readTable(kind: ImportKind, csv: string): CsvRow[] {
   return t.rows;
 }
 
-type Person = { line: number; email: string; fullName: string; fullNameAr: string | null; role: string; studentNumber: string | null; departmentId: string | null };
-type Existing = { id: string; email: string; fullName: string; fullNameAr: string | null; role: string; studentNumber: string | null; departmentId: string | null };
+type Person = { line: number; email: string; fullName: string; fullNameAr: string | null; role: string; studentNumber: string | null; cardNumber: string | null; departmentId: string | null };
+type Existing = { id: string; email: string; fullName: string; fullNameAr: string | null; role: string; studentNumber: string | null; cardNumber: string | null; departmentId: string | null };
 
 /**
  * Bulk loading of real data by an administrator. Every import runs the same checks as a preview
@@ -36,9 +36,10 @@ export function importRoutes(ctx: ServiceContext<UserConfig>) {
       const errors: ImportError[] = [];
       const reject = (r: CsvRow, value: string, reason: string) => void errors.push({ line: r.line, value: value.slice(0, 80), reason });
       const departments = new Map((await tx`select id, code from departments`).map((d) => [String(d.code), String(d.id)]));
-      const known = (await tx`select id, email::text as email, full_name, full_name_ar, role, student_number, department_id from users`) as unknown as Existing[];
+      const known = (await tx`select id, email::text as email, full_name, full_name_ar, role, student_number, card_number, department_id from users`) as unknown as Existing[];
       const byEmail = new Map(known.map((u) => [u.email.toLowerCase(), u]));
       const numberOwner = new Map(known.filter((u) => u.studentNumber).map((u) => [u.studentNumber!, u.email.toLowerCase()]));
+      const cardOwner = new Map(known.filter((u) => u.cardNumber).map((u) => [u.cardNumber!, u.email.toLowerCase()]));
       const seen = new Set<string>();
       const create: Person[] = [];
       const update: (Person & { id: string })[] = [];
@@ -60,19 +61,25 @@ export function importRoutes(ctx: ServiceContext<UserConfig>) {
         const number = v.student_number || null;
         if (number && (role !== 'student' || number.length > 32)) { reject(r, number, 'invalid_student_number'); continue; }
         if (number && (numberOwner.get(number) ?? key) !== key) { reject(r, number, 'student_number_taken'); continue; }
+        const card = v.card_number ? cardNumber.safeParse(v.card_number) : null;
+        if (card && !card.success) { reject(r, v.card_number!, 'invalid_card_number'); continue; }
+        const cardNo = card?.data ?? null;
+        if (cardNo && (cardOwner.get(cardNo) ?? key) !== key) { reject(r, v.card_number!, 'card_number_taken'); continue; }
         const before = byEmail.get(key);
         // A role change ends sessions and is audited per person, so it stays a deliberate act on the person's page.
         if (before && before.role !== role) { reject(r, key, 'role_differs'); continue; }
         if (number) numberOwner.set(number, key);
+        if (cardNo) cardOwner.set(cardNo, key);
         // An empty cell never clears a value that is already on the account.
         const p: Person = {
           line: r.line, email: key, fullName: v.full_name!, role,
           fullNameAr: v.full_name_ar || before?.fullNameAr || null,
           studentNumber: number ?? before?.studentNumber ?? null,
+          cardNumber: cardNo ?? before?.cardNumber ?? null,
           departmentId: department ?? before?.departmentId ?? null,
         };
         if (!before) create.push(p);
-        else if (before.fullName === p.fullName && before.fullNameAr === p.fullNameAr && before.studentNumber === p.studentNumber && before.departmentId === p.departmentId) unchanged++;
+        else if (before.fullName === p.fullName && before.fullNameAr === p.fullNameAr && before.studentNumber === p.studentNumber && before.cardNumber === p.cardNumber && before.departmentId === p.departmentId) unchanged++;
         else update.push({ ...p, id: before.id });
       }
 
@@ -82,11 +89,11 @@ export function importRoutes(ctx: ServiceContext<UserConfig>) {
           await tx`insert into users ${tx(
             create.slice(i, i + 500).map((p) => ({
               email: p.email, full_name: p.fullName, full_name_ar: p.fullNameAr, role: p.role, student_number: p.studentNumber,
-              department_id: p.departmentId, welcome_pending: body.sendWelcome,
+              card_number: p.cardNumber, department_id: p.departmentId, welcome_pending: body.sendWelcome,
             })),
           )}`;
         for (const p of update)
-          await tx`update users set full_name = ${p.fullName}, full_name_ar = ${p.fullNameAr}, student_number = ${p.studentNumber}, department_id = ${p.departmentId}, updated_at = now() where id = ${p.id}`;
+          await tx`update users set full_name = ${p.fullName}, full_name_ar = ${p.fullNameAr}, student_number = ${p.studentNumber}, card_number = ${p.cardNumber}, department_id = ${p.departmentId}, updated_at = now() where id = ${p.id}`;
       }
       return { applied: body.apply, rows: rows.length, counts: { create: create.length, update: update.length, unchanged }, errors };
     });

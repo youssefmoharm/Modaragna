@@ -9,15 +9,15 @@ inventing data for it.
 - **The demo simulates the SIS, the photo portal and the cameras** (`services/externals-sim`) and labels
   the data. A live installation does not run the simulator.
 - **Student information system.** There is no live connection yet; it needs the university's API access.
-  A live installation loads people, courses, enrolments and rooms from CSV files instead. The timetable
-  is typed in.
+  A live installation loads people, courses, enrolments, rooms and the timetable from CSV files instead.
 - **Face recognition** compares simulated face signatures, so it is off in a live installation and
   attendance uses the QR code. A real model needs a consent and data protection review first.
 - **People counting** has a real interface: a device sends its number with a private key. No device is
   included, and none has been tried yet. Without one, shared areas show no number, and forecasts and
   energy advice have nothing to work from.
-- **Laboratory doors.** Rules, grants and incidents are real, but no door reader is connected. The demo
-  can simulate an entry; a live installation cannot record one.
+- **Laboratory doors** have a real interface: a card reader sends a card number with a private key and is
+  told whether to open. No reader is included, and none has been tried yet. "Allowed" in the log means the
+  door was told to open, not that someone walked in.
 
 ## AI
 
@@ -29,8 +29,10 @@ inventing data for it.
   live installation refuses the upload and asks for a transcript.
 - The hosted Whisper API accepts files up to 25 MB. Longer recordings need a self-hosted endpoint in
   `ASR_URL`.
-- The Claude and Whisper code paths have not been run against the real APIs in this environment, because
+- The Claude and OpenAI code paths have not been run against the real APIs in this environment, because
   no keys were provided.
+- The speech-to-text container (`--speech`) was tried with short recordings of clear read speech, not with a
+  real lecture. Its best measured model got about 1 Arabic word in 10 wrong. See `docs/deployment.md`.
 
 ## Product
 
