@@ -4,7 +4,7 @@
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },
     "typecheck": { "dependsOn": ["^build"] },
     "test": { "dependsOn": ["^build"], "passThroughEnv": ["TEST_DATABASE_URL_TEMPLATE"] },
-    "test:coverage": { "dependsOn": ["^build"], "outputs": ["coverage/**"] },
+    "test:coverage": { "dependsOn": ["^build"], "passThroughEnv": ["TEST_DATABASE_URL_TEMPLATE"], "outputs": ["coverage/**"] },
     "dev": { "cache": false, "persistent": true }
   }
 }
