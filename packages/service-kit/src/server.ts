@@ -144,6 +144,10 @@ export async function createService<C extends BaseConfig>(opts: ServiceOptions<C
     if (err.statusCode && err.statusCode < 500) {
       return reply.status(err.statusCode).send({ error: { code: 'bad_request', message: err.message } });
     }
+    // PostgreSQL cannot store the zero character. Nobody types one, so it is the request that is wrong.
+    if (err.code === '22021' || err.code === '22P05') {
+      return reply.status(400).send({ error: { code: 'validation_failed', message: 'The text contains a character that cannot be stored.' } });
+    }
     req.log.error({ err }, 'unhandled error');
     return reply.status(500).send({ error: { code: 'internal_error', message: 'Something went wrong on our side. Try again.' } });
   });
