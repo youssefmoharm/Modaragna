@@ -126,7 +126,11 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     }
   }
 
-  /** Current counts with the FR 4.5 rule: unavailable when every camera of the area has been offline over 3 minutes. */
+  /**
+   * Current counts with the FR 4.5 rule: unavailable when every camera of the area has been offline over 3 minutes.
+   * In a live installation one silent counter is enough: the area gets no new counts then (see liveCycle), so its
+   * last number would stay on screen as if it were current.
+   */
   async function currentAreas() {
     const { items: spaces } = await call<{ items: Space[] }>('campus', '/internal/spaces');
     const shared = spaces.filter((s) => s.kind === 'shared_area');
@@ -136,7 +140,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
       select distinct on (area_id) area_id, counted_at, people from counts
       where area_id in ${sql(ids)} and counted_at > now() - interval '15 minutes'
       order by area_id, counted_at desc`;
-    const health = await sql`select area_id, bool_or(online) as any_online, min(offline_since) as offline_since, count(*)::int as cameras
+    const health = await sql`select area_id, bool_or(online) as any_online, bool_and(online) as all_online, min(offline_since) as offline_since, count(*)::int as cameras
       from camera_health where purpose = 'occupancy' and area_id in ${sql(ids)} group by area_id`;
     const byArea = new Map(latest.map((l) => [String(l.areaId), l]));
     const hByArea = new Map(health.map((h) => [String(h.areaId), h]));
@@ -149,7 +153,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
       if (!s.hasOccupancyCamera) {
         count = null;
         reason = 'no_camera';
-      } else if (h && !h.anyOnline && h.offlineSince && (h.offlineSince as Date).getTime() < cutoff) {
+      } else if (h && !(simulateExternals() ? h.anyOnline : h.allOnline) && h.offlineSince && (h.offlineSince as Date).getTime() < cutoff) {
         count = null;
         reason = 'camera_offline';
       } else if (!l) {
