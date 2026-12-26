@@ -9,6 +9,8 @@ import { SERVICES, serviceUrl, type ServiceName } from '@modaragna/contracts';
 const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  // The gateway (or Vercel) compresses once; doing it here as well only costs time.
+  compress: false,
   reactStrictMode: true,
   agentRules: false,
   experimental: { agentUpgrade: false },
