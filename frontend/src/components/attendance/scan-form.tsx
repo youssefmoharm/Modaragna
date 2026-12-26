@@ -61,6 +61,7 @@ export function ScanForm({ options, initialOccurrence, initialCode }: { options:
 
   return (
     <form
+      method="post"
       className={ui.formGrid}
       style={{ maxWidth: 520 }}
       onSubmit={(e) => {

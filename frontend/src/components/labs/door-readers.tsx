@@ -58,6 +58,7 @@ export function AddReader({ labs }: { labs: Lab[] }) {
           <KeyOnce name={made.label} value={made.key} onDone={close} />
         ) : (
           <form
+            method="post"
             className={ui.formGrid}
             onSubmit={async (e) => {
               e.preventDefault();

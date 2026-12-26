@@ -26,6 +26,7 @@ export function UserCreate({ departments }: { departments: Department[] }) {
       </Button>
       <Dialog open={open} onOpenChange={setOpen} title={m.users.addTitle} description={m.users.addLead}>
         <form
+          method="post"
           className={ui.formGrid}
           onSubmit={async (e) => {
             e.preventDefault();

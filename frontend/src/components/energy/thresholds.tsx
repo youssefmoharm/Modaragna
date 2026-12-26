@@ -19,6 +19,7 @@ export function ThresholdsForm({ initial }: { initial: { lowPercent: number; hig
   const bad = Number(low) >= Number(high);
   return (
     <form
+      method="post"
       className={ui.formGrid}
       onSubmit={async (e) => {
         e.preventDefault();

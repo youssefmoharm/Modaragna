@@ -74,7 +74,7 @@ function PolicyEdit({ lab, onClose }: { lab: Lab; onClose: () => void }) {
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={fill(m.labs.hoursTitle, { lab: t.labName(lab.building, lab.name, lab.nameAr) })}>
-      <form className={s.form} onSubmit={submit}>
+      <form method="post" className={s.form} onSubmit={submit}>
         {flash ? <Notice tone={flash.tone} live>{flash.text}</Notice> : null}
         <fieldset className={s.days}>
           <legend className={ui.label}>{m.labs.days}</legend>

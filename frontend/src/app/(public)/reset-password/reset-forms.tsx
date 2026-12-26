@@ -19,6 +19,7 @@ export function ResetRequest() {
   if (state === 'sent') return <Notice tone="ok" live>{fill(m.auth.resetSent, { email })}</Notice>;
   return (
     <form
+      method="post"
       className={s.form}
       noValidate
       onSubmit={async (e) => {
@@ -64,6 +65,7 @@ export function ResetConfirm({ token }: { token: string }) {
     );
   return (
     <form
+      method="post"
       className={s.form}
       noValidate
       onSubmit={async (e) => {

@@ -22,6 +22,7 @@ export function GenerateReport({ types }: { types: ReportType[] }) {
   const needsPeriod = type !== 'privacy';
   return (
     <form
+      method="post"
       className={ui.formGrid}
       onSubmit={async (e) => {
         e.preventDefault();

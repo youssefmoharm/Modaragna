@@ -42,7 +42,7 @@ export function LoginForm({ next, demo }: { next?: string; demo: { email: string
 
   return (
     <>
-      <form className={s.form} onSubmit={submit} noValidate>
+      <form method="post" className={s.form} onSubmit={submit} noValidate>
         {error ? (
           <Notice tone="bad" live>
             {error}

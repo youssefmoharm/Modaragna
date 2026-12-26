@@ -11,6 +11,8 @@ function watch(page: Page) {
   const errors: string[] = [];
   // WebKit reports a background request that stops because the person moved on as an access error.
   page.on('pageerror', (e) => /_rsc=.*access control checks/.test(e.message) || errors.push(`${new URL(page.url()).pathname}: ${e.message}`));
+  // Something the page's own security policy refused: a script, style, picture or request it needs.
+  page.on('console', (m) => { if (m.type() === 'error' && /content.security.policy/i.test(m.text())) errors.push(`${new URL(page.url()).pathname}: ${m.text()}`); });
   return errors;
 }
 

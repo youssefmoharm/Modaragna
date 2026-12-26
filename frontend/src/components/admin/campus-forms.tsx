@@ -79,6 +79,7 @@ export function BuildingDialog({ building, departments }: { building?: BuildingR
       )}
       <Dialog open={open} onOpenChange={setOpen} title={b ? m.campusAdmin.editBuilding : m.campusAdmin.addBuilding}>
         <form
+          method="post"
           className={ui.formGrid}
           onSubmit={async (e) => {
             e.preventDefault();
@@ -191,6 +192,7 @@ export function SpaceDialog({
       )}
       <Dialog open={open} onOpenChange={setOpen} title={sp ? m.campusAdmin.editSpace : m.campusAdmin.addSpace}>
         <form
+          method="post"
           className={ui.formGrid}
           onSubmit={async (e) => {
             e.preventDefault();
