@@ -31,6 +31,9 @@ inventing data for it.
   `ASR_URL`.
 - The Claude and Whisper code paths have not been run against the real APIs in this environment, because
   no keys were provided.
+- The speech-to-text container (`--speech`) builds and starts, but it has not transcribed a real recording
+  yet: the model download was blocked where it was developed. Accuracy in Arabic, speed and memory use are
+  unmeasured.
 
 ## Product
 
