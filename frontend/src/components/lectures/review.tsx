@@ -193,7 +193,7 @@ export function MinutesReview({ data }: { data: ReviewData }) {
         </Panel>
         {transcript ? (
           <Panel
-            title={m.review.transcript}
+            title={transcript.source === 'slides' ? m.review.slidesText : m.review.transcript}
             description={m.review[`transcriptSource_${transcript.source}` as keyof typeof m.review] ?? transcript.source}
             actions={
               <Button size="small" variant="ghost" onClick={() => setShowTx((v) => !v)} aria-expanded={showTx}>
