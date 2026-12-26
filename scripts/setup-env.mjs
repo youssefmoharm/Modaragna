@@ -3,7 +3,8 @@
 //
 //   node scripts/setup-env.mjs                 a demo on this machine
 //   node scripts/setup-env.mjs --live --domain campus.example.edu --smtp-host smtp.example.edu \
-//        --mail-from "Modaragna <no-reply@example.edu>" [--smtp-port 587] [--smtp-user name] [--tz Africa/Cairo]
+//        --mail-from "Modaragna <no-reply@example.edu>" [--smtp-port 587] [--smtp-user name] [--tz Africa/Cairo] \
+//        [--speech small]   speech-to-text on this server (tiny, base, small, medium, large-v3-turbo-q5_0)
 //                                              a live installation: nothing simulated, HTTPS, real email
 //   SMTP_PASSWORD in the environment is copied into .env, so it never shows in the shell history.
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
@@ -13,10 +14,11 @@ import { parseArgs } from 'node:util';
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    force: { type: 'boolean' }, live: { type: 'boolean' }, domain: { type: 'string' }, tz: { type: 'string' },
+    force: { type: 'boolean' }, live: { type: 'boolean' }, domain: { type: 'string' }, tz: { type: 'string' }, speech: { type: 'string' },
     'smtp-host': { type: 'string' }, 'smtp-port': { type: 'string', default: '587' }, 'smtp-user': { type: 'string', default: '' }, 'mail-from': { type: 'string' },
   },
 });
+const SPEECH_MODELS = ['tiny', 'base', 'small', 'medium', 'large-v3-turbo-q5_0'];
 const target = positionals[0] ?? '.env';
 const stop = (message) => {
   console.error(message);
@@ -35,6 +37,7 @@ if (o.live) {
   // localhost is for rehearsing on one machine; Caddy then uses its own certificate.
   if (o.domain !== 'localhost' && !/^(?=.{4,253}$)([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/i.test(o.domain)) stop('--domain must be a host name such as campus.example.edu, without https://');
   if (!/@[^\s@]+\.[^\s@]+/.test(o['mail-from'])) stop('--mail-from must contain an email address');
+  if (o.speech !== undefined && !SPEECH_MODELS.includes(o.speech)) stop(`--speech must be one of: ${SPEECH_MODELS.join(', ')}`);
   if (!/^\d{1,5}$/.test(o['smtp-port'])) stop('--smtp-port must be a number');
 }
 
@@ -67,6 +70,8 @@ if (o.live)
     SMTP_PASSWORD: quote(process.env.SMTP_PASSWORD ?? ''),
     MAIL_FROM: quote(o['mail-from']),
     ...(o.tz ? { CAMPUS_TZ: o.tz } : {}),
+    // Six hours is enough for a long lecture on a few processor cores.
+    ...(o.speech ? { COMPOSE_PROFILES: 'speech', SPEECH_MODEL: o.speech, ASR_URL: 'http://speech:8080/v1/audio/transcriptions', ASR_TIMEOUT_MINUTES: '360' } : {}),
   });
 
 let out = readFileSync(new URL('../.env.example', import.meta.url), 'utf8').replace(/^(DATABASE_URL_TEMPLATE=.*:)change-me@/m, (_, start) => `${start}${dbPassword}@`);

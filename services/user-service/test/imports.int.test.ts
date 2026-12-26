@@ -3,6 +3,7 @@ import { createHash, generateKeyPairSync } from 'node:crypto';
 import { createServer, type Server } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hash } from '@node-rs/argon2';
+import { signServiceToken } from '@modaragna/service-kit';
 import { resetSchema, useTestDatabase } from '@modaragna/service-kit/testing';
 
 const hasDb = useTestDatabase();
@@ -153,5 +154,27 @@ describe.skipIf(!hasDb)('Imports with a real database', () => {
     const res = await post('admin', '/users', { email: 'new@test.edu', fullName: 'New One', role: 'student', studentNumber: '2026002' });
     expect(res.statusCode).toBe(409);
     expect(res.json().error.code).toBe('student_number_taken');
+  });
+
+  it('imports access cards, stores one spelling, and finds the holder', async () => {
+    const res = await post('admin', '/imports/people', {
+      csv: 'email,full_name,role,card_number\nteacher@test.edu,teacher,instructor,04:a2:1b:9c\nit@test.edu,it,it_administrator,04A21B9C\nadmin@test.edu,admin,administrator,x!', apply: true,
+    });
+    expect(res.json()).toMatchObject({ counts: { update: 1 } });
+    expect(res.json().errors.map((e: { reason: string }) => e.reason)).toEqual(['card_number_taken', 'invalid_card_number']);
+    const headers = { authorization: `Service ${await signServiceToken('campus', process.env.INTERNAL_SERVICE_SECRET!)}` };
+    const find = async (card: string) => (await ctx.app.inject({ method: 'POST', url: '/internal/users/by-card', headers, payload: { card } })).json().user;
+    expect(await find('04 A2 1B 9C')).toMatchObject({ email: 'teacher@test.edu', role: 'instructor', active: true });
+    expect(await find('FFFFFFFF')).toBeNull();
+    const [it_] = await ctx.sql`select id from users where email = 'it@test.edu'`;
+    const patch = await ctx.app.inject({ method: 'PATCH', url: `/users/${it_!.id}`, headers: { cookie: cookies.admin! }, payload: { cardNumber: '04a21b9c' } });
+    expect(patch.json().error.code).toBe('card_number_taken');
+  });
+
+  it('lists every course with its instructors for the timetable import', async () => {
+    const headers = { authorization: `Service ${await signServiceToken('timetable', process.env.INTERNAL_SERVICE_SECRET!)}` };
+    const { items } = (await ctx.app.inject({ method: 'GET', url: '/internal/courses/teaching', headers })).json();
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((c: { instructors: unknown }) => Array.isArray(c.instructors))).toBe(true);
   });
 });

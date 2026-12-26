@@ -12,6 +12,18 @@ services:
       # Browsers that support HTTP/3 use it.
       - "${GATEWAY_TLS_PORT:-443}:443/udp"
 
+  # Optional speech-to-text on this server: setup-env.mjs --speech small. Only the services can reach it.
+  speech:
+    profiles: [speech]
+    build: { context: ., dockerfile: infra/speech/Dockerfile }
+    image: modaragna/speech
+    restart: unless-stopped
+    environment:
+      SPEECH_MODEL: ${SPEECH_MODEL:-small}
+      SPEECH_THREADS: ${SPEECH_THREADS:-}
+    volumes: [models:/models]
+    networks: [internal]
+
   # Every night: one database dump and one archive of the recordings, in ./backup on the server.
   backup:
     image: postgres:16-alpine
@@ -32,3 +44,6 @@ services:
       db:
         condition: service_healthy
     networks: [internal]
+
+volumes:
+  models:

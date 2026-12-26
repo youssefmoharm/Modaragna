@@ -29,13 +29,14 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
   /* The pipeline: transcribe (FR 9.1) → generate (9.2, 9.3) → notify (9.4). One job at a time per replica. */
   async function processNext() {
     const [job] = await sql`
-      update jobs set state = 'running', attempts = attempts + 1, started_at = now()
+      update jobs set state = 'running', attempts = attempts + 1, started_at = now(), heartbeat_at = now()
       where recording_id = (select recording_id from jobs where state = 'queued' order by queued_at for update skip locked limit 1)
       returning recording_id, attempts`;
     if (!job) return false;
     const id = String(job.recordingId);
     let rec: Recording | null = null;
     let course: Course | null = null;
+    const alive = setInterval(() => void sql`update jobs set heartbeat_at = now() where recording_id = ${id} and state = 'running'`.catch(() => {}), 60_000);
     try {
       ({ recording: rec } = await call<{ recording: Recording }>('lecture', `/internal/recordings/${id}`));
       course = await call<Course>('user', `/internal/courses/${rec.courseId}`);
@@ -80,6 +81,8 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
           link: `/lectures/recordings/${id}`,
           dedupeKey: `minutes_failed:${id}:${Date.now()}`,
         }).catch(() => {});
+    } finally {
+      clearInterval(alive);
     }
     return true;
   }
@@ -232,7 +235,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
   if (opts.jobs !== false) {
     // Picks up anything queued while the service was down, and recovers jobs stuck by a crash.
     every(sql, 'minutes.recover', 60, async () => {
-      await sql`update jobs set state = 'queued' where state = 'running' and started_at < now() - interval '20 minutes' and attempts < 3`;
+      await sql`update jobs set state = 'queued' where state = 'running' and coalesce(heartbeat_at, started_at) < now() - interval '5 minutes' and attempts < 3`;
       await drain();
     }, app.log);
   }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { notFound, type ServiceContext } from '@modaragna/service-kit';
-import { ROLES } from '@modaragna/contracts';
+import { cardNumber, ROLES } from '@modaragna/contracts';
 import { recordAudit } from '../audit.js';
 import type { UserConfig } from '../config.js';
 
@@ -68,6 +68,12 @@ export function internalRoutes(ctx: ServiceContext<UserConfig>) {
     if (!u) throw notFound('user');
     return { user: u };
   });
+  /* Who holds an access card, for laboratory door readers. Deactivated people are included, so the refusal names them. */
+  app.post('/internal/users/by-card', guard, async (req) => {
+    const { card } = ctx.parse(z.object({ card: cardNumber }), req.body);
+    const [u] = await sql`select id, email, full_name, role, active, department_id from users where card_number = ${card}`;
+    return { user: u ?? null };
+  });
   app.get('/internal/departments', guard, async () => ({ items: await sql`select id, code from departments` }));
   app.get<{ Params: { id: string } }>('/internal/departments/:id', guard, async (req) => {
     const id = ctx.parse(z.uuid(), req.params.id);
@@ -75,6 +81,15 @@ export function internalRoutes(ctx: ServiceContext<UserConfig>) {
     if (!d) throw notFound('department');
     return { department: d };
   });
+
+  /* What a timetable file refers to: every course with its instructors' emails. */
+  app.get('/internal/courses/teaching', guard, async () => ({
+    items: await sql`
+      select c.id, c.code, c.term,
+             coalesce((select json_agg(json_build_object('id', u.id, 'email', u.email::text)) from course_instructors ci join users u on u.id = ci.instructor_id
+                       where ci.course_id = c.id and u.active), '[]') as instructors
+      from courses c order by c.code`,
+  }));
 
   app.get('/internal/courses', guard, async () => ({
     items: await sql`

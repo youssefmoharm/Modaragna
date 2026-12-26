@@ -1,17 +1,16 @@
 import path from 'node:path';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { buildingInput, cameraInput, equipmentInput, spaceEquipmentInput, simulateExternals, spaceInput } from '@modaragna/contracts';
 import { badRequest, conflict, createService, HttpError, loadConfig, notFound, start, type ServiceContext, type Sql } from '@modaragna/service-kit';
 
+import { deviceIdOf, keyHash, keyMatches, newDeviceKey } from './device-key.js';
 import { campusImportRoutes } from './imports.js';
 import { labAccessRoutes } from './lab-access.js';
 import { maintenanceRoutes } from './maintenance.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const simulate = simulateExternals;
-const keyHash = (key: string) => createHash('sha256').update(key).digest('hex');
 
 export async function buildApp() {
   const config = loadConfig(4002);
@@ -328,7 +327,7 @@ export async function buildApp() {
     const [cam] = await sql`select purpose from cameras where id = ${id}`;
     if (!cam) throw notFound('camera');
     if (cam.purpose !== 'occupancy') throw badRequest('purpose_not_allowed', 'Only people counters in shared areas report counts.');
-    const key = `mdk_${id.replaceAll('-', '')}_${randomBytes(32).toString('base64url')}`;
+    const key = newDeviceKey('mdk', id);
     await sql`update cameras set key_hash = ${keyHash(key)}, key_created_at = now() where id = ${id}`;
     await audit(req, 'counter_key_created', { id });
     return { key };
@@ -361,9 +360,9 @@ function internal(ctx: ServiceContext, spaceSelect: () => unknown) {
   /* Which camera a counter's key belongs to, for the Occupancy service. */
   app.post('/internal/cameras/verify-key', svc, async (req) => {
     const { key } = ctx.parse(z.object({ key: z.string().max(200) }), req.body);
-    const id = /^mdk_([0-9a-f]{32})_/.exec(key)?.[1]?.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+    const id = deviceIdOf('mdk', key);
     const [cam] = id ? await sql`select id, active, purpose, key_hash from cameras where id = ${id}` : [];
-    const ok = !!cam?.keyHash && timingSafeEqual(Buffer.from(String(cam.keyHash)), Buffer.from(keyHash(key)));
+    const ok = !!cam && keyMatches(key, cam.keyHash);
     return { camera: ok && cam!.active && cam!.purpose === 'occupancy' ? { id: cam!.id } : null };
   });
   app.get<{ Querystring: { purpose?: string } }>('/internal/cameras', svc, async (req) => {

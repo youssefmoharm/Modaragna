@@ -1,16 +1,17 @@
 /**
  * Laboratory access control, grants and IT alerts (smart campus phase 3).
  *
- * No door hardware is integrated, so every attempt comes from a simulated source and is stored
- * with verified_physical = false. A refused attempt is never stored as an entry; the database
- * enforces both. Refusals raise an IT incident, grouped per person and laboratory over 15 minutes.
+ * In the demo every attempt comes from a simulated source. In a live installation attempts come only
+ * from card readers at the doors (door-readers.ts), stored with verified_physical = true. A refused
+ * attempt is never stored as an entry; the database enforces both. Refusals raise an IT incident, grouped per person and laboratory over 15 minutes.
  */
 import { z } from 'zod';
 import { simulateExternals, incidentActionInput, labGrantDecisionInput, labGrantInput, labGrantRequestInput, labPolicyInput } from '@modaragna/contracts';
 import { badRequest, conflict, notFound, notify, type Db, type ServiceContext } from '@modaragna/service-kit';
+import { doorReaderRoutes } from './door-readers.js';
 import { decide, severity, type Grant, type Lab, type Person } from './lab-rules.js';
 
-type Profile = { id: string; fullName: string; email: string; role: string; active: boolean; departmentId: string | null };
+export type Profile = { id: string; fullName: string; email: string; role: string; active: boolean; departmentId: string | null };
 const RANK = { low: 0, medium: 1, high: 2 } as const;
 const toTime = (m: number) => (m === 1440 ? '24:00' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -56,25 +57,34 @@ export function labAccessRoutes(ctx: ServiceContext) {
    * Decides one attempt and records it, raising or escalating an incident when refused.
    * Serialised per person and laboratory so repeated attempts are counted exactly.
    */
-  async function attempt(req: Parameters<typeof ctx.user>[0], userId: string, spaceId: string, at: Date, source: 'self_service_simulated' | 'it_simulator') {
+  async function simulated(req: Parameters<typeof ctx.user>[0], userId: string, spaceId: string, at: Date, source: 'self_service_simulated' | 'it_simulator') {
     // Made-up entries have no place in a live installation's access log.
     if (!simulateExternals()) throw conflict('simulation_off', 'Simulated entries are turned off in this installation.');
-    const me = ctx.user(req);
-    const person = await profile(userId);
+    return attempt({ person: await profile(userId), spaceId, at, source, actorId: ctx.user(req).userId, ip: req.ip });
+  }
+
+  type Attempt = { person: Profile | null; spaceId: string; at: Date; ip: string } & (
+    | { source: 'self_service_simulated' | 'it_simulator'; actorId: string; readerId?: undefined }
+    | { source: 'door_reader'; readerId: string; actorId?: undefined }
+  );
+  async function attempt({ person, spaceId, at, source, actorId, readerId, ip }: Attempt) {
+    const userId = person?.id ?? null;
+    const physical = source === 'door_reader';
+    const record = (action: string, detail: Record<string, unknown>, outcome: string) =>
+      call('user', '/internal/audit', { body: { userId: actorId ?? userId, action, result: outcome, detail, ip } }).catch(() => {});
     const result = await sql.begin(async (tx) => {
-      await tx`select pg_advisory_xact_lock(hashtextextended(${`lab:${userId}:${spaceId}`}, 0))`;
+      await tx`select pg_advisory_xact_lock(hashtextextended(${`lab:${userId ?? 'unknown'}:${spaceId}`}, 0))`;
       const lab = await loadLab(tx, spaceId);
-      const grants = await activeGrants(tx, userId, spaceId);
-      const d = decide(lab, person as Person, grants, at);
+      const d = person ? decide(lab, person, await activeGrants(tx, person.id, spaceId), at) : { decision: 'denied' as const, rule: 'unknown_card', grantId: null };
       let incident: Record<string, unknown> | null | undefined = null;
       if (d.decision === 'denied') {
         const [{ n }] = (await tx`
           select count(*)::int as n from lab_access_attempts
-          where user_id = ${userId} and space_id = ${spaceId} and decision = 'denied' and attempted_at > ${at}::timestamptz - interval '15 minutes'`) as unknown as [{ n: number }];
+          where user_id is not distinct from ${userId}::uuid and space_id = ${spaceId} and decision = 'denied' and attempted_at > ${at}::timestamptz - interval '15 minutes'`) as unknown as [{ n: number }];
         const recent = n + 1;
         const sev = severity(d.rule, recent);
         const [open] = await tx`
-          select * from lab_incidents where user_id = ${userId} and space_id = ${spaceId} and status <> 'resolved'
+          select * from lab_incidents where user_id is not distinct from ${userId}::uuid and space_id = ${spaceId} and status <> 'resolved'
             and last_at > ${at}::timestamptz - interval '15 minutes' order by last_at desc limit 1 for update`;
         if (open) {
           const raised = RANK[sev] > RANK[open.severity as keyof typeof RANK] ? sev : (open.severity as string);
@@ -90,33 +100,33 @@ export function labAccessRoutes(ctx: ServiceContext) {
       }
       const [row] = await tx`
         insert into lab_access_attempts (space_id, user_id, user_role, user_department_id, attempted_at, decision, reason, rule, grant_id,
-          source, entry_recorded, incident_id, actor_id)
-        values (${spaceId}, ${userId}, ${person.role}, ${person.departmentId}, ${at}, ${d.decision}, ${d.rule}, ${d.rule}, ${d.grantId},
-          ${source}, ${d.decision === 'allowed'}, ${(incident?.id as string) ?? null}, ${me.userId})
+          source, verified_physical, reader_id, entry_recorded, incident_id, actor_id)
+        values (${spaceId}, ${userId}, ${person?.role ?? null}, ${person?.departmentId ?? null}, ${at}, ${d.decision}, ${d.rule}, ${d.rule}, ${d.grantId},
+          ${source}, ${physical}, ${readerId ?? null}, ${d.decision === 'allowed'}, ${(incident?.id as string) ?? null}, ${actorId ?? null})
         returning *`;
       return { lab, d, incident, row: row! };
     });
     const labName = `${result.lab.buildingCode} ${result.lab.name}`;
     if (result.d.decision === 'denied' && result.incident) {
       const inc = result.incident;
-      await audit(req, 'lab_access_denied', { spaceId, userId, rule: result.d.rule, incidentId: inc.id, source }, 'denied');
+      await record('lab_access_denied', { spaceId, userId, rule: result.d.rule, incidentId: inc.id, source }, 'denied');
       // One alert per incident and severity: a repeat that raises the severity alerts again.
       await notify(call, {
         roles: ['it_administrator'],
         type: 'lab_access_alert',
         titleKey: `lab_access_alert.title.${inc.severity as string}`,
-        bodyKey: `lab_access_alert.body.${result.d.rule}`,
-        params: { lab: labName, person: person.fullName, count: Number(inc.recent) },
+        bodyKey: `${physical ? 'lab_door_alert' : 'lab_access_alert'}.body.${result.d.rule}`,
+        params: { lab: labName, person: person?.fullName ?? '', count: Number(inc.recent) },
         link: `/incidents?open=${inc.id as string}`,
         dedupeKey: `lab_incident:${inc.id as string}:${inc.severity as string}`,
       }).catch((err) => app.log.error({ err }, 'lab access alert failed'));
     } else {
-      await audit(req, 'lab_access_allowed', { spaceId, userId, rule: result.d.rule, source });
+      await record('lab_access_allowed', { spaceId, userId, rule: result.d.rule, source }, 'success');
     }
     return {
       attempt: {
         id: Number(result.row.id), decision: result.d.decision, rule: result.d.rule, attemptedAt: result.row.attemptedAt, source,
-        simulated: true, verifiedPhysical: false, entryRecorded: result.row.entryRecorded,
+        simulated: !physical, verifiedPhysical: physical, entryRecorded: result.row.entryRecorded,
       },
       lab: labView(result.lab),
       incident: result.incident ? { id: result.incident.id, severity: result.incident.severity, attemptCount: result.incident.attemptCount } : null,
@@ -160,14 +170,14 @@ export function labAccessRoutes(ctx: ServiceContext) {
   app.post('/lab-access/attempts', guard('labaccess.attempt'), async (req) => {
     const me = ctx.user(req);
     const { spaceId } = ctx.parse(z.object({ spaceId: z.uuid() }), req.body);
-    return attempt(req, me.userId, spaceId, new Date(), 'self_service_simulated');
+    return simulated(req, me.userId, spaceId, new Date(), 'self_service_simulated');
   });
 
   app.post('/lab-access/simulate', guard('labaccess.simulate'), async (req) => {
     const b = ctx.parse(z.object({ userId: z.uuid(), spaceId: z.uuid(), at: z.iso.datetime({ offset: true }).optional() }), req.body);
     const at = b.at ? new Date(b.at) : new Date();
     if (Math.abs(at.getTime() - Date.now()) > 7 * 86_400_000) throw badRequest('time_out_of_range', 'Simulate a time within a week of now.');
-    return attempt(req, b.userId, b.spaceId, at, 'it_simulator');
+    return simulated(req, b.userId, b.spaceId, at, 'it_simulator');
   });
 
   app.get('/lab-access/attempts', guard('labaccess.read'), async (req) => {
@@ -349,6 +359,8 @@ export function labAccessRoutes(ctx: ServiceContext) {
   };
   app.get('/lab-access/summary', guard('labaccess.read'), summary);
   app.get('/internal/lab-access/summary', { preHandler: ctx.requireService }, summary);
+
+  doorReaderRoutes(ctx, { attempt, audit, loadLab: (id) => loadLab(sql, id) });
 
   /* Attempts per lab, person, decision and campus day, and incidents open or active in the range: for dashboards. */
   app.post('/internal/lab-access/stats', { preHandler: ctx.requireService }, async (req) => {

@@ -5,7 +5,7 @@ works without keys; output from built-in or simulated sources is labelled in the
 
 | Feature | Requirement | With keys | Without keys (default) | Code |
 |---|---|---|---|---|
-| Transcription | FR9 | Whisper: hosted (`OPENAI_API_KEY`, up to 25 MB) or self-hosted (`ASR_URL`) | Instructor's attached transcript, else a labelled sample transcript | `services/minutes-service/src/adapters.ts` |
+| Transcription | FR9 | Whisper: hosted (`OPENAI_API_KEY`, up to 25 MB) or self-hosted (`ASR_URL`; `infra/speech` runs one on the same server) | Instructor's attached transcript, else a labelled sample transcript | `services/minutes-service/src/adapters.ts` |
 | Minutes, summary, quiz | FR9 | Claude (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, default `claude-sonnet-5-5`) | Built-in extractive generator: only sentences from the transcript | `services/minutes-service/src/adapters.ts`, `builtin.ts` |
 | Lecture questions | FR10 | Claude writes the answer from the retrieved passages only, or says it is not covered | The most relevant sentences from the passages | `services/search-service/src/main.ts`, `retrieval.ts` |
 | Occupancy forecast | FR6 | — | Weekly-pattern model with same-day correction, no external service | `services/prediction-service/src/model.ts` |
