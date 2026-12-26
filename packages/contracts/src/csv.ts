@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod.js';
 
 /** One rejected row: the line in the file, which column, and a stable reason the web app translates. */
 export type ImportError = { line: number; value: string; reason: string };

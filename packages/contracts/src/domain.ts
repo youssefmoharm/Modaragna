@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod.js';
 import { ROLES } from './roles.js';
 
 /* ---------- shared primitives ---------- */
