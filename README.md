@@ -145,8 +145,9 @@ Diagrams are in [`diagrams/`](diagrams/), requirements and Scrum documents in [`
 
 ## Quality
 
-- **200 unit and integration tests** across 16 packages, run against a real database.
-- **53 browser tests**: sign-in for every role, QR attendance, account management, a phone layout, and a
+- **321 unit and integration tests** across 17 packages, run against a real database, with at least 70% of every
+  service covered.
+- **80 browser tests** in Chromium, Firefox and WebKit: sign-in for every role, QR attendance, account management, a phone layout, and a
   WCAG 2.1 AA scan of every role's screens in English and Arabic.
 - Requirement-by-requirement coverage, and how each was verified, is in
   [docs/features.md](docs/features.md). What is not done yet is in [docs/limitations.md](docs/limitations.md).
@@ -160,6 +161,7 @@ Diagrams are in [`diagrams/`](diagrams/), requirements and Scrum documents in [`
 | `packages/` | Shared contracts and service toolkit |
 | `infra/` | Postgres roles script, Caddy gateway, service Dockerfile |
 | `tools/seed/` | Demo data |
+| `tools/people-counter/` | Counts people in IP cameras and sends only the number |
 | `tests/e2e/` | Playwright end-to-end and accessibility tests |
 | `docs/` | Requirements (Section 2), Scrum (Section 3), brand, and the guides below |
 | `diagrams/` | Architecture (draw.io), use case, class (PlantUML) and object diagrams |

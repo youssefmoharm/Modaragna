@@ -4,7 +4,7 @@ Each functional requirement from Section 2 (`docs/requirements/`) with where it 
 checked. "Automated" means a test in this repository runs it on every CI build; "checked by hand" means
 it was exercised in the running app (English and Arabic screenshots) but has no automated test yet.
 
-**Test totals at the time of writing:** 200 unit and integration tests across 16 packages, and 53
+**Test totals at the time of writing:** 321 unit and integration tests across 17 packages, and 80
 browser tests (functional, WCAG 2.1 AA scans of every role's screens in both languages, and a phone-size
 check), all passing.
 
@@ -46,5 +46,5 @@ check), all passing.
 | Pop-up alerts | New alerts pop up in the corner within about 15 seconds, while the tab is open (this is polling, not push); the unread count follows | Automated: e2e a timetable change pops up for the student without a reload |
 | Responsive | 360 px phones to wide screens; the navigation folds into a menu | Automated: every screen from 360 to 1920 px in both languages, in Chromium, Firefox and WebKit (no sideways scrolling) |
 | Roles | Six roles; each sees only its own menu and pages; every service checks the role again | Automated: contracts role tests, integration tests, e2e |
-| Security | Argon2id passwords, Ed25519-signed short-lived tokens in httpOnly cookies, rotating refresh tokens, per-service database roles, rate-limited sign-in, CSV formula neutralisation, file type checks, internal routes blocked at the gateway, security headers | Integration tests and a manual review; `pnpm audit --prod` clean at the time of writing |
+| Security | Argon2id passwords, Ed25519-signed short-lived tokens in httpOnly cookies, rotating refresh tokens, per-service database roles, rate-limited sign-in, CSV formula neutralisation, file type checks, internal routes blocked at the gateway, security headers, and a content policy that lets only this site's scripts run | Integration tests, a manual review, and a signed-in OWASP ZAP attack scan of the demo with nothing serious left (its check for script injection through page addresses was stopped part-way, and it covered 14 kinds of change requests, not all of them); `pnpm audit --prod` clean at the time of writing |
 | Deployment | One Docker image per service, Caddy gateway with automatic HTTPS, CI that builds and tests the whole stack | Automated: CI builds the Compose stack and runs the browser tests against it |

@@ -13,7 +13,8 @@ inventing data for it.
 - **Face recognition** compares simulated face signatures, so it is off in a live installation and
   attendance uses the QR code. A real model needs a consent and data protection review first.
 - **People counting** works with ordinary IP cameras (`tools/people-counter`) or any device that sends its number
-  with a private key. It was tried with public photos and not yet with a real camera, and on crowded photos it is
+  with a private key. It was tried with public photos and a simulated
+  camera stream (RTSP), not yet with a real camera, and on crowded photos it is
   below the accuracy target (NFR5). The measurements are in [deployment.md](deployment.md). Without a counter, shared
   areas show no number, and forecasts and energy advice have nothing to work from.
 - **Laboratory doors** have a real interface: a card reader sends a card number with a private key and is
@@ -47,7 +48,8 @@ inventing data for it.
 
 - The live installation test uploads a recording with a transcript; transcription itself is not part of the automated tests.
 - The live installation was rehearsed on one machine with a handful of accounts: not on a public server,
-  not with a certificate from a public authority and not with a real mail server. The load test ran on the demo.
+  not with a certificate from a public authority and not with a real mail server. The load test and
+  the security scan ran on the demo.
 - The rehearsal in `tests/e2e/live` is run by hand; CI runs the demo suite only.
 
 ## Repository setup (needs a repository owner)
