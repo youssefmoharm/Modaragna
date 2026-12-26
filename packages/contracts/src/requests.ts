@@ -15,7 +15,7 @@
  * Equal scores are served first come, first served (submission time), then by a database
  * sequence number, which never repeats, so the order is always the same and always fair.
  */
-import { z } from 'zod';
+import { z } from './zod.js';
 import { timeOfDay, uuid, WEEKDAYS } from './domain.js';
 
 export const REQUEST_KINDS = ['one_off', 'permanent'] as const;
