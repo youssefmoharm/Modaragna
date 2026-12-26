@@ -86,6 +86,7 @@ output as such. See [`ai/README.md`](../ai/README.md).
 | Variable | Default | What it does |
 |---|---|---|
 | `DEMO_ACCOUNTS` | shown | Set to `false` to hide the demo accounts on the sign-in page. Always set it to `false` outside a demo. |
+| `WEB_PROCESSES` | one per core, up to 4 | How many processes serve the web app in Docker. |
 | `<NAME>_SERVICE_URL` | as above | Used in development, where the web app forwards `/api/<service>/…` itself. |
 
 ## Docker Compose only
@@ -95,7 +96,8 @@ These are read by `docker-compose.yml`, not by the services.
 | Variable | Default | What it does |
 |---|---|---|
 | `COMPOSE_FILE` | `docker-compose.yml` | A live installation uses `docker-compose.yml:docker-compose.live.yml`. |
-| `COMPOSE_PROFILES` | empty | `speech` also runs speech-to-text on this server (live only). |
+| `COMPOSE_PROFILES` | empty | `speech` also runs speech-to-text on this server, `counter` counts people in your cameras (live only). Separate them with a comma. |
+| `COUNTER_THREADS` | all cores | How many processor cores people counting uses. |
 | `SPEECH_MODEL`, `SPEECH_THREADS` | `small`, all cores | The speech model, and how many processor cores it uses. |
 | `BACKUP_HOUR_UTC`, `BACKUP_KEEP_DAYS` | `1`, `14` | Live only: when the nightly backup runs, and how many days are kept. |
 | `ENV_FILE` | `.env` | Which env file the containers load. |

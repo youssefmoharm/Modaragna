@@ -12,9 +12,10 @@ inventing data for it.
   A live installation loads people, courses, enrolments, rooms and the timetable from CSV files instead.
 - **Face recognition** compares simulated face signatures, so it is off in a live installation and
   attendance uses the QR code. A real model needs a consent and data protection review first.
-- **People counting** has a real interface: a device sends its number with a private key. No device is
-  included, and none has been tried yet. Without one, shared areas show no number, and forecasts and
-  energy advice have nothing to work from.
+- **People counting** works with ordinary IP cameras (`tools/people-counter`) or any device that sends its number
+  with a private key. It was tried with public photos and not yet with a real camera, and on crowded photos it is
+  below the accuracy target (NFR5). The measurements are in [deployment.md](deployment.md). Without a counter, shared
+  areas show no number, and forecasts and energy advice have nothing to work from.
 - **Laboratory doors** have a real interface: a card reader sends a card number with a private key and is
   told whether to open. No reader is included, and none has been tried yet. "Allowed" in the log means the
   door was told to open, not that someone walked in.
@@ -32,22 +33,21 @@ inventing data for it.
 - The Claude and OpenAI code paths have not been run against the real APIs in this environment, because
   no keys were provided.
 - The speech-to-text container (`--speech`) was tried with short recordings of clear read speech, not with a
-  real lecture. Its best measured model got about 1 Arabic word in 10 wrong. See `docs/deployment.md`.
+  real lecture. Its best measured model got about 1 Arabic word in 10 wrong and
+  needs about 1 hour 40 minutes for an hour of audio on 4 cores, not the 15 minutes of NFR3. See `docs/deployment.md`.
 
 ## Product
 
-- CSV and PDF exports are written in English, even when the screen is in Arabic.
+- Slides are read from PDF files only. Text inside pictures and diagrams is skipped, and a scanned PDF has none.
+- Without an AI key, a question finds only lectures in its own language: an Arabic question does not match English slides.
 - One server runs everything. There is no failover, and no monitoring beyond health checks and logs.
 - Timezone is one per campus (`CAMPUS_TZ`).
 
 ## Testing gaps
 
 - The live installation test uploads a recording with a transcript; transcription itself is not part of the automated tests.
-- The twin service has no automated tests of its own; its status rules are tested in the shared contracts.
-- Timetable clash checks, energy screens and report exports were checked by hand only.
-- Coverage thresholds (70%) are configured per service but not yet enforced in CI.
 - The live installation was rehearsed on one machine with a handful of accounts: not on a public server,
-  not with a certificate from a public authority, not with a real mail server, and not under load.
+  not with a certificate from a public authority and not with a real mail server. The load test ran on the demo.
 - The rehearsal in `tests/e2e/live` is run by hand; CI runs the demo suite only.
 
 ## Repository setup (needs a repository owner)
