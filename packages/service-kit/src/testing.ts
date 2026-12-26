@@ -82,3 +82,41 @@ export async function fakePeers(jwk: Record<string, unknown>, answers: Record<st
   const addr = server.address() as import('node:net').AddressInfo;
   return { url: `http://127.0.0.1:${addr.port}`, calls, close: () => new Promise<void>((r) => server.close(() => r())) };
 }
+
+type Reply = { status: number; body: any; headers: Record<string, unknown> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Send = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown) => Promise<Reply>;
+
+/**
+ * Builds one service on the test database with every peer faked, and signs requests for it.
+ * `as(role, userId)` sends as a signed-in user and `service` as another Modaragna service.
+ * Call it after useTestDatabase(), with `() => import('../src/main.js')` behind `build`,
+ * because services read their addresses from the environment when they start.
+ */
+export async function testService<C extends import('./server.js').ServiceContext>(build: () => Promise<C>, answers: Record<string, unknown> = {}) {
+  const { signServiceToken } = await import('./auth.js');
+  const { SERVICES } = await import('@modaragna/contracts');
+  const keys = await testKeys();
+  const peers = await fakePeers(keys.jwk as Record<string, unknown>, { '/internal/audit': {}, '/internal/notify': { delivered: 1 }, ...answers });
+  for (const name of Object.keys(SERVICES)) process.env[`${name.toUpperCase()}_SERVICE_URL`] = peers.url;
+  const ctx = await build();
+  await resetSchema(ctx.sql);
+  const sender = (authorization: () => Promise<string>): Send => async (method, url, payload) => {
+    const r = await ctx.app.inject({ method, url, headers: { authorization: await authorization() }, ...(payload === undefined ? {} : { payload: payload as object }) });
+    let body: unknown = r.body;
+    try { body = JSON.parse(r.body); } catch { /* a file or an image */ }
+    return { status: r.statusCode, body, headers: r.headers };
+  };
+  return {
+    ctx,
+    peers,
+    keys,
+    as: (role: Role, userId: string) => sender(async () => `Bearer ${await keys.sign(userId, role)}`),
+    service: sender(async () => `Service ${await signServiceToken('test', process.env.INTERNAL_SERVICE_SECRET!)}`),
+    /** Notifications the service asked for so far. */
+    notified: () => peers.calls.filter((c) => c.path === '/internal/notify').map((c) => c.body as { type: string; titleKey: string; roles?: string[]; userIds?: string[]; params?: Record<string, unknown> }),
+    close: async () => {
+      await ctx.app.close();
+      await peers.close();
+    },
+  };
+}

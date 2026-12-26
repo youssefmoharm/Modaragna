@@ -117,12 +117,12 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
   });
 
   /* FR 12.5: remove after 30 days */
-  if (opts.jobs !== false)
-    every(sql, 'notification.retention', 3600, async () => {
-      await sql`delete from notifications where created_at < now() - make_interval(days => ${NOTIFICATION_RETENTION_DAYS})`;
-    }, app.log);
+  const removeOld = async () => {
+    await sql`delete from notifications where created_at < now() - make_interval(days => ${NOTIFICATION_RETENTION_DAYS})`;
+  };
+  if (opts.jobs !== false) every(sql, 'notification.retention', 3600, removeOld, app.log);
 
-  return ctx;
+  return Object.assign(ctx, { removeOld });
 }
 
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) await start(await buildApp());

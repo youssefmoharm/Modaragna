@@ -33,7 +33,7 @@ export function coverage(qTerms: string[], passageTerms: string): number {
 export function defines(qTerms: string[], text: string): boolean {
   if (!qTerms.length || qTerms.length > 4) return false;
   const phrase = qTerms.map((t) => `(?:وال|ال)?${t.replace(/[-]/g, '\\-')}\\p{L}{0,3}`).join('[\\s-]+');
-  return new RegExp(`(?:^|[:.?!"“(]\\s*)(?:an?\\s|the\\s)?${phrase}\\s*(?:\\([^)]*\\)\\s*)?(?:(?:is|are|means|refers to|هو|هي)\\s|:\\s|[−–—-]\\s)`, 'iu').test(normalizeArabic(text));
+  return new RegExp(`(?:^|[:.?!"“(]\\s*)(?:an?\\s|the\\s)?${phrase}\\s*(?:\\([^)]*\\)\\s*)?(?:(?:is|are)\\s(?!not\\s|also\\s|\\p{L}+ed\\s|built\\s|kept\\s|made\\s)|(?:means|refers to|هو|هي)\\s|:\\s|[−–—-]\\s)`, 'iu').test(normalizeArabic(text));
 }
 
 export const MIN_COVERAGE = 0.5;
