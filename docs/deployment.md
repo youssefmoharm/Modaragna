@@ -131,12 +131,12 @@ dangerous or valuable equipment.
 Without it, instructors attach a transcript to each recording. There are two ways to have recordings
 transcribed:
 
-- **On this server, without a key.** Add `--speech small` to `setup-env.mjs`. On a server that is already
+- **On this server, without a key.** Add `--speech large-v3-turbo-q5_0` to `setup-env.mjs`. On a server that is already
   installed, add these lines to `.env` and run `docker compose up -d --build --wait`:
 
   ```sh
   COMPOSE_PROFILES=speech
-  SPEECH_MODEL=small
+  SPEECH_MODEL=large-v3-turbo-q5_0
   ASR_URL=http://speech:8080/v1/audio/transcriptions
   ASR_TIMEOUT_MINUTES=360
   ```
@@ -144,14 +144,22 @@ transcribed:
   The first start downloads the model from huggingface.co and checks it. After that, no recording leaves
   the server. Recordings are handled one at a time.
 
-  | `SPEECH_MODEL` | Download |
-  |---|---|
-  | `tiny`, `base` | 75 MB, 142 MB: quick, many mistakes, poor in Arabic |
-  | `small` | 466 MB |
-  | `medium` | 1.5 GB |
-  | `large-v3-turbo-q5_0` | 547 MB: more accurate than `small`, and slower |
+  | `SPEECH_MODEL` | Download | Wrong words, Arabic | Wrong words, English | Time for one hour of audio | Memory |
+  |---|---|---|---|---|---|
+  | `tiny` | 75 MB | not measured | | | |
+  | `base` | 142 MB | 45% | 19% | about 8 minutes | 0.4 GB |
+  | `small` | 466 MB | 28% | 12% | about 20 to 25 minutes | 0.7 GB |
+  | `medium` | 1.5 GB | not measured | | | |
+  | `large-v3-turbo-q5_0` | 547 MB | 10% | not measured | about 1 hour 40 minutes | 0.9 GB |
 
-  Plan for at least 2 GB of memory on top of the 4 GB, and try one real lecture before choosing a model.
+  Measured on 4 processor cores with a few minutes of clear, read speech (the public FLEURS recordings:
+  4 minutes of formal Arabic, 3 of English), so treat them as a guide. A real lecture, with
+  dialect, two languages or a distant microphone, will do worse. For Arabic lectures choose
+  `large-v3-turbo-q5_0`, and try one real lecture first. While it works it uses every core; set
+  `SPEECH_THREADS` lower to keep the rest of the platform quick.
+
+  The server must reach huggingface.co and the download host it redirects to (`us.aws.cdn.hf.co` when this was
+  written). If it cannot, copy `ggml-<model>.bin` into the speech container's `/models` folder.
 - **With OpenAI.** Set `OPENAI_API_KEY`. Recordings up to 25 MB are sent to OpenAI.
 
 Transcripts contain mistakes either way, so instructors review the minutes before students see them.
