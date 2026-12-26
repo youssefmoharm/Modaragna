@@ -99,8 +99,8 @@ curl -X POST https://campus.example.edu/api/occupancy/counters/report \
   -H "Authorization: Bearer <key>" -H "Content-Type: application/json" -d '{"people": 12}'
 ```
 
-Only the number is accepted, never an image. An area with several counters gets their sum. If a counter
-is silent for 3 minutes its area shows no number, and IT is alerted after 10 minutes.
+Only the number is accepted, never an image. An area with several counters gets their sum. If one of them
+is silent for 3 minutes the area shows no number, because the rest would look like a real, lower count, and IT is alerted after 10 minutes.
 
 ### Count people with your cameras
 

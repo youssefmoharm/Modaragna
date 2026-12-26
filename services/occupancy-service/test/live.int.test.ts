@@ -62,5 +62,7 @@ describe.skipIf(!hasDb)('Occupancy in a live installation', () => {
     expect(await counts()).toEqual([42]);
     const health = await ctx.sql`select camera_id, online from camera_health order by camera_id`;
     expect(health.map((h) => h.online)).toEqual([true, false]);
+    // The last sum must not stay on screen as if it were current.
+    expect((await ctx.currentAreas())[0]).toMatchObject({ count: null, unavailableReason: 'camera_offline' });
   });
 });
