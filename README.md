@@ -46,7 +46,7 @@ administrator), each with its own home screen and menu, in English or Arabic wit
 
 > **Demo or live.** The demo simulates the student information system, the photo portal and the camera
 > feeds, and labels that data. A live installation simulates nothing: you import your own people, courses
-> and rooms, and connect your own people counters. Lecture minutes use a built-in extractive generator until
+> and rooms, and connect your own people counters or IP cameras. Lecture minutes use a built-in extractive generator until
 > AI keys are added. See [docs/limitations.md](docs/limitations.md).
 
 ## Install for real use
