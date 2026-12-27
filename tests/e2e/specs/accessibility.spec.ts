@@ -1,15 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { ACCOUNTS, useSession } from './helpers';
-
-const pages: [string, string[]][] = [
-  [ACCOUNTS.student, ['/today', '/timetable', '/lectures', '/attendance', '/attendance/scan', '/ask']],
-  [ACCOUNTS.instructor, ['/overview', '/teaching', '/lectures', '/requests', '/lab-access', '/maintenance']],
-  [ACCOUNTS.facility, ['/twin', '/energy', '/reports', '/rooms', '/rooms?view=use']],
-  [ACCOUNTS.ta, ['/overview', '/timetable', '/lab-access']],
-  [ACCOUNTS.administrator, ['/dashboard', '/assistant', '/patterns', '/users', '/departments', '/courses', '/campus', '/equipment', '/requests', '/lab-access', '/incidents']],
-  [ACCOUNTS.it, ['/dashboard', '/maintenance', '/patterns', '/incidents', '/lab-access', '/users', '/campus/cameras', '/equipment', '/audit', '/notifications', '/settings']],
-];
+import { SCREENS, useSession } from './helpers';
 
 test('the login page has no serious accessibility problems', async ({ page }) => {
   await page.goto('/login');
@@ -17,7 +8,7 @@ test('the login page has no serious accessibility problems', async ({ page }) =>
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
 });
 
-for (const [email, paths] of pages) {
+for (const [email, paths] of SCREENS) {
   for (const locale of ['en', 'ar'] as const) {
     test(`${email.split('@')[0]} pages in ${locale} have no serious accessibility problems`, async ({ page }) => {
       await useSession(page, email, locale);
@@ -34,7 +25,7 @@ for (const [email, paths] of pages) {
   }
 }
 
-for (const [email, paths] of pages) {
+for (const [email, paths] of SCREENS) {
   test(`${email.split('@')[0]} pages in dark mode have no serious accessibility problems`, async ({ page }) => {
     await useSession(page, email, 'en');
     await page.context().addCookies([{ name: 'mod_theme', value: 'dark', url: process.env.BASE_URL ?? 'http://localhost:3000' }]);

@@ -9,7 +9,7 @@ works without keys; output from built-in or simulated sources is labelled in the
 | Minutes, summary, quiz | FR9 | Claude (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, default `claude-sonnet-5-5`) | Built-in extractive generator: only sentences from the transcript | `services/minutes-service/src/adapters.ts`, `builtin.ts` |
 | Lecture questions | FR10 | Claude writes the answer from the retrieved passages only, or says it is not covered | The most relevant sentences from the passages | `services/search-service/src/main.ts`, `retrieval.ts` |
 | Occupancy forecast | FR6 | — | Weekly-pattern model with same-day correction, no external service | `services/prediction-service/src/model.ts` |
-| People counting | FR4 | A real detector (to be added) | Simulated detections | `services/occupancy-service/src/counter.ts` |
+| People counting | FR4 | No key needed: RT-DETR v2 runs on your own server (`tools/people-counter`, live only) | Simulated detections in the demo | `tools/people-counter/src/detect.ts` |
 | Face attendance | FR15 | A real face embedding model (to be added) | Simulated face signatures, cosine match with threshold and margin | `services/attendance-service/src/faces.ts` |
 
 ## Rules that hold for any model

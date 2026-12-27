@@ -31,6 +31,7 @@ export function RegisterCamera({ spaces, live = false }: { spaces: Space[]; live
       </Button>
       <Dialog open={open} onOpenChange={setOpen} title={m.cameras.addTitle} description={live ? (spaces.length ? m.live.countersLead : m.live.noSharedAreas) : m.cameras.purposeHint}>
         <form
+          method="post"
           className={ui.formGrid}
           onSubmit={async (e) => {
             e.preventDefault();

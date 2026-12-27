@@ -4,7 +4,7 @@ export const TIME_ZONE = 'Africa/Cairo';
 /** Data is shown with Western digits in both languages so tables and charts line up. */
 const tag = (l: Locale) => (l === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB');
 
-export function makeFormat(locale: Locale) {
+function build(locale: Locale) {
   const t = tag(locale);
   const dt = new Intl.DateTimeFormat(t, { timeZone: TIME_ZONE, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const d = new Intl.DateTimeFormat(t, { timeZone: TIME_ZONE, day: 'numeric', month: 'short', year: 'numeric' });
@@ -43,7 +43,15 @@ export function makeFormat(locale: Locale) {
     },
   };
 }
-export type Format = ReturnType<typeof makeFormat>;
+export type Format = ReturnType<typeof build>;
+
+const ready = new Map<Locale, Format>();
+/** Formatters are slow to create and every component asks for them, so each language is built once. */
+export function makeFormat(locale: Locale): Format {
+  let f = ready.get(locale);
+  if (!f) ready.set(locale, (f = build(locale)));
+  return f;
+}
 
 /** Replaces {name} placeholders. */
 export function fill(text: string, values: Record<string, string | number>): string {

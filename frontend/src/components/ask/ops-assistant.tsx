@@ -141,6 +141,7 @@ export function OpsAssistant() {
     <div className={s.layout}>
       <div className={s.main}>
         <form
+          method="post"
           className={s.form}
           onSubmit={(e) => {
             e.preventDefault();

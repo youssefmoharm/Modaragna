@@ -48,6 +48,7 @@ export function AssignInstructors({
         description={kind === 'tas' ? m.courses.assignTasLead : m.courses.assignLead}
       >
         <form
+          method="post"
           className={ui.formGrid}
           onSubmit={async (e) => {
             e.preventDefault();

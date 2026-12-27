@@ -21,7 +21,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   const { m, f, locale } = await getI18n();
   let data: { report: Report; doc: Doc };
   try {
-    data = await serverFetch('report', `/${encodeURIComponent(id)}`);
+    data = await serverFetch('report', `/${encodeURIComponent(id)}?lang=${locale}`);
   } catch (e) {
     if (e instanceof ServiceError && e.status === 403) {
       return <Notice tone="bad">{m.reports.noAccess}</Notice>;
@@ -30,14 +30,6 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
     throw e;
   }
   const { report: r, doc } = data;
-  const notes = (() => {
-    if (locale !== 'ar' || r.type === 'privacy') return doc.notes;
-    if (r.type === 'prediction_accuracy') {
-      const v = r.data.overallAreaErrorPercent;
-      return [fill(m.reports.note_prediction_accuracy, { value: typeof v === 'number' ? f.number(v) : '—' })];
-    }
-    return [m.reports[`note_${r.type}`]];
-  })();
   const cell = (v: unknown) => (v === null || v === undefined ? '—' : typeof v === 'number' ? f.number(v) : typeof v === 'boolean' ? (v ? m.common.yes : m.common.no) : String(v));
   return (
     <>
@@ -50,11 +42,11 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         lead={`${r.periodFrom && r.periodTo ? fill(m.reports.period, { from: f.date(r.periodFrom), to: f.date(r.periodTo) }) : ''} · ${fill(m.reports.generated, { time: f.dateTime(r.generatedAt) })}`}
         actions={
           <>
-            <a className={`${ui.btn} ${ui.secondary}`} href={`/api/reports/${r.id}/export?format=csv`} download>
+            <a className={`${ui.btn} ${ui.secondary}`} href={`/api/reports/${r.id}/export?format=csv&lang=${locale}`} download>
               <Download size={16} aria-hidden />
               {m.reports.exportCsv}
             </a>
-            <a className={`${ui.btn} ${ui.primary}`} href={`/api/reports/${r.id}/export?format=pdf`} download>
+            <a className={`${ui.btn} ${ui.primary}`} href={`/api/reports/${r.id}/export?format=pdf&lang=${locale}`} download>
               <Download size={16} aria-hidden />
               {m.reports.exportPdf}
             </a>
@@ -62,14 +54,13 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         }
       />
       <div className={s.stack}>
-        {notes.length ? (
+        {doc.notes.length ? (
           <Notice tone="info">
-            {notes.join(' ')}
-            {locale === 'ar' ? ` ${m.reports.langNote}` : ''}
+            {doc.notes.join(' ')}
           </Notice>
         ) : null}
         {doc.tables.map((t) => (
-          <Panel key={t.title} title={locale === 'ar' ? (m.reports.tableTitle[t.title] ?? t.title) : t.title} flush>
+          <Panel key={t.title} title={t.title} flush>
             {t.rows.length === 0 ? (
               <p className={s.muted} style={{ padding: '0 1.5rem 1.5rem' }}>{m.reports.noRows}</p>
             ) : (
@@ -79,7 +70,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                     <tr>
                       {t.columns.map((c) => (
                         <th key={c.key} className={c.align === 'right' ? ui.num : undefined}>
-                          {locale === 'ar' ? (m.reports.col[c.key] ?? c.label) : c.label}
+                          {c.label}
                         </th>
                       ))}
                     </tr>
@@ -89,11 +80,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                       <tr key={i}>
                         {t.columns.map((c) => (
                           <td key={c.key} className={c.align === 'right' ? ui.num : undefined}>
-                            {locale === 'ar' && c.key === 'name' && typeof row.nameAr === 'string'
-                              ? row.nameAr
-                              : locale === 'ar' && c.key === 'area' && typeof row.areaAr === 'string'
-                                ? row.areaAr
-                                : cell(row[c.key])}
+                            {cell(row[c.key])}
                           </td>
                         ))}
                       </tr>

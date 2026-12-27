@@ -41,6 +41,7 @@ export function UserEdit({ user, isSelf, departments }: { user: EditableUser; is
         </Notice>
       ) : null}
       <form
+        method="post"
         className={ui.formGrid}
         onSubmit={async (e) => {
           e.preventDefault();

@@ -121,7 +121,7 @@ function AskAccess({ lab, onClose }: { lab: Lab; onClose: () => void }) {
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={fill(m.labs.requestTitle, { lab: t.labName(lab.building, lab.name, lab.nameAr) })} description={m.labs.requestLead}>
-      <form className={s.form} onSubmit={submit}>
+      <form method="post" className={s.form} onSubmit={submit}>
         {flash ? <Notice tone={flash.tone} live>{flash.text}</Notice> : null}
         <Field label={m.labs.reason} htmlFor="lab-reason" hint={m.labs.reasonHint}>
           <Textarea id="lab-reason" rows={3} minLength={10} maxLength={1000} required value={reason} onChange={(e) => setReason(e.target.value)} disabled={done} />

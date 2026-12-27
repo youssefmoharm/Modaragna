@@ -30,6 +30,7 @@ export function UploadReadings({ buildings }: { buildings: { id: string; label: 
       </Button>
       <Dialog open={open} onOpenChange={setOpen} title={m.energy.uploadTitle} description={m.energy.uploadLead}>
         <form
+          method="post"
           className={ui.formGrid}
           onSubmit={async (e) => {
             e.preventDefault();
