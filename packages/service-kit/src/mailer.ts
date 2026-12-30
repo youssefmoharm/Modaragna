@@ -4,7 +4,7 @@ import nodemailer from 'nodemailer';
  * IEmailGW: the university email service. In the demo it points at Mailpit, which
  * catches every message so it can be opened at http://localhost:8025.
  */
-export type Mailer = { send: (to: string, subject: string, text: string, html?: string) => Promise<void> };
+export type Mailer = { send: (to: string, subject: string, text: string, html?: string) => Promise<void>; /** Connects and signs in without sending anything. */ verify: () => Promise<void> };
 
 export function createMailer(env: Record<string, string | undefined> = process.env): Mailer {
   const transport = nodemailer.createTransport({
@@ -19,6 +19,9 @@ export function createMailer(env: Record<string, string | undefined> = process.e
   return {
     async send(to, subject, text, html) {
       await transport.sendMail({ from, to, subject, text, html });
+    },
+    async verify() {
+      await transport.verify();
     },
   };
 }

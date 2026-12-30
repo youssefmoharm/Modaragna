@@ -39,9 +39,17 @@ export const PERMISSIONS = {
   'rooms.insight': ['administrator', 'facility_manager'],
   /* Campus operations dashboard (phase 5): the administrator sees everything, IT the same figures for its work. */
   'dashboard.read': ['administrator', 'it_administrator'],
-  /* Maintenance (phase 6): staff report faults, IT works them. */
+  /* Maintenance: staff report faults; facility managers, IT and the administrator work them. */
   'maintenance.report': ['instructor', 'teaching_assistant', 'administrator', 'facility_manager', 'it_administrator'],
-  'maintenance.manage': ['it_administrator'],
+  'maintenance.manage': ['facility_manager', 'it_administrator', 'administrator'],
+  /* Who the technicians are: the people who run the facilities and the administrator. */
+  'technicians.manage': ['facility_manager', 'administrator'],
+  /* Smart alarms: each role works the categories in ALARM_ACCESS; only the administrator changes the rules. */
+  'alarms.read': ['administrator', 'facility_manager', 'it_administrator'],
+  'alarms.manage': ['administrator', 'facility_manager', 'it_administrator'],
+  'alarms.configure': ['administrator'],
+  'announcements.manage': ['administrator'],
+  'integrations.read': ['administrator', 'it_administrator'],
   /* Administrator assistant (phase 6): answers only from records the asker may already read. */
   'assistant.ask': ['administrator', 'it_administrator'],
   /* Laboratory access (phase 3). Door events are simulated until hardware is integrated. */
@@ -68,10 +76,18 @@ export function can(role: Role | undefined | null, permission: Permission): bool
 }
 
 /** Which report types each role may view and export (FR 13.6). */
-export const REPORT_TYPES = ['utilization', 'energy', 'prediction_accuracy', 'privacy'] as const;
+export const REPORT_TYPES = ['utilization', 'rooms', 'attendance', 'timetable', 'maintenance', 'operations', 'energy', 'prediction_accuracy', 'privacy'] as const;
 export type ReportType = (typeof REPORT_TYPES)[number];
 export const REPORT_ACCESS: Record<ReportType, readonly Role[]> = {
   utilization: ['administrator', 'facility_manager'],
+  /* Share of teaching time booked and seats filled, per room. Headcounts only. */
+  rooms: ['administrator', 'facility_manager'],
+  /* Per course, never per student. */
+  attendance: ['administrator'],
+  timetable: ['administrator'],
+  maintenance: ['administrator', 'facility_manager', 'it_administrator'],
+  /* Smart alarms, limited to the categories the reader works with. */
+  operations: ['administrator', 'facility_manager', 'it_administrator'],
   energy: ['administrator', 'facility_manager'],
   prediction_accuracy: ['administrator', 'facility_manager'],
   privacy: ['it_administrator'],
