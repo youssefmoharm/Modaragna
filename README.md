@@ -149,7 +149,7 @@ Diagrams are in [`diagrams/`](diagrams/), requirements and Scrum documents in [`
 
 - **321 unit and integration tests** across 17 packages, run against a real database, with at least 70% of every
   service covered.
-- **80 browser tests** in Chromium, Firefox and WebKit: sign-in for every role, QR attendance, account management, a phone layout, and a
+- **Browser tests** in Chromium, Firefox and WebKit: sign-in for every role, QR attendance, account management, a phone layout, and a
   WCAG 2.1 AA scan of every role's screens in English and Arabic.
 - Requirement-by-requirement coverage, and how each was verified, is in
   [docs/features.md](docs/features.md). What is not done yet is in [docs/limitations.md](docs/limitations.md).
