@@ -1,0 +1,28 @@
+{
+  "name": "@modaragna/report-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reporting: utilization, energy, prediction accuracy and privacy reports with PDF and CSV export. FR13.",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "build": "tsup src/main.ts --format esm --clean",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.5",
+    "@modaragna/contracts": "workspace:*",
+    "@modaragna/service-kit": "workspace:*",
+    "bidi-js": "1.1.0",
+    "fastify": "5.12.9",
+    "zod": "4.6.7",
+    "pdfkit": "0.17.2"
+  },
+  "devDependencies": {
+    "@types/pdfkit": "0.17.7",
+    "unpdf": "3.1.0"
+  }
+}

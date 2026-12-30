@@ -1,0 +1,18 @@
+{
+  "name": "@modaragna/people-counter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Counts people in ordinary IP cameras and reports only the number. Runs on the server or on any computer near the cameras. FR4.",
+  "scripts": {
+    "start": "node dist/main.js",
+    "build": "tsup src/main.ts --format esm --clean",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "onnxruntime-node": "1.31.1",
+    "zod": "4.6.7"
+  }
+}

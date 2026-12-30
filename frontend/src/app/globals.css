@@ -1,0 +1,380 @@
+/*
+ * Modaragna design tokens.
+ * Navy and sky come from the logo; the page ground is the warm grey of the logo's building.
+ * Amber and red are reserved for alerts and occupancy status, never decoration.
+ * Type: Alexandria (the logo's own geometric shapes, Latin and Arabic) for headings and figures,
+ * IBM Plex Sans Arabic for everything else.
+ */
+:root {
+  color-scheme: light;
+
+  --ink: #06224a;
+  --ink-2: #123a73;
+  --steel: #1757b8;
+  --steel-soft: #e1ecfa;
+  --mist: #f4f4f1;
+  --paper: #ffffff;
+  --line: #e3e3dd;
+  --line-strong: #c6c8c6;
+  --text: #0c1a30;
+  --text-2: #435067;
+  --text-3: #5a6476;
+
+  /* the filled action colour, and the fixed navy used behind the navigation, heroes and the campus model */
+  --accent: #1757b8;
+  --accent-2: #0f469c;
+  --on-accent: #ffffff;
+  --brand: #06224a;
+  --brand-2: #0e3368;
+  --brand-line: #22487f;
+  --on-brand: #ffffff;
+  --on-brand-2: #b9cdea;
+  --sky: #a9cdf3;
+
+  /* status: always paired with an icon or a label */
+  --ok: #1d6b4a;
+  --ok-bg: #e3f3ea;
+  --warn: #85530a;
+  --warn-fill: #d68f16;
+  --warn-bg: #fcf0d9;
+  --bad: #b22a2a;
+  --bad-bg: #fbe5e3;
+  --idle: #97a0ad;
+
+  /* occupancy levels, drawn on the navy campus model in both themes */
+  --occ-empty: #dfe3e8;
+  --occ-normal: #a9cdf3;
+  --occ-near: #f0b545;
+  --occ-full: #ea6a60;
+  --occ-unavailable: #52709b;
+
+  /* categorical chart series, fixed order */
+  --series-1: #2e6bb8;
+  --series-2: #d0681a;
+  --series-3: #0f8f80;
+
+  /* courses: one hue each, the same on every screen */
+  --course-1: #1757b8;
+  --course-2: #46607c;
+  --course-3: #6a45bd;
+  --course-4: #a02f78;
+  --course-5: #56700f;
+  --course-6: #0a746e;
+
+  --radius: 12px;
+  --radius-sm: 7px;
+  --focus: 0 0 0 3px rgb(23 87 184 / 0.4);
+
+  --font: 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --display: 'Alexandria', 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --step--1: 0.875rem;
+  --step-0: 1rem;
+  --step-1: 1.125rem;
+  --step-2: 1.375rem;
+  --step-3: 1.875rem;
+  --step-4: 2.75rem;
+
+  --nav-w: 256px;
+
+  /* surfaces and lines used by components (dark values below) */
+  --on-ink: #ffffff;
+  --surface-2: #f8f8f6;
+  --surface-3: #eef4fc;
+  --surface-4: #f3f7fd;
+  --surface-5: #f3f7fd;
+  --surface-6: #fafaf8;
+  --ok-line: #bfe0cf;
+  --warn-line: #efd6a4;
+  --bad-line: #f0c2be;
+  --info-line: #c3d8f3;
+  --info-bg: #edf4fd;
+  --ok-text: #17573c;
+  --warn-text: #6c4408;
+  --bad-text: #8c2020;
+  --bad-border: #e5b0ac;
+  --input-border: #8f98a6;
+  --quiz-ok-line: #97cfb3;
+  --quiz-bad-line: #e9aca7;
+  --slot-line: #b6cdeb;
+  --scrim: rgb(6 20 44 / 0.5);
+  --scrim-nav: rgb(6 20 44 / 0.5);
+  --shadow: 0 16px 48px rgb(6 24 54 / 0.18);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/*
+ * Dark theme: chosen in Settings (cookie mod_theme) or following the device. Keep the two blocks the same.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #e9f0fa;
+  --ink-2: #c6d6ec;
+  --steel: #8ebcf7;
+  --steel-soft: #17335a;
+  --mist: #0b1220;
+  --paper: #131c2c;
+  --line: #263349;
+  --line-strong: #3d4d67;
+  --text: #e9f0fa;
+  --text-2: #b7c4d8;
+  --text-3: #9dabc1;
+  --accent: #8ebcf7;
+  --accent-2: #aed0fb;
+  --on-accent: #06182f;
+  --brand: #0a1c38;
+  --brand-2: #12305c;
+  --brand-line: #25446f;
+  --ok: #72d3a4;
+  --ok-bg: #11302a;
+  --warn: #f2bf62;
+  --warn-bg: #33270f;
+  --bad: #f5928b;
+  --bad-bg: #3d1b1e;
+  --idle: #728198;
+  --series-1: #5b97e0;
+  --series-2: #dd803c;
+  --series-3: #2cb19f;
+  --course-1: #86b6f5;
+  --course-2: #a5bad3;
+  --course-3: #b9a0f5;
+  --course-4: #ee94c9;
+  --course-5: #b4cc6a;
+  --course-6: #5cc9bf;
+  --focus: 0 0 0 3px rgb(142 188 247 / 0.55);
+  --on-ink: #06182f;
+  --surface-2: #182336;
+  --surface-3: #182a45;
+  --surface-4: #16243a;
+  --surface-5: #16243a;
+  --surface-6: #101929;
+  --ok-line: #24594a;
+  --warn-line: #69501f;
+  --bad-line: #6b2f2e;
+  --info-line: #2c4b75;
+  --info-bg: #14273f;
+  --ok-text: #92dfba;
+  --warn-text: #f4cd84;
+  --bad-text: #f8aaa4;
+  --bad-border: #7a3734;
+  --input-border: #5a6c87;
+  --quiz-ok-line: #2f7058;
+  --quiz-bad-line: #7c3533;
+  --slot-line: #35557d;
+  --scrim: rgb(0 0 0 / 0.6);
+  --scrim-nav: rgb(0 0 0 / 0.6);
+  --shadow: 0 16px 48px rgb(0 0 0 / 0.5);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --ink: #e9f0fa;
+    --ink-2: #c6d6ec;
+    --steel: #8ebcf7;
+    --steel-soft: #17335a;
+    --mist: #0b1220;
+    --paper: #131c2c;
+    --line: #263349;
+    --line-strong: #3d4d67;
+    --text: #e9f0fa;
+    --text-2: #b7c4d8;
+    --text-3: #9dabc1;
+    --accent: #8ebcf7;
+    --accent-2: #aed0fb;
+    --on-accent: #06182f;
+    --brand: #0a1c38;
+    --brand-2: #12305c;
+    --brand-line: #25446f;
+    --ok: #72d3a4;
+    --ok-bg: #11302a;
+    --warn: #f2bf62;
+    --warn-bg: #33270f;
+    --bad: #f5928b;
+    --bad-bg: #3d1b1e;
+    --idle: #728198;
+    --series-1: #5b97e0;
+    --series-2: #dd803c;
+    --series-3: #2cb19f;
+    --course-1: #86b6f5;
+    --course-2: #a5bad3;
+    --course-3: #b9a0f5;
+    --course-4: #ee94c9;
+    --course-5: #b4cc6a;
+    --course-6: #5cc9bf;
+    --focus: 0 0 0 3px rgb(142 188 247 / 0.55);
+    --on-ink: #06182f;
+    --surface-2: #182336;
+    --surface-3: #182a45;
+    --surface-4: #16243a;
+    --surface-5: #16243a;
+    --surface-6: #101929;
+    --ok-line: #24594a;
+    --warn-line: #69501f;
+    --bad-line: #6b2f2e;
+    --info-line: #2c4b75;
+    --info-bg: #14273f;
+    --ok-text: #92dfba;
+    --warn-text: #f4cd84;
+    --bad-text: #f8aaa4;
+    --bad-border: #7a3734;
+    --input-border: #5a6c87;
+    --quiz-ok-line: #2f7058;
+    --quiz-bad-line: #7c3533;
+    --slot-line: #35557d;
+    --scrim: rgb(0 0 0 / 0.6);
+    --scrim-nav: rgb(0 0 0 / 0.6);
+    --shadow: 0 16px 48px rgb(0 0 0 / 0.5);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--mist);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.25;
+}
+:root:lang(en) :is(h1, h2, h3) {
+  letter-spacing: -0.015em;
+}
+h1 {
+  font-size: var(--step-3);
+}
+h2 {
+  font-size: var(--step-2);
+}
+h3 {
+  font-size: var(--step-1);
+}
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--steel);
+  text-underline-offset: 3px;
+}
+a:hover {
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: var(--radius-sm);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.num,
+td.num,
+th.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: 1rem;
+  inset-block-start: -3rem;
+  background: var(--ink);
+  color: var(--on-ink);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  z-index: 100;
+}
+.skip-link:focus {
+  inset-block-start: 1rem;
+}
+
+/* Motion. Short, purposeful, and off entirely when the device asks for reduced motion. */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+.page-enter {
+  animation: rise-in 220ms var(--ease) both;
+}
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--mist) 0%, var(--line) 50%, var(--mist) 100%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+  .skeleton {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .status-dot {
+    forced-color-adjust: none;
+  }
+}
+
+[dir='rtl'] .flip-rtl {
+  transform: scaleX(-1);
+}
