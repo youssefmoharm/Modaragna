@@ -75,4 +75,12 @@ export function doorReaderRoutes(ctx: ServiceContext, { attempt, audit, loadLab 
     // The reader learns only what it needs: no name goes to the door.
     return { open: r.attempt.decision === 'allowed', reason: r.attempt.rule };
   });
+
+  app.get('/internal/integrations', { preHandler: ctx.requireService }, async () => {
+    if (simulateExternals()) return { items: [{ key: 'door_readers', state: 'simulated' }] };
+    const [r] = await sql`select count(*)::int as n, max(last_seen_at) as seen, count(*) filter (where last_seen_at > now() - interval '7 days')::int as recent from lab_door_readers where active`;
+    const n = r!.n as number;
+    // A reader speaks only when a card is read, so a quiet week is the first sign that something is wrong.
+    return { items: [{ key: 'door_readers', state: !n ? 'unconfigured' : r!.recent ? 'real' : 'unavailable', detail: r!.seen ? (r!.seen as Date).toISOString() : undefined }] };
+  });
 }

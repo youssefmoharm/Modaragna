@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { buildingInput, cameraInput, equipmentInput, spaceEquipmentInput, simulateExternals, spaceInput } from '@modaragna/contracts';
-import { badRequest, conflict, createService, HttpError, loadConfig, notFound, start, type ServiceContext, type Sql } from '@modaragna/service-kit';
+import { badRequest, conflict, createOutbox, createService, HttpError, loadConfig, notFound, start, type ServiceContext, type Sql } from '@modaragna/service-kit';
 
 import { deviceIdOf, keyHash, keyMatches, newDeviceKey } from './device-key.js';
 import { campusImportRoutes } from './imports.js';
@@ -12,7 +12,7 @@ import { maintenanceRoutes } from './maintenance.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const simulate = simulateExternals;
 
-export async function buildApp() {
+export async function buildApp(opts: { jobs?: boolean } = {}) {
   const config = loadConfig(4002);
   const ctx = await createService({
     name: 'campus',
@@ -336,10 +336,11 @@ export async function buildApp() {
   /* ---------------- ICampus for other services ---------------- */
   internal(ctx, spaceSelect);
   campusImportRoutes(ctx);
-  labAccessRoutes(ctx);
-  maintenanceRoutes(ctx);
+  const outbox = createOutbox(ctx, opts);
+  const labs = labAccessRoutes(ctx, outbox, opts);
+  const maintenance = maintenanceRoutes(ctx, outbox, opts);
 
-  return ctx;
+  return { ...ctx, outbox, deadlines: maintenance.deadlines, expiringGrants: labs.expiringGrants };
 }
 
 function internal(ctx: ServiceContext, spaceSelect: () => unknown) {

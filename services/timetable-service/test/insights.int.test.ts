@@ -49,7 +49,7 @@ describe.skipIf(!hasDb)('Room insights with a real database', () => {
     });
     for (const name of ['USER', 'CAMPUS', 'NOTIFICATION', 'ATTENDANCE']) process.env[`${name}_SERVICE_URL`] = peers.url;
     const { buildApp } = await import('../src/main.js');
-    ctx = await buildApp();
+    ctx = await buildApp({ jobs: false });
     await resetSchema(ctx.sql);
     t.admin = await keys.sign('00000000-0000-4000-8000-0000000000a5', 'administrator');
     t.facility = await keys.sign('00000000-0000-4000-8000-0000000000a7', 'facility_manager');
