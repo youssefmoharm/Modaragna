@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import { ALARM_SEVERITIES, ALARM_SEVERITY_LABELS, ALARM_TEAMS, alarmCategoriesFor, severityRank, type AlarmAction, type AlarmSeverity, type AlarmTeam } from '@modaragna/contracts';
 import { useI18n } from '@/i18n/client';
 import { api } from '@/lib/api-client';
@@ -21,6 +21,8 @@ export function AlarmActions({ alarm, allowed, people }: { alarm: Alarm; allowed
   const t = m.alarms;
   const router = useRouter();
   const { busy, flash, setFlash, run } = useSubmit();
+  // The new state of the alarm replaces these buttons; until it is here they do not answer.
+  const [loading, startLoading] = useTransition();
   const higher = ALARM_SEVERITIES.filter((x) => severityRank(x) > severityRank(alarm.severity));
   const [act, setAct] = useState<Act | null>(null);
   const [text, setText] = useState('');
@@ -34,7 +36,7 @@ export function AlarmActions({ alarm, allowed, people }: { alarm: Alarm; allowed
     const r = await run(() => api(`/notifications/alarms/${alarm.id}/actions`, { method: 'POST', body }), t.done);
     if (r === undefined) return;
     setAct(null);
-    router.refresh();
+    startLoading(() => router.refresh());
   };
   const start = (a: Act) => {
     // One tap is enough to say "I have seen it".
@@ -57,7 +59,7 @@ export function AlarmActions({ alarm, allowed, people }: { alarm: Alarm; allowed
       {alarm.status === 'closed' ? <p className={ui.hint}>{t.noAction}</p> : null}
       <div className={flow.actions}>
         {list.map((a, i) => (
-          <Button key={a} variant={i === 0 && a !== 'note' ? 'primary' : 'secondary'} busy={busy && !act && i === 0} onClick={() => start(a)}>
+          <Button key={a} variant={i === 0 && a !== 'note' ? 'primary' : 'secondary'} busy={busy && !act && i === 0} disabled={loading} onClick={() => start(a)}>
             {t[`act_${a}`]}
           </Button>
         ))}

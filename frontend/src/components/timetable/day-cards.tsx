@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { MapPin, QrCode, UserRound, Users, Video } from 'lucide-react';
 import { useI18n } from '@/i18n/client';
@@ -48,6 +49,7 @@ export function DayCards({ items, isToday, onSelect }: { items: CalendarItem[]; 
                   <li>
                     <MapPin size={15} aria-hidden />
                     {x.room.building} {pick(locale, x.room.name, x.room.nameAr)}
+                    <Link href={`/map?building=${x.room.building}`}>{t.showOnMap}</Link>
                   </li>
                 ) : null}
                 {x.instructor ? (

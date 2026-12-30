@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { MAINTENANCE_CATEGORIES, MAINTENANCE_CATEGORY_LABELS, MAINTENANCE_PRIORITIES, MAINTENANCE_PRIORITY_LABELS, type MaintenanceAction, type MaintenanceCategory, type MaintenancePriority } from '@modaragna/contracts';
 import { useI18n } from '@/i18n/client';
@@ -25,6 +25,8 @@ export function TicketActions({ ticket, allowed, technicians, canSeeInternal, ca
   const t = m.maint;
   const router = useRouter();
   const { busy, flash, setFlash, run } = useSubmit();
+  // The new state of the ticket replaces these buttons; until it is here they do not answer.
+  const [loading, startLoading] = useTransition();
   const [act, setAct] = useState<Act | null>(null);
   const [text, setText] = useState('');
   const [priority, setPriority] = useState<MaintenancePriority>(ticket.priority);
@@ -60,7 +62,7 @@ export function TicketActions({ ticket, allowed, technicians, canSeeInternal, ca
     const r = await run(() => api(`/campus/maintenance/${ticket.id}/actions`, { method: 'POST', body }), t.done);
     if (r !== undefined) {
       setAct(null);
-      router.refresh();
+      startLoading(() => router.refresh());
     }
   };
   const addPhoto = async (file: File | undefined) => {
@@ -69,7 +71,7 @@ export function TicketActions({ ticket, allowed, technicians, canSeeInternal, ca
     if (picker.current) picker.current.value = '';
     if (!blob) return setFlash({ tone: 'bad', text: t.photoUnreadable });
     const r = await run(() => sendPhoto(ticket.id, blob), t.done);
-    if (r !== undefined) router.refresh();
+    if (r !== undefined) startLoading(() => router.refresh());
   };
   // A changed priority always needs its reason, as the target time moves with it.
   const min = act === 'review' && priority !== ticket.priority ? 5 : act ? (NEEDS_TEXT[act] ?? 0) : 0;
@@ -80,7 +82,7 @@ export function TicketActions({ ticket, allowed, technicians, canSeeInternal, ca
       {list.length || canAddPhoto ? null : <p className={ui.hint}>{t.noAction}</p>}
       <div className={flow.actions}>
         {list.map((a) => (
-          <Button key={a} variant={a === main ? 'primary' : 'secondary'} onClick={() => show(a)}>
+          <Button key={a} variant={a === main ? 'primary' : 'secondary'} disabled={loading} onClick={() => show(a)}>
             {name(a)}
           </Button>
         ))}
