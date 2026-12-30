@@ -4,14 +4,15 @@ import { useEffect, useState } from 'react';
 import { useI18n } from '@/i18n/client';
 import { campusNow, TEACHING_WEEK, toMinutes, WEEK } from '@/lib/clock';
 import { courseColor } from '@/lib/course-color';
+import { makeFormat } from '@/lib/format';
 import { pick } from '@/lib/pick';
-import type { TimetableSession, Weekday } from '@/lib/types';
+import type { CalendarItem, Weekday } from '@/lib/types';
 import s from './timetable.module.css';
 
-type Placed = TimetableSession & { lane: number; lanes: number };
+type Placed = CalendarItem & { lane: number; lanes: number };
 
 /** Lays out overlapping classes side by side in lanes, per day. */
-function layout(items: TimetableSession[]): Placed[] {
+function layout(items: CalendarItem[]): Placed[] {
   const sorted = [...items].sort((a, b) => a.startTime.localeCompare(b.startTime));
   const out: Placed[] = [];
   let cluster: Placed[] = [];
@@ -35,8 +36,11 @@ function layout(items: TimetableSession[]): Placed[] {
   return out;
 }
 
-export function WeekGrid({ sessions, onSelect }: { sessions: TimetableSession[]; onSelect?: (s: TimetableSession) => void }) {
+/** One dated week. Every class opens its details; one that is called off stays visible, struck through. */
+export function WeekGrid({ items: sessions, dates, today, onSelect }: { items: CalendarItem[]; dates: string[]; today: string; onSelect: (s: CalendarItem) => void }) {
   const { m, locale } = useI18n();
+  const f = makeFormat(locale);
+  const dateOf = (d: Weekday) => dates[WEEK.indexOf(d)]!;
   const [now, setNow] = useState<{ weekday: Weekday; minutes: number } | null>(null);
   useEffect(() => {
     setNow(campusNow());
@@ -55,15 +59,17 @@ export function WeekGrid({ sessions, onSelect }: { sessions: TimetableSession[];
   const hourPx = 60;
   const y = (min: number) => ((min - from) / 60) * hourPx;
 
-  const blockBody = (x: TimetableSession) => (
+  const say = (x: CalendarItem) => [m.days[x.weekday], x.startTime, x.course?.code, x.cancelled ? m.schedule.off : x.kind === 'booking' ? m.schedule.booking : null].filter(Boolean).join(' ');
+  const blockBody = (x: CalendarItem) => (
     <>
-      <strong>{x.course.code}</strong>
-      <span>{pick(locale, x.course.title, x.course.titleAr)}</span>
+      <strong>{x.course?.code ?? m.schedule.booking}</strong>
+      {x.cancelled ? <em>{m.schedule.off}</em> : x.kind === 'booking' ? <em>{m.schedule.booking}</em> : null}
+      <span>{x.course ? pick(locale, x.course.title, x.course.titleAr) : x.purpose}</span>
       <span>
         {x.startTime}–{x.endTime}
       </span>
       <span>
-        {x.room.building} {pick(locale, x.room.name, x.room.nameAr)}
+        {x.room ? `${x.room.building} ${pick(locale, x.room.name, x.room.nameAr)}` : null}
       </span>
     </>
   );
@@ -74,8 +80,10 @@ export function WeekGrid({ sessions, onSelect }: { sessions: TimetableSession[];
         <div className={s.grid} style={{ ['--days' as string]: days.length }}>
           <div className={s.corner} />
           {days.map((d) => (
-            <div key={d} className={s.head} data-today={now?.weekday === d}>
-              <span>{m.days[d]}</span>
+            <div key={d} className={s.head} data-today={dateOf(d) === today}>
+              <span>
+                {m.days[d]} <small>{f.dateShort(`${dateOf(d)}T12:00:00Z`)}</small>
+              </span>
             </div>
           ))}
           <div className={s.hours}>
@@ -86,26 +94,22 @@ export function WeekGrid({ sessions, onSelect }: { sessions: TimetableSession[];
             ))}
           </div>
           {days.map((d) => (
-            <div key={d} className={s.day} data-today={now?.weekday === d} style={{ height: hours.length * hourPx }}>
+            <div key={d} className={s.day} data-today={dateOf(d) === today} style={{ height: hours.length * hourPx }}>
               {layout(sessions.filter((x) => x.weekday === d)).map((x) => {
                 const style = {
                   top: y(toMinutes(x.startTime)) + 2,
                   height: y(toMinutes(x.endTime)) - y(toMinutes(x.startTime)) - 4,
                   ['--lane' as string]: x.lane,
                   ['--lanes' as string]: x.lanes,
-                  ...courseColor(x.course.code),
+                  ...courseColor(x.course?.code),
                 };
-                return onSelect ? (
-                  <button key={x.id} type="button" className={s.block} style={style} onClick={() => onSelect(x)} aria-label={`${m.days[d]} ${x.startTime} ${x.course.code}`}>
+                return (
+                  <button key={x.id} type="button" className={s.block} style={style} data-off={!!x.cancelled} data-kind={x.kind} onClick={() => onSelect(x)} aria-label={say(x)}>
                     {blockBody(x)}
                   </button>
-                ) : (
-                  <div key={x.id} className={s.block} style={style}>
-                    {blockBody(x)}
-                  </div>
                 );
               })}
-              {now && now.weekday === d && now.minutes >= from && now.minutes <= to ? <div className={s.nowLine} style={{ top: y(now.minutes) }} aria-hidden /> : null}
+              {now && dateOf(d) === today && now.minutes >= from && now.minutes <= to ? <div className={s.nowLine} style={{ top: y(now.minutes) }} aria-hidden /> : null}
             </div>
           ))}
         </div>
@@ -115,22 +119,16 @@ export function WeekGrid({ sessions, onSelect }: { sessions: TimetableSession[];
           .filter((d) => sessions.some((x) => x.weekday === d))
           .map((d) => (
             <div key={d} className={s.listDay}>
-              <h3>{m.days[d]}</h3>
+              <h3>{f.weekdayDate(`${dateOf(d)}T12:00:00Z`)}</h3>
               <div style={{ display: 'grid', gap: 6 }}>
                 {sessions
                   .filter((x) => x.weekday === d)
                   .sort((a, b) => a.startTime.localeCompare(b.startTime))
-                  .map((x) =>
-                    onSelect ? (
-                      <button key={x.id} type="button" className={s.block} style={{ position: 'static', width: '100%', ...courseColor(x.course.code) }} onClick={() => onSelect(x)}>
-                        {blockBody(x)}
-                      </button>
-                    ) : (
-                      <div key={x.id} className={s.block} style={{ position: 'static', width: '100%', ...courseColor(x.course.code) }}>
-                        {blockBody(x)}
-                      </div>
-                    ),
-                  )}
+                  .map((x) => (
+                    <button key={x.id} type="button" className={s.block} data-off={!!x.cancelled} data-kind={x.kind} style={{ position: 'static', width: '100%', ...courseColor(x.course?.code) }} onClick={() => onSelect(x)}>
+                      {blockBody(x)}
+                    </button>
+                  ))}
               </div>
             </div>
           ))}
