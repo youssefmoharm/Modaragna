@@ -14,6 +14,8 @@ const en = {
   },
   settings: {
     type_maintenance: 'Maintenance',
+    type_smart_alarm: 'Smart alarms',
+    type_announcement: 'Announcements',
     type_pattern_alert: 'Unusual patterns',
     type_lab_access_alert: 'Lab access alerts',
     type_lab_access_grant: 'Lab access',
@@ -69,6 +71,8 @@ const ar: typeof en = {
   },
   settings: {
     type_maintenance: 'الصيانة',
+    type_smart_alarm: 'الإنذارات الذكية',
+    type_announcement: 'الإعلانات',
     type_pattern_alert: 'الأنماط غير المعتادة',
     type_lab_access_alert: 'تنبيهات دخول المعامل',
     type_lab_access_grant: 'صلاحيات المعامل',

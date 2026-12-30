@@ -21,10 +21,15 @@ export type TimetableSession = {
   weekday: Weekday;
   startTime: string;
   endTime: string;
-  course: { code: string; title: string; titleAr: string | null; enrolled: number };
-  instructor: { fullName: string; fullNameAr: string | null };
-  room: { name: string; nameAr: string | null; building: string; capacity: number; kind: string; hasAttendanceCamera: boolean };
+  course: { code: string; title: string; titleAr: string | null; enrolled: number; term?: string | null };
+  instructor: { fullName: string; fullNameAr: string | null; departmentId?: string | null };
+  room: { name: string; nameAr: string | null; building: string; buildingId?: string | null; capacity: number; kind: string; status?: string; hasAttendanceCamera: boolean };
+  /** Coming dates on which this weekly class is called off. */
+  cancelled?: { date: string; reason: string }[];
 };
+
+/** One entry of the timetable by date: a weekly class on one of its dates, or a room booked once. */
+export type CalendarItem = Omit<TimetableSession, 'cancelled'> & { kind: 'class' | 'booking'; date: string; purpose: string | null; cancelled: { reason: string } | null };
 
 export type OpenOccurrence = {
   id: string;
@@ -33,7 +38,7 @@ export type OpenOccurrence = {
   method: 'qr_code' | 'face_recognition';
   startsAt: string;
   endsAt: string;
-  status: 'present' | 'absent' | null;
+  status: 'present' | 'late' | 'absent' | null;
 };
 
 export type AttendanceRecord = {
@@ -42,7 +47,7 @@ export type AttendanceRecord = {
   sessionId: string;
   recordedAt: string;
   method: 'face_recognition' | 'qr_code' | 'instructor_correction';
-  status: 'present' | 'absent';
+  status: 'present' | 'late' | 'absent';
   heldOn: string;
   startsAt: string;
 };
@@ -112,6 +117,9 @@ export type NotificationItem = {
   bodyKey: string;
   params: Record<string, string | number>;
   link: string | null;
+  severity?: 'low' | 'medium' | 'high' | 'critical' | null;
+  /** Arrived inside the reader's own quiet hours: listed, but not popped up. */
+  quiet?: boolean;
   createdAt: string;
   readAt: string | null;
 };

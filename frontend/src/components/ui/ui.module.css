@@ -457,7 +457,7 @@ td.cellSub {
 /* Figures stand in one row on one sheet, parted by hairlines */
 .statGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(165px, 50%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 50%), 1fr));
   overflow: clip;
   border: 1px solid var(--line);
   border-radius: var(--sheet);
