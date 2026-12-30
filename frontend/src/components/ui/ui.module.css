@@ -1,26 +1,29 @@
-/* Shared building blocks. White sheets on a warm grey ground; type size and spacing carry the hierarchy. */
+/* Shared building blocks. White cards with a hairline border on a cool ground; type size and spacing carry the hierarchy. */
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 44px;
-  padding: 0 1.125rem;
+  min-height: 38px;
+  padding: 0 0.875rem;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   font-weight: 500;
-  font-size: var(--step-0);
+  font-size: 0.875rem;
   line-height: 1;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 120ms, border-color 120ms, color 120ms;
+  transition: background-color 140ms, border-color 140ms, color 140ms, transform 80ms;
 }
 .btn:disabled,
 .btn[aria-disabled='true'] {
   opacity: 0.55;
   cursor: not-allowed;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 .btn svg {
   flex: none;
@@ -40,6 +43,7 @@
 }
 .secondary:hover:not(:disabled) {
   border-color: var(--steel);
+  background: var(--surface-2);
   color: var(--ink);
 }
 .ghost {
@@ -60,13 +64,13 @@
   background: var(--bad-bg);
 }
 .small {
-  min-height: 36px;
-  padding: 0 0.875rem;
+  min-height: 32px;
+  padding: 0 0.75rem;
   font-size: var(--step--1);
 }
 .icon {
-  min-height: 40px;
-  width: 40px;
+  min-height: 36px;
+  width: 36px;
   padding: 0;
 }
 
@@ -95,8 +99,8 @@
 }
 .input {
   width: 100%;
-  min-height: 44px;
-  padding: 0.5rem 0.75rem;
+  min-height: 40px;
+  padding: 0.4375rem 0.75rem;
   border: 1px solid var(--input-border);
   border-radius: var(--radius-sm);
   background: var(--paper);
@@ -131,17 +135,19 @@ select.input {
 
 /* Panels */
 .panel {
+  min-width: 0;
   background: var(--paper);
   overflow: clip;
-  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  border-radius: var(--sheet);
 }
 .panelHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem 1.5rem 0.875rem;
+  gap: 0.5rem 1rem;
+  padding: 1rem 1.25rem 0.75rem;
 }
 .panelHead h2,
 .panelHead h3 {
@@ -156,7 +162,7 @@ select.input {
   color: var(--text-3);
 }
 .panelBody {
-  padding: 1.5rem;
+  padding: 1.25rem;
 }
 .panelHead + .panelBody {
   padding-block-start: 0.25rem;
@@ -172,13 +178,16 @@ select.input {
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem 2rem;
-  margin-block-end: 1.75rem;
+  margin-block-end: 1.25rem;
+}
+.pageHead > div:first-child {
+  flex: 1 1 18rem;
 }
 .pageHead p {
-  font-size: var(--step-0);
+  font-size: 0.875rem;
   color: var(--text-2);
-  margin-block-start: 0.375rem;
-  max-width: 68ch;
+  margin-block-start: 0.25rem;
+  max-width: 74ch;
 }
 .pageActions {
   display: flex;
@@ -192,8 +201,8 @@ select.input {
   align-items: center;
   gap: 0.375rem;
   padding: 0.125rem 0.5rem;
-  border-radius: 6px;
-  font-size: var(--step--1);
+  border-radius: 5px;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.5;
   white-space: nowrap;
@@ -274,19 +283,27 @@ select.input {
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--step--1);
+  font-size: 0.875rem;
 }
 .table th {
   text-align: start;
   font-weight: 500;
+  font-size: 0.75rem;
   color: var(--text-3);
-  padding: 0.625rem 0.75rem;
-  border-block-end: 1px solid var(--line-strong);
+  padding: 0.5rem 0.75rem;
+  border-block: 1px solid var(--line);
   white-space: nowrap;
-  background: var(--paper);
+  background: var(--surface-2);
+}
+.panel > :first-child > .tableWrap:first-child > .table th,
+.panelFlush > .tableWrap:first-child .table th {
+  border-block-start: 0;
+}
+.panelHead + .panelFlush > .tableWrap:first-child .table th {
+  border-block-start: 1px solid var(--line);
 }
 .table td {
-  padding: 0.75rem;
+  padding: 0.625rem 0.75rem;
   border-block-end: 1px solid var(--line);
   vertical-align: middle;
 }
@@ -297,10 +314,10 @@ select.input {
   background: var(--surface-2);
 }
 .table :is(th, td):first-child {
-  padding-inline-start: 1.5rem;
+  padding-inline-start: 1.25rem;
 }
 .table :is(th, td):last-child {
-  padding-inline-end: 1.5rem;
+  padding-inline-end: 1.25rem;
 }
 .table .num {
   text-align: end;
@@ -340,12 +357,13 @@ td.cellSub {
 .avatar {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 12px 12px 5px 5px;
   background: var(--steel-soft);
   color: var(--ink-2);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1;
 }
@@ -356,16 +374,30 @@ td.cellSub {
   justify-items: center;
   text-align: center;
   gap: 0.5rem;
-  padding: 3rem 1.5rem;
+  padding: 2rem 1.5rem;
   color: var(--text-2);
 }
-.empty > svg {
-  box-sizing: content-box;
-  padding: 0.875rem;
-  border-radius: 50%;
-  background: var(--steel-soft);
-  color: var(--steel);
-  margin-block-end: 0.25rem;
+.emptyHall {
+  position: relative;
+  display: block;
+  margin-block-end: 0.375rem;
+}
+.emptyHall > svg:first-child {
+  display: block;
+  fill: var(--surface-2);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.emptyHall > svg + svg {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  color: var(--text-3);
+}
+:global([dir='rtl']) .emptyHall > svg + svg {
+  translate: 50% 0;
 }
 .empty h3 {
   font-size: var(--step-1);
@@ -376,26 +408,221 @@ td.cellSub {
   font-size: var(--step--1);
 }
 
-/* Stat */
+/* Key figures: a name, a large light number, and what the number is made of */
 .stat {
   display: grid;
+  align-content: start;
   gap: 0.125rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
 }
 .statLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   font-size: var(--step--1);
-  color: var(--text-3);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.statLabel:is([data-tone='warn'], [data-tone='bad'])::before {
+  content: '';
+  flex: none;
+  width: 11px;
+  height: 10px;
+  border-radius: 4px 4px 2px 2px;
+  background: var(--warn-fill);
+}
+.statLabel[data-tone='bad']::before {
+  background: var(--bad);
 }
 .statValue {
   font-family: var(--display);
-  font-size: 2.125rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-size: 2.375rem;
+  font-weight: 300;
+  letter-spacing: -0.035em;
   line-height: 1.2;
   color: var(--ink);
 }
+:global(:root:lang(ar)) .statValue {
+  letter-spacing: 0;
+}
 .statNote {
   font-size: var(--step--1);
-  color: var(--text-2);
+  color: var(--text-3);
+}
+.statBar {
+  margin-block: 0.25rem;
+}
+/* Figures stand in one row on one sheet, parted by hairlines */
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 50%), 1fr));
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: var(--sheet);
+  background: var(--paper);
+}
+.statGrid > * {
+  padding: 1rem 1.25rem 1.125rem;
+  box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line);
+}
+:global([dir='rtl']) .statGrid > * {
+  box-shadow: -1px 0 0 var(--line), 0 1px 0 var(--line);
+}
+a.stat {
+  transition: background-color 140ms;
+}
+a.stat:hover {
+  color: inherit;
+  background: var(--surface-4);
+}
+a.stat:hover .statValue {
+  color: var(--steel);
+}
+
+/* A percentage as a row of seats, lit from the start. The value is always written beside it. */
+.progress {
+  display: block;
+  height: 10px;
+  background: color-mix(in srgb, var(--line-strong) 62%, var(--paper));
+  mask: var(--seat-row);
+}
+.progress > span {
+  display: block;
+  height: 100%;
+  background: var(--series-1);
+  transition: width 500ms var(--ease);
+}
+.progress[data-tone='ok'] > span {
+  background: var(--ok);
+}
+.progress[data-tone='warn'] > span {
+  background: var(--warn-fill);
+}
+.progress[data-tone='bad'] > span {
+  background: var(--bad);
+}
+
+/* Where this page sits */
+.crumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+  color: var(--text-3);
+}
+.crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+.crumbs li:last-child > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumbs a {
+  color: var(--text-3);
+  text-decoration: none;
+}
+.crumbs a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.crumbs [aria-current] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* A search box with its icon inside */
+.searchField {
+  position: relative;
+  display: block;
+}
+.searchField > svg {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.searchField .input {
+  padding-inline-start: 2.25rem;
+}
+
+/* Menus and tooltips */
+.menu {
+  z-index: 60;
+  min-width: 220px;
+  padding: 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  animation: pop-in 140ms var(--ease);
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 38px;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.875rem;
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+}
+.menuItem svg {
+  flex: none;
+  color: var(--text-3);
+}
+.menuItem[data-highlighted] {
+  background: var(--steel-soft);
+  color: var(--ink);
+  box-shadow: none;
+}
+.menuSep {
+  height: 1px;
+  margin: 0.375rem 0;
+  background: var(--line);
+}
+.menuHead {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.625rem;
+}
+.menuHead > span:last-child {
+  display: grid;
+  min-width: 0;
+  line-height: 1.4;
+  font-size: var(--step--1);
+  color: var(--text-3);
+}
+.menuHead strong {
+  color: var(--text);
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+.tooltip {
+  z-index: 70;
+  padding: 0.3125rem 0.625rem;
+  border-radius: 6px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: var(--step--1);
+  box-shadow: var(--shadow-2);
+  animation: fade-in 120ms var(--ease);
 }
 
 /* Dialog */
@@ -404,6 +631,7 @@ td.cellSub {
   inset: 0;
   background: var(--scrim);
   z-index: 50;
+  animation: fade-in 160ms var(--ease);
 }
 .dialog {
   position: fixed;
@@ -418,9 +646,10 @@ td.cellSub {
   border-radius: var(--radius);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
-  padding: 1.75rem;
+  padding: 1.5rem;
   display: grid;
   gap: 1rem;
+  animation: fade-in 180ms var(--ease);
 }
 :global([dir='rtl']) .dialog {
   transform: translate(50%, -50%);
@@ -442,6 +671,67 @@ td.cellSub {
   margin-block-start: 0.5rem;
 }
 
+/* A panel that slides in from the end side; from the bottom on phones */
+.drawer {
+  position: fixed;
+  z-index: 51;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100vw);
+  background: var(--paper);
+  border-inline-start: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  animation: drawer-in 220ms var(--ease);
+}
+.drawerHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.125rem 1.25rem 0.875rem;
+  border-block-end: 1px solid var(--line);
+}
+.drawerHead h2 {
+  font-size: var(--step-2);
+}
+.drawerBody {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  padding: 1.25rem;
+}
+@keyframes drawer-in {
+  from { opacity: 0; translate: 24px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+:global([dir='rtl']) .drawer {
+  animation-name: drawer-in-rtl;
+}
+@keyframes drawer-in-rtl {
+  from { opacity: 0; translate: -24px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes sheet-in {
+  from { opacity: 0; translate: 0 24px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (max-width: 600px) {
+  .drawer,
+  :global([dir='rtl']) .drawer {
+    inset-block-start: auto;
+    inset-inline: 0;
+    width: 100%;
+    max-height: 86dvh;
+    border: 0;
+    border-radius: 14px 14px 0 0;
+    animation-name: sheet-in;
+  }
+}
+
 /* Segmented control: a track with the chosen part raised out of it */
 .segmented {
   display: inline-flex;
@@ -454,9 +744,11 @@ td.cellSub {
 .segmented a {
   display: inline-flex;
   align-items: center;
-  min-height: 34px;
+  gap: 0.375rem;
+  min-height: 32px;
   border: 0;
   border-radius: 6px;
+  white-space: nowrap;
   background: transparent;
   padding: 0 0.875rem;
   font-size: var(--step--1);
@@ -472,7 +764,7 @@ td.cellSub {
 .segmented [aria-pressed='true'],
 .segmented [aria-current='page'] {
   background: var(--paper);
-  color: var(--steel);
+  color: var(--ink);
   box-shadow: 0 1px 2px rgb(6 24 54 / 0.16);
 }
 
@@ -512,7 +804,33 @@ td.cellSub {
   outline-offset: -2px;
 }
 
+/* Fingers need more room than a mouse pointer. */
+@media (pointer: coarse) {
+  .btn,
+  .input,
+  .menuItem {
+    min-height: 44px;
+  }
+  .small,
+  .segmented button,
+  .segmented a {
+    min-height: 40px;
+  }
+  .icon {
+    min-height: 44px;
+    width: 44px;
+  }
+}
 @media (max-width: 600px) {
+  .statGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .statGrid > * {
+    padding: 0.875rem;
+  }
+  .statValue {
+    font-size: 1.875rem;
+  }
   .panelHead {
     padding: 1rem 1rem 0.75rem;
   }

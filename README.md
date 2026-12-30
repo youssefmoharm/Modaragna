@@ -37,11 +37,15 @@ administrator), each with its own home screen and menu, in English or Arabic wit
   30 seconds everywhere else, with instructor corrections and a full audit trail.
 - **Room requests.** Teaching staff ask for a room and see which ones fit. Each request gets an explained
   priority score, an administrator decides, and the database refuses double bookings.
-- **Lab access and maintenance.** Rules by role, department and hours, temporary grants, incidents for IT, and
-  fault reports from report to repair. Card readers at the doors can ask whether to open; the demo simulates them.
+- **Smart alarms.** Crowded areas, urgent repairs, silent counters and failing services become alarms that go to the
+  right team and move up when nobody answers.
+- **Maintenance.** Fault reports with photos, a priority explained in points, technicians, target times and analysis.
+- **Lab access.** Rules by role, department and hours, temporary grants and incidents for IT. Card readers at the doors can ask whether to open; the demo simulates them.
 - **Operations.** A filterable dashboard, 7-day room forecasts, unusual-pattern checks with their rules shown,
   and an assistant that answers a fixed set of questions from the records.
-- **Timetable, reports and administration.** Room and instructor clash checks, "what if" simulations,
+- **A dashboard for each role and a campus map.** Six different home screens, and the real campus, traced from its site plan, to find buildings,
+  rooms and your own classes.
+- **Timetable, reports and administration.** Day, week and month views, room and instructor clash checks, "what if" simulations,
   CSV and PDF reports, user and role management, and an append-only audit log.
 
 > **Demo or live.** The demo simulates the student information system, the photo portal and the camera
@@ -73,7 +77,7 @@ Open <http://localhost:8080>. Emails (password resets, alerts) are caught by Mai
 | Instructor | `hana.mostafa@modaragna.edu` | Overview |
 | Teaching assistant | `mohamed.reda@modaragna.edu` | Overview |
 | Administrator | `admin@modaragna.edu` | Dashboard |
-| Facility manager | `facility@modaragna.edu` | Campus twin, Energy |
+| Facility manager | `facility@modaragna.edu` | Overview |
 | IT administrator | `it@modaragna.edu` | Dashboard |
 
 The demo password for every account is `Modaragna-2026`. The login page lists these accounts unless
@@ -147,7 +151,7 @@ Diagrams are in [`diagrams/`](diagrams/), requirements and Scrum documents in [`
 
 - **321 unit and integration tests** across 17 packages, run against a real database, with at least 70% of every
   service covered.
-- **80 browser tests** in Chromium, Firefox and WebKit: sign-in for every role, QR attendance, account management, a phone layout, and a
+- **Browser tests** in Chromium, Firefox and WebKit: sign-in for every role, QR attendance, account management, a phone layout, and a
   WCAG 2.1 AA scan of every role's screens in English and Arabic.
 - Requirement-by-requirement coverage, and how each was verified, is in
   [docs/features.md](docs/features.md). What is not done yet is in [docs/limitations.md](docs/limitations.md).
@@ -173,6 +177,7 @@ Diagrams are in [`diagrams/`](diagrams/), requirements and Scrum documents in [`
 - [Environment variables](docs/environment.md)
 - [Deployment](docs/deployment.md)
 - [Features and requirement coverage](docs/features.md)
+- [API](docs/api.md)
 - [Known limitations](docs/limitations.md)
 - [Contributing](CONTRIBUTING.md)
 

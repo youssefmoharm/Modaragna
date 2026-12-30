@@ -96,4 +96,48 @@ describe.skipIf(!hasDb)('Occupancy', () => {
   it('takes no counts from devices while feeds are simulated', async () => {
     expect((await t.ctx.app.inject({ method: 'POST', url: '/counters/report', headers: { authorization: 'Bearer mdk_x' }, payload: { people: 1 } })).statusCode).toBe(409);
   });
+
+  const events = async (type: string) => {
+    const rows = await t.ctx.sql`select body from event_outbox where type = ${type} order by seq`;
+    return rows.map((r) => JSON.parse(String(r.body)) as { key: string; phase?: string; value?: number; params?: Record<string, unknown>; simulated?: boolean });
+  };
+  const people = async (n: number) => {
+    await t.ctx.sql`delete from counts where counted_at > now() - interval '15 minutes'`;
+    await t.ctx.sql`insert into counts (area_id, counted_at, people) values (${CAFE}, now(), ${n})`;
+    await t.ctx.sql`update camera_health set online = true, offline_since = null`;
+    await t.ctx.watchAreas();
+  };
+
+  it('reports crowding when it starts, when it grows and when it ends, and not every minute', async () => {
+    for (const n of [40, 45, 45, 46, 61, 20, 20]) await people(n);
+    expect((await events('occupancy.over_threshold')).map((e) => e.phase ?? e.value)).toEqual([90, 122, 'cleared']);
+    expect((await events('occupancy.over_threshold'))[0]).toMatchObject({ key: CAFE, simulated: true, params: { area: 'Cafe', people: 45, capacity: 50 } });
+  });
+
+  it('reports a count far above the usual for that weekday and hour, once', async () => {
+    for (let w = 1; w <= 5; w++) await t.ctx.sql`insert into counts (area_id, counted_at, people) values (${CAFE}, now() - make_interval(weeks => ${w}), ${10 + w})`;
+    await people(18); // fewer than 20 people is never unusual
+    await people(30);
+    await people(31);
+    expect(await events('occupancy.unusual')).toMatchObject([{ key: CAFE, params: { people: 30, mean: 13 } }]);
+    // No number is no verdict: the alarm stays until there is a count again.
+    await t.ctx.sql`delete from counts where counted_at > now() - interval '15 minutes'`;
+    await t.ctx.watchAreas();
+    expect(await events('occupancy.unusual')).toHaveLength(1);
+    await people(12);
+    expect((await events('occupancy.unusual')).at(-1)).toMatchObject({ phase: 'cleared' });
+  });
+
+  it('raises one alarm for a silent camera and clears it when the camera is back', async () => {
+    await t.ctx.sql`delete from event_outbox`;
+    await t.ctx.sql`delete from watch_state`;
+    await t.ctx.sql`update camera_health set online = false, alerted_at = null, offline_since = now() - interval '20 minutes' where camera_id = ${C1}`;
+    await t.ctx.offlineAlerts();
+    await t.ctx.offlineAlerts();
+    expect(await events('occupancy.sensor_offline')).toMatchObject([{ key: C1, informed: ['it_administrator'] }]);
+    await t.ctx.sql`update camera_health set online = true, alerted_at = null, offline_since = null where camera_id = ${C1}`;
+    await t.ctx.offlineAlerts();
+    expect((await events('occupancy.sensor_offline')).at(-1)).toMatchObject({ key: C1, phase: 'cleared' });
+    expect((await t.service('GET', '/internal/integrations')).body.items).toEqual([{ key: 'people_counters', state: 'simulated' }]);
+  });
 });

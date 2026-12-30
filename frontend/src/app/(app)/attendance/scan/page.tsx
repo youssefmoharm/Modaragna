@@ -22,7 +22,7 @@ export default async function ScanPage({ searchParams }: { searchParams: Promise
     .filter((o) => o.method === 'qr_code')
     .map((o) => {
       const c = byId.get(o.courseId);
-      return { id: o.id, label: `${c?.code ?? ''} · ${c ? pick(locale, c.title, c.titleAr) : ''} (${f.time(o.startsAt)})`, course: c?.code ?? '', present: o.status === 'present' };
+      return { id: o.id, label: `${c?.code ?? ''} · ${c ? pick(locale, c.title, c.titleAr) : ''} (${f.time(o.startsAt)})`, course: c?.code ?? '', present: (o.status === 'present' || o.status === 'late') };
     });
   return (
     <>

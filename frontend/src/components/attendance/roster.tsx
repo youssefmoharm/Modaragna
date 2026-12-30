@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, CircleSlash, Maximize2, QrCode, Search } from 'lucide-react';
+import { CheckCircle2, CircleSlash, Clock, Maximize2, QrCode, Search } from 'lucide-react';
 import { useI18n } from '@/i18n/client';
 import { api } from '@/lib/api-client';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import { Avatar, Button, Field, Input, Notice, Panel, Tag, Textarea, ui } from '@/components/ui';
+import type { Mark } from './dots';
 import { SeatMap } from '@/components/plan/tiers';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { useErrorText } from '@/components/ui/use-error';
@@ -17,7 +18,7 @@ type Student = {
   fullName: string;
   fullNameAr: string | null;
   studentNumber: string | null;
-  status: 'present' | 'absent' | null;
+  status: Mark | null;
   recordedAt: string | null;
   method: 'face_recognition' | 'qr_code' | 'instructor_correction' | null;
   corrections: unknown[];
@@ -27,6 +28,8 @@ export type RosterData = {
   course: { code: string; title: string; titleAr: string | null };
   enrolled: number;
   present: number;
+  late: number;
+  lateAfterMinutes: number;
   students: Student[];
 };
 type Qr = { svg: string; short: string; expiresAt: string; url: string };
@@ -52,7 +55,7 @@ export function Roster({ initial }: { initial: RosterData }) {
   const { m, f, locale } = useI18n();
   const errorText = useErrorText();
   const [data, setData] = useState(initial);
-  const [filter, setFilter] = useState<'all' | 'present' | 'absent'>('all');
+  const [filter, setFilter] = useState<'all' | Mark>('all');
   const [q, setQ] = useState('');
   const [qr, setQr] = useState<Qr | null>(null);
   const [showQr, setShowQr] = useState(initial.occurrence.method === 'qr_code' && !initial.occurrence.closedAt);
@@ -61,7 +64,7 @@ export function Roster({ initial }: { initial: RosterData }) {
   const [confirmClose, setConfirmClose] = useState(false);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
-  const [fix, setFix] = useState<{ student: Student; status: 'present' | 'absent' } | null>(null);
+  const [fix, setFix] = useState<{ student: Student; status: Mark } | null>(null);
   const [reason, setReason] = useState('');
   const open = !data.occurrence.closedAt && new Date(data.occurrence.endsAt) > new Date();
   const id = data.occurrence.id;
@@ -112,7 +115,7 @@ export function Roster({ initial }: { initial: RosterData }) {
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
     return data.students
-      .filter((x) => (filter === 'all' ? true : filter === 'present' ? x.status === 'present' : x.status !== 'present'))
+      .filter((x) => (filter === 'all' || (x.status ?? 'absent') === filter))
       .filter((x) => !term || x.fullName.toLowerCase().includes(term) || (x.fullNameAr ?? '').includes(term) || (x.studentNumber ?? '').includes(term))
       .sort((a, b) => a.fullName.localeCompare(b.fullName));
   }, [data.students, filter, q]);
@@ -142,8 +145,10 @@ export function Roster({ initial }: { initial: RosterData }) {
         <div className={s.summary}>
           <div className={s.count}>
             <div>
-              <span className={s.big}>{data.present}</span>
-              <span className={s.of}> / {data.enrolled}</span>
+              <bdi dir="ltr">
+                <span className={s.big}>{data.present}</span>
+                <span className={s.of}> / {data.enrolled}</span>
+              </bdi>
             </div>
           <div className={s.summaryMeta}>
             {open ? (
@@ -151,7 +156,9 @@ export function Roster({ initial }: { initial: RosterData }) {
             ) : (
               <Tag>{m.teaching.closed}</Tag>
             )}
+            {data.late ? <span>{fill(m.teaching.lateN, { n: data.late })}</span> : null}
             <span>{m.teaching[`method_${data.occurrence.method}`]}</span>
+            <span>{fill(m.teaching.lateAfter, { n: data.lateAfterMinutes })}</span>
             {data.occurrence.method === 'face_recognition' && data.occurrence.peakDetected ? <span>{fill(m.teaching.peakDetected, { n: data.occurrence.peakDetected })}</span> : null}
           </div>
           </div>
@@ -174,9 +181,9 @@ export function Roster({ initial }: { initial: RosterData }) {
         <Panel flush>
           <div className={s.tools}>
             <div className={ui.segmented} role="group">
-              {(['all', 'present', 'absent'] as const).map((k) => (
+              {(['all', 'present', 'late', 'absent'] as const).map((k) => (
                 <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                  {k === 'all' ? m.teaching.filterAll : k === 'present' ? m.teaching.filterPresent : m.teaching.filterAbsent}
+                  {k === 'all' ? m.teaching.filterAll : k === 'present' ? m.teaching.filterPresent : k === 'late' ? m.teaching.filterLate : m.teaching.filterAbsent}
                 </button>
               ))}
             </div>
@@ -211,6 +218,8 @@ export function Roster({ initial }: { initial: RosterData }) {
                     <td>
                       {x.status === 'present' ? (
                         <Tag tone="ok" icon={<CheckCircle2 size={14} aria-hidden />}>{m.attendance.present}</Tag>
+                      ) : x.status === 'late' ? (
+                        <Tag tone="warn" icon={<Clock size={14} aria-hidden />}>{m.attendance.late}</Tag>
                       ) : (
                         <Tag icon={<CircleSlash size={14} aria-hidden />}>{x.status === 'absent' ? m.attendance.absent : m.teaching.filterAbsent}</Tag>
                       )}
@@ -293,12 +302,11 @@ export function Roster({ initial }: { initial: RosterData }) {
             }}
           >
             <div className={ui.segmented} role="group">
-              <button type="button" aria-pressed={fix.status === 'present'} onClick={() => setFix({ ...fix, status: 'present' })}>
-                {m.attendance.present}
-              </button>
-              <button type="button" aria-pressed={fix.status === 'absent'} onClick={() => setFix({ ...fix, status: 'absent' })}>
-                {m.attendance.absent}
-              </button>
+              {(['present', 'late', 'absent'] as const).map((k) => (
+                <button key={k} type="button" aria-pressed={fix.status === k} disabled={k === (fix.student.status ?? 'absent')} onClick={() => setFix({ ...fix, status: k })}>
+                  {m.attendance[k]}
+                </button>
+              ))}
             </div>
             <Field label={m.teaching.reason} htmlFor="reason" hint={m.teaching.reasonHint}>
               <Textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} minLength={5} required />

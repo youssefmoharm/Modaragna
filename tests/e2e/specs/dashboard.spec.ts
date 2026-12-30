@@ -6,6 +6,7 @@ test('the administrator filters the operations dashboard, and figures follow the
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { name: 'Campus operations', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Rooms right now' })).toBeVisible();
+  await page.locator('summary', { hasText: 'Filters' }).click();
   await page.getByLabel('Room type').selectOption('laboratory');
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page).toHaveURL(/roomKind=laboratory/);
@@ -25,4 +26,13 @@ test('instructors get their own overview and cannot read the operations dashboar
   await expect(page.getByRole('heading', { name: 'My overview', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'This week' })).toBeVisible();
   expect((await page.request.get('/api/timetable/dashboard')).status()).toBe(403);
+});
+
+test('the IT dashboard opens on system health and can switch to campus operations', async ({ page }) => {
+  await useSession(page, ACCOUNTS.it);
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'Campus operations', level: 1 })).toHaveCount(0);
+  await page.getByRole('main').getByRole('link', { name: 'Campus operations' }).first().click();
+  await expect(page).toHaveURL(/view=campus/);
+  await expect(page.getByRole('heading', { name: 'Campus operations', level: 1 })).toBeVisible();
 });

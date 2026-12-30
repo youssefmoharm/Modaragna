@@ -16,6 +16,8 @@ export const toMinutes = (hhmm: string) => {
   return (h ?? 0) * 60 + (m ?? 0);
 };
 
+export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+
 /** YYYY-MM-DD on campus. */
 export function campusDate(t = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(t);

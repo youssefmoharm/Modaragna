@@ -67,6 +67,12 @@ export const buildingInput = z.object({
   planH: z.number().min(10).max(400),
   /** The department that owns the building; null for shared buildings (library, administration). */
   departmentId: uuid.optional().nullable(),
+  /** Opening hours; null means the building has none, left out means they stay as they are. */
+  hours: z
+    .object({ days: z.array(z.enum(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'])).min(1).max(7), opens: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time_format'), closes: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time_format') })
+    .refine((h) => h.opens < h.closes, { message: 'end_before_start', path: ['closes'] })
+    .optional()
+    .nullable(),
 });
 export const spaceInput = z
   .object({
@@ -176,6 +182,8 @@ export const NOTIFICATION_TYPES = [
   'lab_access_grant',
   'maintenance',
   'pattern_alert',
+  'smart_alarm',
+  'announcement',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const NOTIFICATION_RETENTION_DAYS = 30;
@@ -197,9 +205,15 @@ export const simulationInput = z
   .object({ sessionId: uuid, roomId: uuid, weekday: z.enum(WEEKDAYS), startTime: timeOfDay, endTime: timeOfDay })
   .refine((s) => s.startTime < s.endTime, { message: 'end_before_start', path: ['endTime'] });
 
+/** Calls off one date of a weekly class. The weekly class itself stays. */
+export const cancellationInput = z.object({ date: z.iso.date(), reason: z.string().trim().min(5, 'reason_required').max(500) });
+
 /* ---------- attendance (FR15) ---------- */
 export const ATTENDANCE_METHODS = ['face_recognition', 'qr_code', 'instructor_correction'] as const;
-export const ATTENDANCE_STATUSES = ['present', 'absent'] as const;
+export const ATTENDANCE_STATUSES = ['present', 'late', 'absent'] as const;
+export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
+/** Checking in later than this after the start counts as late. ATTENDANCE_LATE_MINUTES changes it. */
+export const LATE_AFTER_MINUTES = 15;
 export const QR_ROTATION_SECONDS = 30;
 /** A code stays valid for one extra rotation so a student scanning at the boundary is not refused. */
 export const QR_GRACE_SECONDS = 30;
@@ -220,12 +234,12 @@ export const ATTENDANCE_FAILURES = [
 
 /** Which notification types each role can receive (drives the settings page, FR 12.3). */
 export const NOTIFICATION_TYPES_BY_ROLE: Record<(typeof ROLES)[number], readonly NotificationType[]> = {
-  student: ['timetable_change'],
-  instructor: ['minutes_ready', 'timetable_change', 'room_request', 'lab_access_grant', 'maintenance'],
-  teaching_assistant: ['timetable_change', 'room_request', 'lab_access_grant', 'maintenance'],
-  administrator: ['occupancy_forecast_high', 'room_request', 'lab_access_grant', 'maintenance', 'pattern_alert'],
-  facility_manager: ['energy_recommendation', 'occupancy_forecast_high', 'maintenance'],
-  it_administrator: ['camera_offline', 'lab_access_alert', 'maintenance', 'pattern_alert'],
+  student: ['timetable_change', 'announcement'],
+  instructor: ['minutes_ready', 'timetable_change', 'room_request', 'lab_access_grant', 'maintenance', 'announcement'],
+  teaching_assistant: ['timetable_change', 'room_request', 'lab_access_grant', 'maintenance', 'announcement'],
+  administrator: ['smart_alarm', 'occupancy_forecast_high', 'room_request', 'lab_access_grant', 'maintenance', 'pattern_alert', 'announcement'],
+  facility_manager: ['smart_alarm', 'energy_recommendation', 'occupancy_forecast_high', 'maintenance', 'pattern_alert', 'announcement'],
+  it_administrator: ['smart_alarm', 'camera_offline', 'lab_access_alert', 'maintenance', 'pattern_alert', 'announcement'],
 };
 
 /* ---------- laboratory access (smart campus phase 3) ---------- */
@@ -259,20 +273,3 @@ export const incidentActionInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('resolved'), text: z.string().trim().min(5, 'reason_required').max(2000) }),
   z.object({ action: z.literal('reopened'), text: z.string().trim().max(2000).optional().nullable() }),
 ]);
-
-/* Phase 6: maintenance tickets. */
-export const maintenanceInput = z.object({
-  spaceId: uuid,
-  equipmentId: uuid.optional().nullable(),
-  title: z.string().trim().min(3).max(140),
-  description: z.string().trim().min(5).max(2000),
-  priority: z.enum(['low', 'medium', 'high']),
-});
-export const maintenanceUpdateInput = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('in_progress') }),
-  z.object({ status: z.literal('resolved'), resolution: z.string().trim().min(5, 'reason_required').max(2000) }),
-  z.object({ status: z.literal('open') }),
-]);
-/** A fault reported this many times for one room and item within REPEAT_FAULT_DAYS raises a repeat-fault alert. */
-export const REPEAT_FAULT_COUNT = 3;
-export const REPEAT_FAULT_DAYS = 30;

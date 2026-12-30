@@ -9,7 +9,11 @@
   border-radius: 7px 7px 3px 3px;
   border: 1.5px solid var(--idle);
 }
-.row span[data-here='true'] {
+.row span[data-seat='warn'] {
+  border-color: var(--course, var(--accent));
+  background: linear-gradient(to top, var(--course, var(--accent)) 50%, transparent 50%);
+}
+.row span[data-seat='on'] {
   border-color: var(--course, var(--accent));
   background: var(--course, var(--accent));
 }

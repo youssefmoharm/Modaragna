@@ -22,12 +22,11 @@ type Person = { id: string; fullName: string; fullNameAr: string | null; email: 
 const ICON = { pages: FileText, rooms: DoorOpen, courses: BookOpen, people: User } as const;
 const norm = (v: string) => v.toLocaleLowerCase().normalize('NFKD').replace(/[ً-ٰٟ]/g, '');
 
-/** Where a room or course opens for each role; null means the role has no page for it. */
+/** Where a room or course opens for each role. */
 function roomHref(role: Role, sp: Space) {
   if (role === 'facility_manager') return `/twin/${sp.buildingId}`;
   if (role === 'administrator') return `/campus?building=${sp.buildingId}`;
-  if (role === 'it_administrator') return '/campus/cameras';
-  return null;
+  return `/map?building=${sp.buildingId}`;
 }
 function courseHref(role: Role, c: Course) {
   if (role === 'student') return `/lectures?course=${c.id}`;
@@ -63,10 +62,9 @@ export function CommandPalette({ role, open, onOpenChange }: { role: Role; open:
   // Rooms and courses load once, the first time the palette opens.
   useEffect(() => {
     if (!open || data) return;
-    const wantsRooms = role === 'administrator' || role === 'facility_manager' || role === 'it_administrator';
     const wantsCourses = role !== 'facility_manager' && role !== 'it_administrator';
     Promise.all([
-      wantsRooms ? api<{ items: Space[] }>('/campus/spaces').then((r) => r.items).catch(() => []) : Promise.resolve([]),
+      api<{ items: Space[] }>('/campus/spaces').then((r) => r.items).catch(() => []),
       wantsCourses ? api<{ items: Course[] }>('/users/courses').then((r) => r.items).catch(() => []) : Promise.resolve([]),
     ]).then(([spaces, courses]) => setData({ spaces, courses }));
   }, [open, data, role]);
@@ -97,7 +95,6 @@ export function CommandPalette({ role, open, onOpenChange }: { role: Role; open:
     );
     const rooms: Hit[] = (data?.spaces ?? []).flatMap((sp) => {
       const href = roomHref(role, sp);
-      if (!href) return [];
       const label = pick(locale, sp.name, sp.nameAr);
       const building = pick(locale, sp.buildingName, sp.buildingNameAr);
       return [{ id: `r${sp.id}`, kind: 'rooms' as const, label, sub: fill(m.palette.roomIn, { building, floor: sp.floor }), href, terms: `${sp.name} ${sp.nameAr ?? ''} ${sp.buildingCode} ${sp.buildingName}` }];

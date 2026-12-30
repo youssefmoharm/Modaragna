@@ -1,0 +1,72 @@
+.systems {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: clip;
+}
+.systems li {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 -1px 0 var(--line), 1px 0 0 var(--line);
+}
+:global([dir='rtl']) .systems li {
+  box-shadow: 0 -1px 0 var(--line), -1px 0 0 var(--line);
+}
+.systems header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.75rem;
+}
+.systems h3 {
+  font-size: var(--step-0);
+}
+.systems p {
+  font-size: var(--step--1);
+  color: var(--text-2);
+}
+.systems small {
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.news {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news > li {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 1.25rem;
+}
+.news > li + li {
+  border-block-start: 1px solid var(--line);
+}
+.news h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  font-size: var(--step-0);
+}
+.news p {
+  max-width: 75ch;
+  font-size: 0.875rem;
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+.news small {
+  font-size: var(--step--1);
+  color: var(--text-3);
+}
+.newsRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import { createDb, migrate, type Sql } from '@modaragna/service-kit';
-import { priorityScore, simulateExternals } from '@modaragna/contracts';
+import { LATE_AFTER_MINUTES, priorityScore, simulateExternals } from '@modaragna/contracts';
 import { expectedPeople } from '../../../services/externals-sim/src/curves.ts';
 import { signatureFor } from '../../../services/externals-sim/src/signatures.ts';
 import { predictNextHour, type Point } from '../../../services/prediction-service/src/model.ts';
@@ -22,6 +22,7 @@ import { sampleTranscriptFor } from '../../../services/minutes-service/src/sampl
 import { normalizedTerms } from '../../../services/search-service/src/retrieval.ts';
 import { sentences } from '../../../services/search-service/src/text.ts';
 import { instant, local } from '../../../services/attendance-service/src/clock.ts';
+import { seedMaintenance } from './maintenance.ts';
 import {
   BUILDINGS, COURSES, DEPARTMENTS, EQUIPMENT, OFFLINE_AREA, PASSWORD, RESTRICTED_LABS, ROOM_EQUIPMENT, SESSIONS, SPACES, STAFF, STAFF_DEPARTMENT, STUDENTS,
   TA_ASSIGNMENTS, UNAVAILABLE_ROOM, studentDepartment,
@@ -133,6 +134,8 @@ async function main() {
       values (${b.code}, ${b.name}, ${b.nameAr}, ${b.latitude}, ${b.longitude}, ${b.planX}, ${b.planY}, ${b.planW}, ${b.planH}, ${dept ? departmentIds[dept.code]! : null}) returning id`;
     buildingIds[b.code] = String(r!.id);
   }
+  // Teaching buildings keep hours; the others are open without a limit.
+  await db.campus!`update buildings set open_days = array['sat','sun','mon','tue','wed','thu','fri'], open_min = ${7 * 60}, close_min = ${22 * 60} where code in ('ENG', 'SCI')`;
   const spaceIds: Record<string, string> = {};
   const cameras: { id: string; spaceName: string; purpose: string; capacity: number; areaType: string | null; historyDays: number }[] = [];
   for (const s of SPACES) {
@@ -295,20 +298,27 @@ async function main() {
     values (${spaceIds['Networks Lab E301']!}, ${ids.omar!}, 'requested', 'Joint sensor-network project with CSE; need the network racks for two weeks.', ${ids.omar!})`;
   log('1 lab access grant and 1 open lab access request');
 
-  /* ---------- maintenance: a projector reported three times (a repeat fault), one lab fault in progress, one fixed ---------- */
-  const ticket = (room: string, item: string | null, by: string, daysAgo: number, title: string, description: string, priority: string, extra: { status?: string; resolution?: string } = {}) =>
-    db.campus!`
-      insert into maintenance_tickets (space_id, equipment_id, title, description, priority, status, reported_by, assigned_to, resolution, resolved_by, resolved_at, created_at, updated_at)
-      values (${spaceIds[room]!}, ${item ? equipmentIds[item]! : null}, ${title}, ${description}, ${priority}, ${extra.status ?? 'open'}, ${by},
-        ${extra.status && extra.status !== 'open' ? ids.it! : null}, ${extra.resolution ?? null}, ${extra.resolution ? ids.it! : null},
-        ${extra.resolution ? new Date(nowMin - (daysAgo - 1) * 86_400_000) : null}, ${new Date(nowMin - daysAgo * 86_400_000)}, now())`;
-  await ticket('E101', 'projector', ids.hana!, 12, 'Projector image flickers', 'The image flickers every few seconds during lectures; reseating the HDMI cable did not help.', 'medium',
-    { status: 'resolved', resolution: 'Replaced the HDMI cable and updated the projector firmware.' });
-  await ticket('E101', 'projector', ids.karim!, 5, 'Projector flickering again', 'Flicker is back, worse after about 20 minutes of use.', 'medium');
-  await ticket('E101', 'projector', ids.mohamed!, 1, 'Projector shuts down', 'The projector switched itself off twice in the lab session; the fan sounds loud.', 'high');
-  await ticket('Computing Lab S210', 'workstation', ids.aya!, 3, 'Four workstations will not boot', 'Stations 12 to 15 stop at a disk error on start-up.', 'high', { status: 'in_progress' });
-  await ticket('S120', 'microphone', ids.facility!, 8, 'Microphone battery drains fast', 'The wireless microphone lasts under an hour on a full charge.', 'low');
-  log('5 maintenance tickets (one repeat fault)');
+  /* ---------- maintenance ---------- */
+  await seedMaintenance({ campus: db.campus!, ids, spaceIds, equipmentIds, spaces: [...SPACES], staff: [...STAFF], log });
+
+  /* ---------- announcements, and one class called off next week ---------- */
+  await db.notification!`
+    insert into announcements (title, title_ar, body, body_ar, audience, important, expires_on, created_by, created_at) values
+      ('Library opens until midnight during exams', 'المكتبة مفتوحة حتى منتصف الليل في فترة الامتحانات', 'From Saturday the Central Library stays open until 00:00. Bring your university card after 20:00.',
+       'من يوم السبت تبقى المكتبة المركزية مفتوحة حتى الساعة 00:00. أحضر بطاقتك الجامعية بعد الساعة 20:00.', '{}', false, ${days(21)}, ${ids.admin!}, now() - interval '1 day'),
+      ('Enter midterm dates by Thursday', 'أدخل مواعيد اختبارات منتصف الفصل قبل الخميس', 'Please send room requests for midterm exams by Thursday so every section gets a room that fits.',
+       'نرجو إرسال طلبات القاعات لاختبارات منتصف الفصل قبل يوم الخميس حتى تحصل كل مجموعة على قاعة مناسبة.', ${db.notification!.array(['instructor', 'teaching_assistant'])}, true, ${days(10)}, ${ids.admin!}, now() - interval '3 hours')`;
+  {
+    const s = sessionIds.find((x) => x.course === 'CSE331' && x.room === 'S120')!;
+    let off = local(new Date(Date.now() + 2 * 86_400_000)).date;
+    while (jsDay(off) !== s.weekday) off = new Date(Date.parse(`${off}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const reason = 'The instructor is at a conference; the class is made up the week after.';
+    await db.timetable!`insert into session_cancellations (session_id, on_date, reason, cancelled_by) values (${s.id}, ${off}, ${reason}, ${ids.laila!})`;
+    const [before] = await db.timetable!`select * from sessions where id = ${s.id}`;
+    await db.timetable!`insert into changes (session_id, before, changed_by, source, reason, on_date) values (${s.id}, ${db.timetable!.json(before as never)}, ${ids.laila!}, 'cancel', ${reason}, ${off})`;
+    await db.attendance!`insert into cancelled_dates (session_id, on_date) values (${s.id}, ${off})`;
+  }
+  log('2 announcements and 1 cancelled class');
 
   let occCount = 0;
   let recCount = 0;
@@ -323,9 +333,13 @@ async function main() {
         returning id`;
       const rate = 0.68 + random() * 0.25;
       const present = enrolled[s.course]!.filter(() => random() < rate);
-      for (const sid of present)
-        await db.attendance!`insert into records (occurrence_id, session_id, course_id, student_id, recorded_at, method)
-          values (${o!.id as string}, ${s.id}, ${courseIds[s.course]!}, ${sid}, ${new Date(instant(l.date, s.startMin).getTime() + random() * 900_000)}, ${method})`;
+      for (const sid of present) {
+        // Most arrive in the first quarter of an hour; about one in eight comes later.
+        const late = random() < 0.12;
+        const after = late ? (LATE_AFTER_MINUTES + 1 + random() * 15) * 60_000 : random() * LATE_AFTER_MINUTES * 60_000;
+        await db.attendance!`insert into records (occurrence_id, session_id, course_id, student_id, recorded_at, method, status)
+          values (${o!.id as string}, ${s.id}, ${courseIds[s.course]!}, ${sid}, ${new Date(instant(l.date, s.startMin).getTime() + after)}, ${method}, ${late ? 'late' : 'present'})`;
+      }
       if (method === 'face_recognition') await db.attendance!`update occurrences set peak_detected = ${Math.max(0, present.length - Math.floor(random() * 3))} where id = ${o!.id as string}`;
       occCount++;
       recCount += present.length;

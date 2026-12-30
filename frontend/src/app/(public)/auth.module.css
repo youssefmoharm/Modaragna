@@ -1,29 +1,29 @@
 .page {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   background: var(--paper);
 }
 .formSide {
   display: flex;
   flex-direction: column;
-  padding: 2rem clamp(1.25rem, 5vw, 5rem);
+  padding: 1.5rem clamp(1.25rem, 5vw, 5rem);
 }
 .top,
 .foot {
   width: 100%;
-  max-width: 440px;
+  max-width: 560px;
   margin-inline: auto;
 }
 .top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
 }
 .logo img {
   display: block;
-  width: 176px;
+  width: 132px;
   height: auto;
 }
 /* The logo is navy on transparent, so it needs its own white ground in the dark theme. */
@@ -42,14 +42,14 @@
 .formWrap {
   margin-block: auto;
   width: 100%;
-  max-width: 440px;
+  max-width: 560px;
   margin-inline: auto;
   display: grid;
-  gap: 1.5rem;
-  padding-block: 2rem;
+  gap: 1.25rem;
+  padding-block: 1.25rem;
 }
 .formWrap h1 {
-  font-size: var(--step-3);
+  font-size: 2.25rem;
 }
 .lead {
   color: var(--text-2);
@@ -80,35 +80,106 @@
   font-size: 0.8125rem;
   color: var(--text-3);
 }
+/* The hall, with one block of seats for each role */
 .art {
   position: relative;
+  display: flex;
+  flex-direction: column;
   background: var(--brand);
+  color: var(--text);
   overflow: hidden;
 }
-.hall {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
 .artText {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  padding: 3rem 3rem 5rem;
-  font-family: var(--display);
-  font-size: clamp(1.5rem, 2.3vw, 2.125rem);
-  font-weight: 600;
-  line-height: 1.3;
-  color: #fff;
-  text-wrap: balance;
-  background: linear-gradient(var(--brand) 55%, transparent);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.75rem;
+  padding: clamp(2rem, 4vw, 4rem) clamp(2rem, 4vw, 4rem) 0;
 }
+.artLine {
+  max-width: 13ch;
+  font-family: var(--display);
+  font-size: clamp(2rem, 3.6vw, 3.5rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+:global(:root:lang(ar)) .artLine {
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.artLead {
+  max-width: 44ch;
+  color: var(--on-brand-2);
+}
+.hall {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  margin-block-start: 1rem;
+  mask-image: linear-gradient(transparent, #000 30%);
+}
+.hall [data-block] > g {
+  fill: var(--brand-2);
+  stroke: var(--brand-2);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  transition: fill 260ms var(--ease), stroke 260ms var(--ease);
+}
+.hall [data-block] > g:nth-child(-n + 7) {
+  fill: #1b4a8a;
+  stroke: #1b4a8a;
+}
+.hall [data-block] > g:nth-child(-n + 4) {
+  fill: #3a71b9;
+  stroke: #3a71b9;
+}
+.hall [data-block] > g:nth-child(-n + 2) {
+  fill: var(--sky);
+  stroke: var(--sky);
+}
+.hall circle {
+  fill: #fff;
+}
+.hall text {
+  text-anchor: middle;
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: 600;
+  fill: #06224a;
+  opacity: 0;
+  transition: opacity 200ms;
+}
+.page:not(:has(.role[aria-pressed='true'])) .hall [data-name='none'] {
+  opacity: 1;
+}
+/* A role is chosen: the house goes dark and only its block is lit. */
+.page:has(.role[aria-pressed='true']) .hall [data-block] > g {
+  fill: var(--brand-2);
+  stroke: var(--brand-2);
+}
+.page:has(.role[data-role='0'][aria-pressed='true']) .hall [data-block='0'] > g,
+.page:has(.role[data-role='1'][aria-pressed='true']) .hall [data-block='1'] > g,
+.page:has(.role[data-role='2'][aria-pressed='true']) .hall [data-block='2'] > g,
+.page:has(.role[data-role='3'][aria-pressed='true']) .hall [data-block='3'] > g,
+.page:has(.role[data-role='4'][aria-pressed='true']) .hall [data-block='4'] > g,
+.page:has(.role[data-role='5'][aria-pressed='true']) .hall [data-block='5'] > g {
+  fill: var(--sky);
+  stroke: var(--sky);
+}
+.page:has(.role[data-role='0'][aria-pressed='true']) .hall [data-name='0'],
+.page:has(.role[data-role='1'][aria-pressed='true']) .hall [data-name='1'],
+.page:has(.role[data-role='2'][aria-pressed='true']) .hall [data-name='2'],
+.page:has(.role[data-role='3'][aria-pressed='true']) .hall [data-name='3'],
+.page:has(.role[data-role='4'][aria-pressed='true']) .hall [data-name='4'],
+.page:has(.role[data-role='5'][aria-pressed='true']) .hall [data-name='5'] {
+  opacity: 1;
+}
+
 .demo {
   display: grid;
   gap: 0.75rem;
-  padding-block-start: 1.5rem;
-  border-block-start: 1px solid var(--line);
 }
 .demo h2 {
   font-size: var(--step-0);
@@ -117,38 +188,125 @@
   font-size: var(--step--1);
   color: var(--text-2);
 }
-.demoList {
+.roles {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 0.625rem;
 }
-.demoList button {
+.role {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 0.75rem;
   width: 100%;
-  min-height: 44px;
+  height: 100%;
+  min-height: 62px;
+  padding: 0.625rem 0.75rem;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: none;
-  padding: 0.375rem 0.75rem;
-  cursor: pointer;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--text);
   text-align: start;
-  font-size: var(--step--1);
-  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms, background-color 140ms, box-shadow 140ms;
 }
-.demoList button:hover {
+.role:hover {
   border-color: var(--steel);
+  box-shadow: var(--shadow-1);
 }
-.demoList button[aria-pressed='true'] {
-  border-color: var(--steel);
+.roleIcon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 36px;
+  border-radius: var(--seat);
   background: var(--steel-soft);
+  color: var(--steel);
+  transition: background-color 140ms, color 140ms;
+}
+.roleText {
+  display: grid;
+  line-height: 1.35;
+}
+.roleText strong {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.roleText span {
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.roleCheck {
+  color: var(--steel);
+}
+.role[aria-pressed='true'] {
+  border-color: var(--steel);
+  background: var(--surface-4);
+  box-shadow: inset 0 0 0 1px var(--steel);
+}
+.role[aria-pressed='true'] .roleIcon {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.role:focus-visible {
+  box-shadow: var(--focus);
+}
+.demo .filled {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 1.25rem;
+  margin-block-start: 0.25rem;
+}
+.filled::before,
+.filled::after {
+  content: '';
+  flex: 1;
+  min-width: 1rem;
+  height: 1px;
+  background: var(--line);
+}
+.submit {
+  min-height: 44px;
 }
 @media (max-width: 900px) {
   .page {
     grid-template-columns: 1fr;
   }
+  .page {
+    grid-template-rows: auto 1fr;
+  }
   .art {
+    order: -1;
+    height: 168px;
+  }
+  .artText {
+    display: none;
+  }
+  .hall {
+    margin: 0;
+    height: 100%;
+    mask-image: none;
+  }
+}
+@media (max-width: 480px) {
+  .roles {
+    gap: 0.5rem;
+  }
+  .role {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+  .roleIcon {
+    width: 32px;
+    height: 32px;
+  }
+  .roleCheck {
     display: none;
   }
 }

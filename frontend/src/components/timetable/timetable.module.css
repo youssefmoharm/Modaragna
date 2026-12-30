@@ -3,7 +3,9 @@
   display: grid;
   grid-template-columns: 3.5rem repeat(var(--days), minmax(0, 1fr));
   background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
   overflow: hidden;
 }
 .head {
@@ -55,7 +57,8 @@
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--course) 14%, var(--paper));
   border: 0;
-  padding: 0.5rem 0.625rem;
+  border-inline-start: 3px solid var(--course);
+  padding: 0.4375rem 0.625rem;
   overflow: hidden;
   font-size: 0.8125rem;
   line-height: 1.35;
@@ -133,6 +136,134 @@ button.block:hover {
   color: var(--text-3);
   margin-block-start: 0.75rem;
 }
+/* One day: a strip of days, then a card per class */
+.dayTabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(8.5rem, 1fr);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+}
+.dayTabs a {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.75rem 1rem;
+  border-block-end: 3px solid transparent;
+  color: var(--text);
+  text-decoration: none;
+}
+.dayTabs a + a {
+  border-inline-start: 1px solid var(--line);
+}
+.dayTabs a:hover {
+  background: var(--surface-2);
+}
+.dayTabs a:focus-visible {
+  outline-offset: -3px;
+}
+.dayTabs strong {
+  font-weight: 600;
+}
+.dayTabs span {
+  color: var(--text-3);
+  font-size: 0.8125rem;
+}
+.dayTabs a[aria-current] {
+  border-block-end-color: var(--steel);
+  background: var(--steel-soft);
+}
+.dayTabs a[aria-current] :is(strong, span) {
+  color: var(--ink-2);
+}
+.cards {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cards > li {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--course);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+}
+.cardTime {
+  display: grid;
+  align-content: start;
+  gap: 0.125rem;
+  padding: 1.125rem 1.125rem;
+  border-inline-end: 1px solid var(--line);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.cardTime strong {
+  color: var(--ink);
+  font-size: var(--step-1);
+  font-weight: 600;
+}
+.cardBody {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  padding: 1.125rem 1.25rem;
+}
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  inline-size: 100%;
+}
+.cardHead h2 {
+  font-size: var(--step-1);
+}
+.cardCode {
+  color: var(--course);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+.cardFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+}
+.cardFacts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.cardFacts svg {
+  color: var(--text-3);
+}
+.mapLink {
+  font-size: var(--step--1);
+}
+@media (max-width: 600px) {
+  .cards > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cardTime {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--line);
+  }
+  .cardBody {
+    padding: 0.875rem 1rem;
+  }
+}
 .impact {
   display: grid;
   gap: 0.75rem;
@@ -147,4 +278,217 @@ button.block:hover {
 .hour:first-child {
   transform: none;
   padding-block-start: 2px;
+}
+
+.head small {
+  font-size: inherit;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.block em,
+.monthItem em {
+  font-style: normal;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.block[data-kind='booking'] {
+  border-inline-start-style: dashed;
+}
+.block[data-off='true'] {
+  background: var(--surface-2);
+}
+.block[data-off='true'] :is(strong, span),
+.monthItem[data-off='true'] span {
+  text-decoration: line-through;
+  color: var(--text-3);
+}
+/* A month: one cell per day, the classes as short lines */
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.monthHead {
+  padding: 0.625rem 0.5rem;
+  font-size: var(--step--1);
+  font-weight: 500;
+  text-align: center;
+  color: var(--text-2);
+}
+.monthDay {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 7.5rem;
+  padding: 0.375rem;
+  border-block-start: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
+  min-width: 0;
+}
+.monthDay:nth-child(7n) {
+  border-inline-end: 0;
+}
+.monthDay[data-out='true'] {
+  background: var(--surface-2);
+}
+.monthDate {
+  justify-self: start;
+  min-width: 1.75rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+.monthDate:hover {
+  background: var(--surface-3, var(--line));
+}
+.monthDay[data-today='true'] .monthDate {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.monthDay[data-out='true'] .monthDate {
+  color: var(--text-3);
+}
+.monthItem {
+  display: block;
+  inline-size: 100%;
+  padding: 0.125rem 0.375rem;
+  border: 0;
+  border-inline-start: 3px solid var(--course);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--course) 12%, var(--paper));
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.monthItem:hover {
+  box-shadow: inset 0 0 0 1px var(--course);
+}
+.monthItem[data-off='true'] {
+  background: var(--surface-2);
+}
+.monthMore {
+  font-size: 0.75rem;
+  padding-inline-start: 0.375rem;
+}
+@media (max-width: 760px) {
+  .month {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .monthHead,
+  .monthDay[data-empty='true'],
+  .monthDay[data-out='true'] {
+    display: none;
+  }
+  .monthDay {
+    min-height: 0;
+    border-inline-end: 0;
+    padding: 0.625rem 0.75rem;
+  }
+  .monthItem {
+    padding-block: 0.375rem;
+    font-size: 0.875rem;
+  }
+}
+.monthDate span {
+  display: none;
+}
+@media (max-width: 760px) {
+  .monthDate span {
+    display: inline;
+  }
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+.when {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.when strong {
+  min-inline-size: 11rem;
+  text-align: center;
+  font-weight: 600;
+}
+.filterBox {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.filterBox summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.filterBox form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  gap: 0.875rem;
+  align-items: end;
+  padding: 0.25rem 1.125rem 1.125rem;
+}
+.cards > li[data-off='true'] {
+  border-inline-start-color: var(--idle);
+  background: var(--surface-2);
+}
+.cards > li[data-off='true'] h2 {
+  text-decoration: line-through;
+}
+.impact ul {
+  margin: 0.25rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+.dayAfter {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.impact .dayAfter {
+  padding: 0;
+}
+.dayAfter li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.375rem 0.5rem;
+  border-inline-start: 3px solid var(--line-strong);
+}
+.dayAfter li[data-moved='true'] {
+  border-color: var(--accent);
+  background: var(--paper);
+  font-weight: 600;
+}
+.dayAfter li + li {
+  margin-block-start: 0.25rem;
+}
+.roomPicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.375rem;
 }

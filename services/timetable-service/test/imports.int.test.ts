@@ -40,7 +40,7 @@ describe.skipIf(!useTestDatabase())('Timetable import with a real database', () 
       '/internal/audit': { ok: true }, '/internal/sessions': { ok: true }, '/internal/spaces': { items: spaces }, '/internal/courses/teaching': { items: courses },
     });
     for (const name of ['USER', 'CAMPUS', 'NOTIFICATION', 'ATTENDANCE']) process.env[`${name}_SERVICE_URL`] = peers.url;
-    ctx = await (await import('../src/main.js')).buildApp();
+    ctx = await (await import('../src/main.js')).buildApp({ jobs: false });
     await resetSchema(ctx.sql);
     t.admin = await keys.sign(crypto.randomUUID(), 'administrator');
     t.teacher = await keys.sign(crypto.randomUUID(), 'instructor');

@@ -78,5 +78,5 @@ async function route(req: NextRequest, headers: Headers): Promise<NextResponse> 
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|logo.png|mark.png|robots.txt).*)'],
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|logo.png|mark.png|robots.txt|sw.js|manifest.webmanifest|icons/).*)'],
 };

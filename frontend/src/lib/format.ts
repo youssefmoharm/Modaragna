@@ -10,6 +10,7 @@ function build(locale: Locale) {
   const d = new Intl.DateTimeFormat(t, { timeZone: TIME_ZONE, day: 'numeric', month: 'short', year: 'numeric' });
   const dShort = new Intl.DateTimeFormat(t, { timeZone: TIME_ZONE, day: 'numeric', month: 'short' });
   const wd = new Intl.DateTimeFormat(t, { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' });
+  const mo = new Intl.DateTimeFormat(t, { timeZone: TIME_ZONE, month: 'long', year: 'numeric' });
   const tm = new Intl.DateTimeFormat(t, { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit' });
   const n = new Intl.NumberFormat(t, { maximumFractionDigits: 1 });
   const pct = new Intl.NumberFormat(t, { style: 'percent', maximumFractionDigits: 0 });
@@ -21,6 +22,7 @@ function build(locale: Locale) {
     date: (v: string | number | Date) => d.format(toDate(v)),
     dateShort: (v: string | number | Date) => dShort.format(toDate(v)),
     weekdayDate: (v: string | number | Date) => wd.format(toDate(v)),
+    month: (v: string | number | Date) => mo.format(toDate(v)),
     time: (v: string | number | Date) => tm.format(toDate(v)),
     number: (v: number) => n.format(v),
     percent: (ratio: number) => pct.format(ratio),
@@ -31,6 +33,12 @@ function build(locale: Locale) {
       if (abs < 3600) return rel.format(Math.round(diff / 60), 'minute');
       if (abs < 86400) return rel.format(Math.round(diff / 3600), 'hour');
       return rel.format(Math.round(diff / 86400), 'day');
+    },
+    /** A length of time in the two units a person would say: 45 min, 6 h, 3 d. */
+    span: (minutes: number) => {
+      const m = Math.max(0, Math.round(minutes));
+      const [v, u] = m < 90 ? [m, 'minute'] : m < 48 * 60 ? [m / 60, 'hour'] : [m / 1440, 'day'];
+      return new Intl.NumberFormat(t, { style: 'unit', unit: u as string, unitDisplay: locale === 'ar' ? 'long' : 'short', maximumFractionDigits: (v as number) < 10 ? 1 : 0 }).format(v as number);
     },
     bytes: (b: number) => {
       const u = ['B', 'KB', 'MB', 'GB'];

@@ -6,3 +6,6 @@ export * from './notifications.js';
 export * from './requests.js';
 export * from './platform.js';
 export * from './csv.js';
+export * from './maintenance.js';
+export * from './alarms.js';
+export * from './labels.js';

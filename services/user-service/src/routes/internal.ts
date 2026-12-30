@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { notFound, type ServiceContext } from '@modaragna/service-kit';
-import { cardNumber, ROLES } from '@modaragna/contracts';
+import { cardNumber, ROLES, simulateExternals } from '@modaragna/contracts';
 import { recordAudit } from '../audit.js';
 import type { UserConfig } from '../config.js';
 
@@ -39,7 +39,8 @@ export function internalRoutes(ctx: ServiceContext<UserConfig>) {
     if (!c) throw notFound('course');
     const instructors = await sql`select instructor_id as id from course_instructors where course_id = ${id}`;
     const students = await sql`select e.student_id as id, u.student_number from enrollments e join users u on u.id = e.student_id where e.course_id = ${id}`;
-    return { course: c, instructorIds: instructors.map((r) => r.id), students };
+    const assistants = await sql`select ta_id as id from ta_assignments where course_id = ${id}`;
+    return { course: c, instructorIds: instructors.map((r) => r.id), assistantIds: assistants.map((r) => r.id), students };
   });
 
   app.post('/internal/courses/lookup', guard, async (req) => {
@@ -47,7 +48,7 @@ export function internalRoutes(ctx: ServiceContext<UserConfig>) {
     if (!ids.length) return { items: [] };
     return {
       items: await sql`
-        select c.id, c.code, c.title, c.title_ar, (select count(*)::int from enrollments e where e.course_id = c.id) as enrolled
+        select c.id, c.code, c.title, c.title_ar, c.term, (select count(*)::int from enrollments e where e.course_id = c.id) as enrolled
         from courses c where id in ${sql(ids)}`,
     };
   });
@@ -97,4 +98,11 @@ export function internalRoutes(ctx: ServiceContext<UserConfig>) {
              (select array_agg(instructor_id) from course_instructors ci where ci.course_id = c.id) as instructor_ids
       from courses c order by code`,
   }));
+
+  /* The student information system: the demo reads a simulated one; a live installation imports files instead. */
+  app.get('/internal/integrations', guard, async () => {
+    if (!simulateExternals()) return { items: [{ key: 'sis', state: 'not_configured' }] };
+    const [last] = await sql`select finished_at, error from sis_sync_runs order by id desc limit 1`;
+    return { items: [{ key: 'sis', state: last?.error ? 'unavailable' : 'simulated', detail: last?.finishedAt ? { lastSync: (last.finishedAt as Date).toISOString() } : undefined }] };
+  });
 }

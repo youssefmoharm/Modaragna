@@ -10,6 +10,7 @@ import {
 } from './forecast.js';
 import { recommend, type CandidateRoom } from './recommend.js';
 import { campusToday } from './requests.js';
+import { cancelledDates } from './schedule.js';
 
 export type Space = CandidateRoom & { buildingName: string };
 export type SessionRow = { id: string; courseId: string; roomId: string; weekday: string; startMin: number; endMin: number };
@@ -22,7 +23,7 @@ const teachingRoom = (s: Space) => s.kind === 'classroom' || s.kind === 'laborat
 
 
 /** Booked share of the teaching day and seat fill per room, from weekly classes, bookings and headcounts in [from, to]. */
-export function roomUse(input: { rooms: Space[]; sessions: SessionRow[]; bookings: BookingRow[]; held: History[]; from: string; to: string }) {
+export function roomUse(input: { rooms: Space[]; sessions: SessionRow[]; bookings: BookingRow[]; held: History[]; from: string; to: string; cancelled?: Set<string> }) {
   const { rooms, sessions, bookings, held, from, to } = input;
   const open = openMinutes(from, to);
   const dates = datesBetween(from, to);
@@ -30,7 +31,7 @@ export function roomUse(input: { rooms: Space[]; sessions: SessionRow[]; booking
   const add = (room: string, m: number) => booked.set(room, (booked.get(room) ?? 0) + m);
   for (const d of dates) {
     const wd = weekdayOf(d);
-    for (const s of sessions) if (s.weekday === wd) add(s.roomId, teachingOverlap(s.startMin, s.endMin));
+    for (const s of sessions) if (s.weekday === wd && !input.cancelled?.has(`${s.id}|${d}`)) add(s.roomId, teachingOverlap(s.startMin, s.endMin));
   }
   for (const b of bookings) add(b.roomId, teachingOverlap(b.startMin, b.endMin));
   const byRoom = new Map<string, number[]>();
@@ -95,7 +96,7 @@ export function insightRoutes(ctx: ServiceContext) {
       bookingsBetween(from, to),
       history(from, to),
     ]);
-    const items = roomUse({ rooms, sessions, bookings, held, from, to });
+    const items = roomUse({ rooms, sessions, bookings, held, from, to, cancelled: await cancelledDates(sql, from, to) });
     items.sort((a, b) => b.timePercent - a.timePercent || a.name.localeCompare(b.name));
     return {
       from, to,
@@ -127,9 +128,10 @@ export function insightRoutes(ctx: ServiceContext) {
       course: { code: string; title: string; titleAr: string | null } | null; enrolled: number | null;
     } & ReturnType<typeof expectedAttendance>;
     const slots: Slot[] = [];
+    const off = await cancelledDates(sql, from, to);
     for (const d of datesBetween(from, to)) {
       const wd = weekdayOf(d);
-      for (const s of sessions.filter((x) => x.weekday === wd)) {
+      for (const s of sessions.filter((x) => x.weekday === wd && !off.has(`${x.id}|${d}`))) {
         const c = course.get(s.courseId) ?? null;
         slots.push({
           kind: 'class', id: s.id, date: d, weekday: wd, startMin: s.startMin, endMin: s.endMin, roomId: s.roomId,

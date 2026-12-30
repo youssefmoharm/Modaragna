@@ -10,7 +10,7 @@ const room = (rid: string, name: string, kind = 'classroom') => ({ id: rid, name
 describe.skipIf(!hasDb)('Timetable clashes', () => {
   let t: Awaited<ReturnType<typeof setup>>;
   const setup = () =>
-    testService(async () => (await import('../src/main.js')).buildApp(), {
+    testService(async () => (await import('../src/main.js')).buildApp({ jobs: false }), {
       '/internal/spaces': { items: [room(E101, 'E101'), room(E201, 'E201'), room(CAFE, 'Cafe', 'shared_area')] },
       '/internal/courses/lookup': { items: [] },
       '/internal/courses/': (p: string) => ({ course: { id: p.split('/').at(-1), code: p.includes(DBS) ? 'DBS' : 'NET', title: 'Course', titleAr: null }, instructorIds: [HODA, KARIM], students: [] }),

@@ -2,16 +2,24 @@ import type { Sql } from './db.js';
 
 type Logger = { info: (o: object, m?: string) => void; error: (o: object, m?: string) => void };
 
+const queues = new WeakMap<Sql, Promise<unknown>>();
+
 /**
  * Runs `fn` every `seconds`. A Postgres advisory lock makes sure only one replica of a
  * service runs a given job at a time, so scaling a service out never doubles the work.
+ *
+ * Jobs of one service also take turns. Each holds a connection for its lock while its work needs
+ * another, so a few jobs due at the same second could otherwise use up a small pool and wait for ever.
  */
 export function every(sql: Sql, name: string, seconds: number, fn: () => Promise<void>, log?: Logger, runAtStart = true) {
   const key = hash(name);
   let running = false;
-  const tick = async () => {
+  const tick = () => {
     if (running) return;
     running = true;
+    queues.set(sql, (queues.get(sql) ?? Promise.resolve()).then(run));
+  };
+  const run = async () => {
     try {
       // Session-level advisory locks must be taken and released on the same connection.
       const conn = await sql.reserve();

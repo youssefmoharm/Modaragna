@@ -25,7 +25,7 @@ export function auditRoutes(ctx: ServiceContext<UserConfig>) {
         and (${q.from ?? null}::date is null or a.occurred_at >= ${q.from ?? null}::date)
         and (${q.to ?? null}::date is null or a.occurred_at < ${q.to ?? null}::date + 1)`;
     const items = await sql`
-      select a.id, a.occurred_at, a.user_id, a.user_email, u.full_name, a.action, a.result, a.detail, host(a.ip) as ip
+      select a.id, a.occurred_at, a.user_id, a.user_email, u.full_name, u.full_name_ar, a.action, a.result, a.detail, host(a.ip) as ip
       from audit_events a left join users u on u.id = a.user_id
       ${where}
       order by a.occurred_at desc

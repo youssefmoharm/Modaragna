@@ -12,6 +12,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--paper);
+  box-shadow: var(--shadow-1);
 }
 .cardHead {
   display: flex;
@@ -80,5 +81,18 @@
   .simForm {
     grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
     align-items: end;
+  }
+}
+.tools {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) minmax(0, 11rem);
+  gap: 0.625rem;
+  padding: 0.75rem 1.25rem;
+  border-block-end: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+  .tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: 1rem;
   }
 }

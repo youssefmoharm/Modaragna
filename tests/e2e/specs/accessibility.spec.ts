@@ -2,6 +2,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { SCREENS, useSession } from './helpers';
 
+// A role with many screens needs longer: the time for one test follows the number of pages it scans.
+const timeFor = (paths: string[]) => 20_000 + paths.length * 5_000;
+
 test('the login page has no serious accessibility problems', async ({ page }) => {
   await page.goto('/login');
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
@@ -11,6 +14,7 @@ test('the login page has no serious accessibility problems', async ({ page }) =>
 for (const [email, paths] of SCREENS) {
   for (const locale of ['en', 'ar'] as const) {
     test(`${email.split('@')[0]} pages in ${locale} have no serious accessibility problems`, async ({ page }) => {
+      test.setTimeout(timeFor(paths));
       await useSession(page, email, locale);
       const problems: string[] = [];
       for (const p of paths) {
@@ -27,6 +31,7 @@ for (const [email, paths] of SCREENS) {
 
 for (const [email, paths] of SCREENS) {
   test(`${email.split('@')[0]} pages in dark mode have no serious accessibility problems`, async ({ page }) => {
+    test.setTimeout(timeFor(paths));
     await useSession(page, email, 'en');
     await page.context().addCookies([{ name: 'mod_theme', value: 'dark', url: process.env.BASE_URL ?? 'http://localhost:3000' }]);
     const problems: string[] = [];

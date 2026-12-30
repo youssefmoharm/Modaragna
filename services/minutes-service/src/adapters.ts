@@ -71,6 +71,26 @@ export async function generateMinutes(
   return { content: generateBuiltin(transcript), generator: 'builtin' };
 }
 
+type State = { key: string; state: 'connected' | 'simulated' | 'not_configured' | 'unavailable'; detail?: Record<string, string | number> };
+/** Asks each outside system now. No recording or text is sent; "connected" means it answered this check. */
+export async function integrationStates(env: Record<string, string | undefined> = process.env): Promise<State[]> {
+  const answers = (url: string, headers: Record<string, string> = {}) =>
+    fetch(url, { headers, signal: AbortSignal.timeout(5000) }).then((r) => r.status, () => 0);
+  const speech = async (): Promise<State> => {
+    if (!transcriptionConfigured(env)) return { key: 'transcription', state: simulateExternals(env) ? 'simulated' : 'not_configured' };
+    const host = new URL(env.ASR_URL || 'https://api.openai.com/').origin;
+    // Any answer, even "not found", shows the server is there. The address is asked without the recording endpoint's key.
+    const status = await answers(host);
+    return { key: 'transcription', state: status && status < 500 ? 'connected' : 'unavailable', detail: { host: new URL(host).host } };
+  };
+  const writer = async (): Promise<State> => {
+    if (!env.ANTHROPIC_API_KEY) return { key: 'lecture_ai', state: 'not_configured' };
+    const status = await answers('https://api.anthropic.com/v1/models', { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' });
+    return { key: 'lecture_ai', state: status === 200 ? 'connected' : 'unavailable', detail: { host: 'api.anthropic.com' } };
+  };
+  return Promise.all([speech(), writer()]);
+}
+
 async function withClaude(transcript: string, meta: { title: string; course: string }, env: Record<string, string | undefined>): Promise<MinutesContent> {
   const lang = hasArabic(transcript) ? 'the language mix used in the lecture (Arabic and English)' : 'English';
   const res = await fetch('https://api.anthropic.com/v1/messages', {

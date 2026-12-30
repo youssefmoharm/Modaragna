@@ -11,13 +11,13 @@ import { type ServiceContext } from '@modaragna/service-kit';
 import { addDays } from './forecast.js';
 import type { History, Space } from './insights.js';
 import { campusToday } from './requests.js';
+import { CONFLICT_ALERT_COUNT } from './schedule.js';
 
-export const CONFLICT_ALERT_COUNT = 3;
 
 type CampusPatterns = {
   labUsage: { spaceId: string; count: number; mean: number; limit: number }[];
   repeatViolators: { userId: string; count: number }[];
-  repeatFaults: { spaceId: string; equipmentId: string | null; equipmentName: string | null; equipmentNameAr: string | null; count: number }[];
+  repeatFaults: { spaceId: string; equipmentId: string | null; equipmentName: string | null; equipmentNameAr: string | null; category?: string | null; count: number }[];
 };
 
 export function patternRoutes(ctx: ServiceContext) {
@@ -54,7 +54,7 @@ export function patternRoutes(ctx: ServiceContext) {
       overCapacity: over,
       labUsage: campus.labUsage.map((l) => ({ ...label(l.spaceId), count: l.count, mean: l.mean, limit: l.limit })),
       repeatViolators: campus.repeatViolators.map((v) => ({ userId: v.userId, count: v.count, person: people.get(v.userId) ?? null })),
-      repeatFaults: campus.repeatFaults.map((f) => ({ ...label(f.spaceId), equipmentId: f.equipmentId, equipmentName: f.equipmentName, equipmentNameAr: f.equipmentNameAr, count: f.count })),
+      repeatFaults: campus.repeatFaults.map((f) => ({ ...label(f.spaceId), equipmentId: f.equipmentId, equipmentName: f.equipmentName, equipmentNameAr: f.equipmentNameAr, category: f.category ?? null, count: f.count })),
     };
   });
 }

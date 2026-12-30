@@ -1,35 +1,27 @@
 import type { Metadata } from 'next';
-import { CircleCheck, CircleX, ShieldX } from 'lucide-react';
+import { CircleCheck, CircleX, History, LogIn, ShieldX } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
+import { pick } from '@/lib/pick';
 import { serverFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
-import { Button, ButtonLink, Empty, Input, PageHeader, Panel, Select, Stat, Tag, ui } from '@/components/ui';
+import { Button, ButtonLink, Empty, Input, PageHeader, Panel, Select, Stat, StatGrid, Tag, ui } from '@/components/ui';
+import { AuditDetail } from '@/components/admin/audit-detail';
 import s from '../pages.module.css';
 
 export const metadata: Metadata = { title: 'Audit log' };
 
-type Row = { id: string; occurredAt: string; userEmail: string | null; fullName: string | null; action: string; result: 'success' | 'failure' | 'denied'; detail: Record<string, unknown> | null; ip: string | null };
+type Row = { id: string; occurredAt: string; userEmail: string | null; fullName: string | null; fullNameAr: string | null; action: string; result: 'success' | 'failure' | 'denied'; detail: Record<string, unknown> | null; ip: string | null };
 type Summary = { denied24h: number; failedSignIns24h: number; signIns24h: number; oldest: string | null };
 
 const PAGE_SIZE = 50;
 const RESULTS = ['success', 'failure', 'denied'] as const;
 const isDate = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-/** Short, readable detail; values only, never secrets (the services do not log them). */
-function describe(d: Row['detail']): string {
-  if (!d) return '';
-  return Object.entries(d)
-    .filter(([k]) => !/token|password|hash/i.test(k))
-    .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
-    .join(' · ')
-    .slice(0, 160);
-}
-
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ user?: string; action?: string; result?: string; from?: string; to?: string; page?: string }> }) {
   await requireRole('administrator', 'it_administrator');
   const sp = await searchParams;
-  const { m, f } = await getI18n();
+  const { m, f, locale } = await getI18n();
   const page = Math.max(1, Number(sp.page) || 1);
   const filters = new URLSearchParams();
   if (sp.user) filters.set('user', sp.user.slice(0, 120));
@@ -57,12 +49,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title={m.audit.title} lead={m.audit.lead} />
       <div className={s.stack}>
-        <div className={s.kpis}>
-          <Stat label={m.audit.signIns} value={f.number(summary.signIns24h)} />
-          <Stat label={m.audit.failedSignIns} value={f.number(summary.failedSignIns24h)} />
-          <Stat label={m.audit.denied} value={f.number(summary.denied24h)} />
-          <Stat label={m.audit.oldest} value={summary.oldest ? f.date(summary.oldest) : '—'} />
-        </div>
+        <StatGrid>
+          <Stat label={m.audit.signIns} icon={<LogIn size={17} />} value={f.number(summary.signIns24h)} />
+          <Stat label={m.audit.failedSignIns} icon={<CircleX size={17} />} tone="warn" value={f.number(summary.failedSignIns24h)} />
+          <Stat label={m.audit.denied} icon={<ShieldX size={17} />} tone="bad" value={f.number(summary.denied24h)} />
+          <Stat label={m.audit.oldest} icon={<History size={17} />} tone="neutral" value={summary.oldest ? f.date(summary.oldest) : '—'} />
+        </StatGrid>
         <form className={s.toolbar} method="get" role="search" style={{ marginBlockEnd: 0 }}>
           <div style={{ flex: '2 1 220px' }}>
             <label className={ui.label} htmlFor="a-user">{m.audit.user}</label>
@@ -121,7 +113,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                       <tr key={r.id}>
                         <td style={{ whiteSpace: 'nowrap' }}>{f.dateTime(r.occurredAt)}</td>
                         <td>
-                          <span className={ui.cellMain}>{r.fullName ?? r.userEmail ?? m.audit.system}</span>
+                          <span className={ui.cellMain}>{(r.fullName && pick(locale, r.fullName, r.fullNameAr)) ?? r.userEmail ?? m.audit.system}</span>
                           {r.fullName && r.userEmail ? <span className={ui.cellSub} dir="ltr">{r.userEmail}</span> : null}
                         </td>
                         <td>{label(r.action)}</td>
@@ -129,7 +121,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                           <Tag tone={RESULT_TONE[r.result]} icon={<Icon size={12} aria-hidden />}>{m.audit[`result_${r.result}`]}</Tag>
                         </td>
                         <td>
-                          <span className={ui.cellSub} dir="ltr" style={{ wordBreak: 'break-word' }}>{describe(r.detail)}</span>
+                          <AuditDetail detail={r.detail} />
                           {r.ip ? <span className={ui.cellSub} dir="ltr">{r.ip}</span> : null}
                         </td>
                       </tr>

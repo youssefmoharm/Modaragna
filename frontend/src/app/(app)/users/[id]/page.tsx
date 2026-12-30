@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch, ServiceError } from '@/lib/api-server';
@@ -34,11 +32,7 @@ export default async function UserPage({ params, searchParams }: { params: Promi
   const departments = canManage ? (await serverFetch<{ items: Department[] }>('user', '/departments')).items : [];
   return (
     <>
-      <Link href="/users" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginBlockEnd: '0.75rem', fontSize: 'var(--step--1)' }}>
-        <ArrowLeft size={14} aria-hidden className="flip-rtl" />
-        {m.users.back}
-      </Link>
-      <PageHeader
+      <PageHeader back={{ href: '/users', label: m.users.back }}
         title={pick(locale, u.fullName, u.fullNameAr)}
         lead={`${m.roles[u.role]}${u.departmentName ? ` · ${pick(locale, u.departmentName, u.departmentNameAr)}` : ''} · ${u.email}`}
       />

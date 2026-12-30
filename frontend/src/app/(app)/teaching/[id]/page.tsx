@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch, ServiceError } from '@/lib/api-server';
@@ -24,11 +22,7 @@ export default async function OccurrencePage({ params }: { params: Promise<{ id:
   }
   return (
     <>
-      <Link href="/teaching" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginBlockEnd: '0.75rem', fontSize: 'var(--step--1)' }}>
-        <ArrowLeft size={14} aria-hidden className="flip-rtl" />
-        {m.teaching.title}
-      </Link>
-      <PageHeader
+      <PageHeader back={{ href: '/teaching', label: m.teaching.title }}
         title={`${data.course.code} · ${pick(locale, data.course.title, data.course.titleAr)}`}
         lead={`${f.weekdayDate(data.occurrence.startsAt)} · ${f.time(data.occurrence.startsAt)}–${f.time(data.occurrence.endsAt)}`}
       />

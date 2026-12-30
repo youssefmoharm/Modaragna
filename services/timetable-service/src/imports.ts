@@ -1,9 +1,10 @@
 import { importRequest, missingColumns, parseCsv, WEEKDAYS, type CsvRow, type ImportError, type ImportResult } from '@modaragna/contracts';
 import { badRequest, type Db, type ServiceContext } from '@modaragna/service-kit';
+import { buildingOpen } from './schedule.js';
 import { toMin } from './time.js';
 
 type Course = { id: string; code: string; term: string; instructors: { id: string; email: string }[] };
-type Room = { id: string; name: string; kind: string; buildingCode: string };
+type Room = { id: string; name: string; kind: string; buildingCode: string } & Parameters<typeof buildingOpen>[0];
 export type SessionRow = { id: string; courseId: string; instructorId: string; roomId: string; weekday: string; startMin: number; endMin: number };
 
 /** "Sunday", "sun" or "SUN" as the campus weekday; Arabic day names work too. */
@@ -85,6 +86,7 @@ export function timetableImportRoutes(ctx: ServiceContext, deps: { pushToAttenda
         const startMin = readTime(v.start_time!);
         const endMin = readTime(v.end_time!);
         if (startMin === null || endMin === null || startMin >= endMin) { reject(r, `${v.start_time}–${v.end_time}`, 'invalid_time'); continue; }
+        if (!buildingOpen(room, { weekday, startMin, endMin })) { reject(r, `${v.building_code} ${v.start_time}–${v.end_time}`, 'building_closed'); continue; }
         const wanted = v.instructor_email?.toLowerCase();
         const instructor = wanted ? course.instructors.find((i) => i.email.toLowerCase() === wanted) : course.instructors.length === 1 ? course.instructors[0] : undefined;
         if (!instructor) { reject(r, v.instructor_email || v.course_code, wanted ? 'instructor_not_assigned' : 'needs_instructor'); continue; }

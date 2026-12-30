@@ -68,12 +68,17 @@ export const STUDENTS = Array.from({ length: 40 }, (_, i) => {
   };
 });
 
+/**
+ * The five places on the campus site plan that have sample rooms. The names and positions are the plan's;
+ * the rooms, timetable and counts inside them are sample data. The map knows the rest of the campus from the
+ * plan itself (frontend/src/components/map/site.ts) and links a record to its place by code.
+ */
 export const BUILDINGS = [
-  { code: 'ENG', name: 'Engineering Building', nameAr: 'مبنى الهندسة', latitude: 30.0262, longitude: 31.2105, planX: 120, planY: 150, planW: 300, planH: 150 },
-  { code: 'LIB', name: 'Central Library', nameAr: 'المكتبة المركزية', latitude: 30.0271, longitude: 31.2122, planX: 520, planY: 110, planW: 190, planH: 190 },
-  { code: 'SCI', name: 'Science Complex', nameAr: 'مجمع العلوم', latitude: 30.0249, longitude: 31.2098, planX: 120, planY: 420, planW: 220, planH: 250 },
-  { code: 'STU', name: 'Student Center', nameAr: 'مركز الطلاب', latitude: 30.0252, longitude: 31.2125, planX: 450, planY: 420, planW: 280, planH: 170 },
-  { code: 'ADM', name: 'Administration', nameAr: 'الإدارة', latitude: 30.0240, longitude: 31.2140, planX: 790, planY: 300, planW: 150, planH: 120 },
+  { code: 'ENG', name: 'Faculty of Engineering 1', nameAr: 'كلية الهندسة 1', latitude: 30.0262, longitude: 31.2105, planX: 149, planY: 305, planW: 53, planH: 120 },
+  { code: 'LIB', name: 'Central Library', nameAr: 'المكتبة المركزية', latitude: 30.0271, longitude: 31.2122, planX: 446, planY: 299, planW: 74, planH: 77 },
+  { code: 'SCI', name: 'Faculty of Sciences', nameAr: 'كلية العلوم', latitude: 30.0249, longitude: 31.2098, planX: 562, planY: 377, planW: 110, planH: 106 },
+  { code: 'STU', name: 'Students Facilities', nameAr: 'مرافق الطلاب', latitude: 30.0252, longitude: 31.2125, planX: 522, planY: 310, planW: 36, planH: 62 },
+  { code: 'ADM', name: 'University Management', nameAr: 'إدارة الجامعة', latitude: 30.0240, longitude: 31.2140, planX: 358, planY: 216, planW: 96, planH: 84 },
 ] as const;
 
 type SpaceDef = { b: string; name: string; nameAr: string; kind: 'shared_area' | 'classroom' | 'laboratory'; areaType?: string; floor: number; capacity: number; camera?: 'occupancy' | 'attendance'; historyDays?: number };

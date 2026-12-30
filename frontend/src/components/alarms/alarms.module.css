@@ -1,0 +1,127 @@
+/* The queue. The seat at the start of each row carries the severity; a critical one is filled. */
+.queue {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.queue > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.25rem 0.875rem;
+  align-items: center;
+  padding: 0.875rem 1.25rem;
+}
+.queue > li + li {
+  border-block-start: 1px solid var(--line);
+}
+.queue > li:hover {
+  background: var(--surface-2);
+}
+.seat {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 38px;
+  border-radius: 14px 14px 5px 5px;
+  background: var(--steel-soft);
+  color: var(--steel);
+}
+.queue > li[data-severity='medium'] .seat {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.queue > li[data-severity='high'] .seat {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.queue > li[data-severity='critical'] .seat {
+  background: var(--bad);
+  color: var(--paper);
+}
+.queue > li[data-over='true'] .seat {
+  background: var(--mist);
+  color: var(--text-3);
+}
+.main {
+  min-width: 0;
+}
+.title {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+/* The whole row opens the alarm; the button at the end stays above it. */
+.title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.title:hover {
+  color: var(--steel);
+}
+.title:focus-visible {
+  box-shadow: none;
+}
+.queue > li:has(.title:focus-visible) {
+  box-shadow: inset var(--focus);
+}
+.body {
+  max-width: 80ch;
+  font-size: 0.875rem;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-block-start: 0.25rem;
+  font-size: var(--step--1);
+  color: var(--text-3);
+}
+.side {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.375rem;
+  justify-items: end;
+}
+@media (max-width: 640px) {
+  .queue > li {
+    padding-inline: 1rem;
+  }
+  .queue > li > .side {
+    grid-column: 2 / -1;
+    justify-items: start;
+  }
+}
+.advice {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius);
+  border-inline-start: 4px solid var(--steel);
+  background: var(--surface-3);
+}
+.advice h2 {
+  font-size: var(--step-1);
+}
+.advice p {
+  max-width: 70ch;
+}
+.thresholds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+@media (max-width: 480px) {
+  .thresholds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.off td {
+  color: var(--text-3);
+}

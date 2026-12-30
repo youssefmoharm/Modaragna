@@ -22,7 +22,7 @@ test('a teaching assistant sees only the classes they assist and no admin screen
   await signIn(page, ACCOUNTS.ta);
   await expect(page).toHaveURL(/\/overview$/);
   await page.goto('/timetable');
-  await expect(page.getByText('CSE471').first()).toBeVisible();
+  await expect(page.locator('main').getByRole('button', { name: /CSE471/ }).first()).toBeVisible();
   await expect(page.getByText('CSE331')).toHaveCount(0);
   await page.goto('/users');
   await expect(page).not.toHaveURL(/\/users/);
@@ -45,7 +45,7 @@ test('the administrator adds a department and sees restricted and unavailable ro
   await expect(page.getByRole('cell', { name: code, exact: true })).toHaveCount(0);
 
   await page.goto('/campus');
-  await page.getByRole('link', { name: /Engineering Building/ }).click();
+  await page.getByRole('link', { name: /Faculty of Engineering 1/ }).click();
   await expect(page.getByRole('row', { name: /Networks Lab E301/ })).toContainText('Restricted');
   await page.getByRole('link', { name: /Central Library/ }).click();
   await expect(page.getByRole('row', { name: /Seminar Room L301/ })).toContainText('Air conditioning repair');
