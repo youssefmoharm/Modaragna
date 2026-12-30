@@ -34,6 +34,13 @@ const load = (rel: string) => import(/* webpackIgnore: true */ /* turbopackIgnor
 const SCHEMAS = ['users', 'campus', 'occupancy', 'twin', 'prediction', 'energy', 'lecture', 'minutes', 'search', 'notification', 'report', 'timetable', 'attendance', 'externals'];
 /** Bump to rebuild the demo database from scratch on the next cold start. */
 const LAYOUT_VERSION = 6;
+/** Sample buildings from before the campus was drawn from its site plan: code, old name, real name. */
+const REAL_NAMES = [
+  ['ENG', 'Engineering Building', 'Faculty of Engineering 1', 'كلية الهندسة 1'],
+  ['SCI', 'Science Complex', 'Faculty of Sciences', 'كلية العلوم'],
+  ['STU', 'Student Center', 'Students Facilities', 'مرافق الطلاب'],
+  ['ADM', 'Administration', 'University Management', 'إدارة الجامعة'],
+] as const;
 let adminUrl = '';
 
 function prepareEnv() {
@@ -98,6 +105,8 @@ async function prepareDatabase() {
     const [users] = await sql`select to_regclass('users.users') as t`;
     const empty = !users?.t || (await sql`select count(*)::int as n from users.users`)[0]!.n === 0;
     if (empty) await load('tools/seed/src/index.mjs');
+    // Only names nobody has changed since; everything recorded about the buildings stays.
+    else for (const [code, old, name, nameAr] of REAL_NAMES) await sql`update campus.buildings set name = ${name}, name_ar = ${nameAr} where code = ${code} and name = ${old}`;
     await sql`select pg_advisory_unlock(424242)`;
   } finally {
     await sql.end({ timeout: 5 });
