@@ -1,50 +1,61 @@
 import type { Metadata } from 'next';
-import { CalendarCheck, CheckCircle2, CircleSlash, QrCode, TrendingDown } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, CircleSlash, Clock, QrCode, TrendingDown } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import { courseColor } from '@/lib/course-color';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
-import type { AttendanceRecord, Course } from '@/lib/types';
+import type { Course } from '@/lib/types';
 import { Button, ButtonLink, Empty, Input, PageHeader, Panel, Select, Stat, StatGrid, Tag, ui } from '@/components/ui';
 import { HallChart } from '@/components/charts/hall-chart';
-import { campusDate } from '@/lib/clock';
+import { Pager } from '@/components/ui/pager';
 import { AttendanceDots } from '@/components/attendance/dots';
 import s from '../pages.module.css';
 
 export const metadata: Metadata = { title: 'My attendance' };
 
+type Mark = 'present' | 'late' | 'absent';
+const MARKS: Mark[] = ['present', 'late', 'absent'];
+type Counts = Record<Mark, number>;
+type History = {
+  total: number; page: number; pageSize: number; counts: Counts; perCourse: (Counts & { courseId: string })[];
+  items: { id: string; courseId: string; startsAt: string; status: Mark; recordedAt: string | null; method: 'face_recognition' | 'qr_code' | 'instructor_correction' | null; correction: { from: Mark; to: Mark; reason: string } | null }[];
+};
 type Attempt = { attemptedAt: string; accepted: boolean; reason: string | null; method: string };
 
 const isDate = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ course?: string; from?: string; to?: string; status?: string }> }) {
+export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ course?: string; from?: string; to?: string; status?: string; page?: string }> }) {
   await requireRole('student');
   const sp = await searchParams;
   const { m, f, locale } = await getI18n();
   const t = m.views;
-  const [courses, mine] = await Promise.all([
-    serverFetch<{ items: Course[] }>('user', '/courses'),
-    serverFetch<{ records: AttendanceRecord[]; heldPerCourse: { courseId: string; held: number }[]; attempts: Attempt[] }>('attendance', '/mine'),
-  ]);
-  const byId = new Map(courses.items.map((c) => [c.id, c]));
-  const present = new Map<string, number>();
-  for (const r of mine.records) if (r.status === 'present') present.set(r.courseId, (present.get(r.courseId) ?? 0) + 1);
-  const held = mine.heldPerCourse.reduce((n, x) => n + x.held, 0);
-  const here = mine.heldPerCourse.reduce((n, x) => n + (present.get(x.courseId) ?? 0), 0);
-  const rateOf = (x: { courseId: string; held: number }) => (present.get(x.courseId) ?? 0) / x.held;
-  const lowest = mine.heldPerCourse.filter((x) => x.held > 0).sort((a, b) => rateOf(a) - rateOf(b))[0];
-
-  const course = byId.has(sp.course ?? '') ? sp.course! : '';
+  const course = /^[0-9a-f-]{36}$/i.test(sp.course ?? '') ? sp.course! : '';
   const from = isDate(sp.from) ? sp.from! : '';
   const to = isDate(sp.to) ? sp.to! : '';
-  const status = sp.status === 'present' || sp.status === 'absent' ? sp.status : '';
+  const status = MARKS.find((x) => x === sp.status) ?? '';
   const filtered = Boolean(course || from || to || status);
-  const records = mine.records.filter((r) => {
-    const day = campusDate(new Date(r.startsAt));
-    return (!course || r.courseId === course) && (!status || r.status === status) && (!from || day >= from) && (!to || day <= to);
-  });
+  const q = new URLSearchParams();
+  if (course) q.set('courseId', course);
+  if (from) q.set('from', from);
+  if (to) q.set('to', to);
+  if (status) q.set('status', status);
+  const page = Math.max(1, Math.min(999, Number(sp.page) || 1));
+  const [courses, all, shown, mine] = await Promise.all([
+    serverFetch<{ items: Course[] }>('user', '/courses'),
+    serverFetch<History>('attendance', '/mine/history?pageSize=100'),
+    serverFetch<History>('attendance', `/mine/history?${q}${q.size ? '&' : ''}page=${page}`),
+    serverFetch<{ attempts: Attempt[] }>('attendance', '/mine'),
+  ]);
+  const byId = new Map(courses.items.map((c) => [c.id, c]));
+  const perCourse = all.perCourse.map((x) => ({ ...x, here: x.present + x.late, held: x.present + x.late + x.absent })).filter((x) => x.held > 0);
+  const { counts } = all;
+  const here = counts.present + counts.late;
+  const held = here + counts.absent;
+  const lowest = [...perCourse].sort((a, b) => a.here / a.held - b.here / b.held)[0];
+  const records = shown.items;
+  const keep = new URLSearchParams(Object.entries({ course, status, from, to }).filter(([, v]) => v));
   const reason = (r: string | null) => (r ? ((m.attendance as Record<string, string>)[`reason_${r}`] ?? r) : '');
 
   return (
@@ -63,34 +74,35 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         {held > 0 ? (
           <StatGrid>
             <Stat label={t.overall} icon={<CalendarCheck size={17} />} value={f.percent(here / held)} percent={(here / held) * 100} note={fill(t.overallNote, { present: here, held })} />
-            <Stat label={t.present} icon={<CheckCircle2 size={17} />} tone="ok" value={f.number(here)} note={fill(t.presentNote, { n: mine.heldPerCourse.length })} />
-            <Stat label={t.missed} icon={<CircleSlash size={17} />} tone="neutral" value={f.number(held - here)} note={t.missedNote} />
-            {lowest && mine.heldPerCourse.length > 1 ? (
-              <Stat label={t.lowest} icon={<TrendingDown size={17} />} tone="neutral" value={f.percent(rateOf(lowest))} note={byId.get(lowest.courseId)?.code} />
+            <Stat label={t.present} icon={<CheckCircle2 size={17} />} tone="ok" value={f.number(counts.present)} note={fill(t.presentNote, { n: perCourse.length })} />
+            <Stat label={t.late} icon={<Clock size={17} />} tone="neutral" value={f.number(counts.late)} note={t.lateNote} />
+            <Stat label={t.missed} icon={<CircleSlash size={17} />} tone="neutral" value={f.number(counts.absent)} note={t.missedNote} />
+            {lowest && perCourse.length > 1 ? (
+              <Stat label={t.lowest} icon={<TrendingDown size={17} />} tone="neutral" value={f.percent(lowest.here / lowest.held)} note={byId.get(lowest.courseId)?.code} />
             ) : null}
           </StatGrid>
         ) : null}
-        {mine.heldPerCourse.length === 0 ? (
+        {perCourse.length === 0 ? (
           <Panel title={m.attendance.perCourse} flush>
             <Empty title={m.today.noAttendance} />
           </Panel>
         ) : (
           <section aria-label={m.attendance.perCourse} className={s.courseCards}>
-            {mine.heldPerCourse.map((h) => {
+            {perCourse.map((h) => {
               const c = byId.get(h.courseId);
-              const p = present.get(h.courseId) ?? 0;
               return (
                 <div key={h.courseId} className={s.courseCard} style={courseColor(c?.code)}>
                   <div className={s.courseCardHead}>
                     <div>
                       <h2>{c ? pick(locale, c.title, c.titleAr) : ''}</h2>
                       <p>
-                        <bdi>{c?.code}</bdi> · {fill(m.today.ofHeld, { present: p, held: h.held })}
+                        <bdi>{c?.code}</bdi> · {fill(m.today.ofHeld, { present: h.here, held: h.held })}
+                        {h.late ? ` · ${m.attendance.late}: ${f.number(h.late)}` : ''}
                       </p>
                     </div>
-                    <strong>{f.percent(h.held ? p / h.held : 0)}</strong>
+                    <strong>{f.percent(h.here / h.held)}</strong>
                   </div>
-                  <AttendanceDots records={mine.records.filter((r) => r.courseId === h.courseId)} held={h.held} />
+                  <AttendanceDots records={all.items.filter((r) => r.courseId === h.courseId)} held={Math.min(h.held, 100)} />
                 </div>
               );
             })}
@@ -98,8 +110,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         )}
 
         <div className={s.cols}>
-          <Panel title={m.attendance.records} description={t.noLate} flush>
-            {mine.records.length ? (
+          <Panel title={m.attendance.records} description={t.lateRule} flush>
+            {held ? (
               <form className={s.filters} method="get" role="search" aria-label={t.filters}>
                 <div>
                   <label className={ui.label} htmlFor="at-course">{t.course}</label>
@@ -114,8 +126,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                   <label className={ui.label} htmlFor="at-status">{t.status}</label>
                   <Select id="at-status" name="status" defaultValue={status}>
                     <option value="">{t.anyStatus}</option>
-                    <option value="present">{m.attendance.present}</option>
-                    <option value="absent">{m.attendance.absent}</option>
+                    {MARKS.map((x) => (
+                      <option key={x} value={x}>{m.attendance[x]}</option>
+                    ))}
                   </Select>
                 </div>
                 <div>
@@ -132,13 +145,13 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                 </div>
               </form>
             ) : null}
-            {filtered && records.length ? <p className={s.filterNote} role="status">{fill(t.showing, { n: f.number(records.length), total: f.number(mine.records.length) })}</p> : null}
-            {mine.records.length === 0 ? (
+            {filtered && records.length ? <p className={s.filterNote} role="status">{fill(t.showing, { n: f.number(shown.total), total: f.number(all.total) })}</p> : null}
+            {held === 0 ? (
               <Empty title={m.attendance.noRecords} />
             ) : records.length === 0 ? (
-              <Empty title={t.noMatch}>{status === 'absent' && held > here ? t.missedNoRecord : null}</Empty>
+              <Empty title={t.noMatch} />
             ) : (
-              <div className={ui.tableWrap} style={{ maxHeight: 520, overflowY: 'auto' }} tabIndex={0}>
+              <div className={ui.tableWrap} tabIndex={0}>
                 <table className={ui.table}>
                   <thead>
                     <tr>
@@ -160,12 +173,16 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                         <td>
                           {r.status === 'present' ? (
                             <Tag tone="ok" icon={<CheckCircle2 size={14} aria-hidden />}>{m.attendance.present}</Tag>
+                          ) : r.status === 'late' ? (
+                            <Tag tone="warn" icon={<Clock size={14} aria-hidden />}>{m.attendance.late}</Tag>
                           ) : (
                             <Tag icon={<CircleSlash size={14} aria-hidden />}>{m.attendance.absent}</Tag>
                           )}
                           <div className={ui.cellSub} style={{ marginBlockStart: 4 }}>
-                            {m.attendance[`method_${r.method}`]}
+                            {r.method ? m.attendance[`method_${r.method}`] : t.noCheckIn}
+                            {r.recordedAt ? ` · ${f.time(r.recordedAt)}` : ''}
                           </div>
+                          {r.correction ? <div className={ui.cellSub} dir="auto">{fill(t.changed, { from: m.attendance[r.correction.from], to: m.attendance[r.correction.to], reason: r.correction.reason })}</div> : null}
                         </td>
                       </tr>
                     ))}
@@ -173,6 +190,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                 </table>
               </div>
             )}
+            {shown.total > shown.pageSize ? <div className={s.filters}><Pager path="/attendance" params={keep} page={shown.page} pages={Math.ceil(shown.total / shown.pageSize)} /></div> : null}
           </Panel>
           <div className={s.stack}>
           {held > 0 ? (
@@ -180,10 +198,11 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
               <HallChart
                 ariaLabel={t.split}
                 centre={f.percent(here / held)}
-                centreLabel={t.present}
+                centreLabel={m.hall.attended}
                 data={[
-                  { key: 'present', label: t.present, value: here, color: 'var(--series-1)' },
-                  { key: 'missed', label: t.missed, value: held - here, color: 'var(--line-strong)' },
+                  { key: 'present', label: t.present, value: counts.present, color: 'var(--series-1)' },
+                  { key: 'late', label: t.late, value: counts.late, color: 'var(--series-4)' },
+                  { key: 'missed', label: t.missed, value: counts.absent, color: 'var(--line-strong)' },
                 ]}
               />
             </Panel>

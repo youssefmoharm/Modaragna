@@ -10,13 +10,14 @@ import { courseColor } from '@/lib/course-color';
 import { pick } from '@/lib/pick';
 import type { Course, TimetableSession } from '@/lib/types';
 import { Button, ButtonLink, Empty, Input, PageHeader, Panel, Progress, Select, Stat, StatGrid, Tag, ui } from '@/components/ui';
+import { offOn } from '@/components/home/parts';
 import { AttendanceTrend } from '@/components/home/trend';
 import { OpenButton } from '@/components/attendance/open-button';
 import s from '../pages.module.css';
 
 export const metadata: Metadata = { title: 'Attendance sessions' };
 
-type Occ = { id: string; sessionId: string; heldOn: string; startsAt: string; endsAt: string; method: 'qr_code' | 'face_recognition'; closedAt: string | null; adHoc: boolean; present: number };
+type Occ = { id: string; sessionId: string; heldOn: string; startsAt: string; endsAt: string; method: 'qr_code' | 'face_recognition'; closedAt: string | null; adHoc: boolean; present: number; late: number };
 
 const isDate = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -82,6 +83,7 @@ export default async function TeachingPage({ searchParams }: { searchParams: Pro
                 ))}
               {todays.map((x) => {
                 const o = liveBySession.get(x.id);
+                const off = offOn(x, campusDate());
                 const ended = now.minutes >= toMinutes(x.endTime);
                 return (
                   <li key={x.id}>
@@ -106,6 +108,8 @@ export default async function TeachingPage({ searchParams }: { searchParams: Pro
                               {m.teaching.view}
                             </Link>
                           </>
+                        ) : off ? (
+                          <Tag tone="bad">{m.schedule.off}</Tag>
                         ) : ended ? (
                           <span className={s.muted}>{m.today.finished}</span>
                         ) : (
@@ -146,6 +150,16 @@ export default async function TeachingPage({ searchParams }: { searchParams: Pro
           </>
         ) : null}
 
+        {courses.items.length ? (
+          <Panel title={m.teaching.courseReports}>
+            <div className={s.row}>
+              {courses.items.map((c) => (
+                <ButtonLink key={c.id} href={`/teaching/courses/${c.id}`}>{`${c.code} · ${pick(locale, c.title, c.titleAr)}`}</ButtonLink>
+              ))}
+            </div>
+          </Panel>
+        ) : null}
+
         <Panel title={m.teaching.past} flush>
           {allPast.length ? (
             <form className={s.filters} method="get" role="search" aria-label={t.filters}>
@@ -182,7 +196,8 @@ export default async function TeachingPage({ searchParams }: { searchParams: Pro
                     <th>{m.common.date}</th>
                     <th>{m.common.course}</th>
                     <th>{m.teaching.method}</th>
-                    <th className={ui.num}>{m.attendance.present}</th>
+                    <th className={ui.num}>{m.attendance.attended}</th>
+                    <th className={ui.num}>{m.attendance.late}</th>
                     <th style={{ minWidth: 150 }}>{t.share}</th>
                     <th />
                   </tr>
@@ -207,6 +222,7 @@ export default async function TeachingPage({ searchParams }: { searchParams: Pro
                         <td className={ui.num}>
                           {o.present} / {total}
                         </td>
+                        <td className={ui.num}>{f.number(o.late)}</td>
                         <td>
                           {total ? (
                             <span className={s.meter}>

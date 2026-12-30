@@ -10,7 +10,7 @@ import { CheckTick } from './check-tick';
 import tickStyles from './check-tick.module.css';
 
 type Option = { id: string; label: string; course: string; present: boolean };
-type Result = { accepted: true; course: { code: string } } | { accepted: false; reason: string };
+type Result = { accepted: true; status: 'present' | 'late'; course: { code: string } } | { accepted: false; reason: string };
 
 export function ScanForm({ options, initialOccurrence, initialCode }: { options: Option[]; initialOccurrence?: string; initialCode?: string }) {
   const { m } = useI18n();
@@ -27,7 +27,7 @@ export function ScanForm({ options, initialOccurrence, initialCode }: { options:
     try {
       const r = await api<Result>('/attendance/submit-qr', { method: 'POST', body: { sessionOccurrenceId: occurrenceId, code: value.trim() } });
       if (r.accepted) {
-        setResult({ tone: 'ok', text: fill(m.attendance.success, { course: r.course.code }) });
+        setResult({ tone: 'ok', text: fill(r.status === 'late' ? m.attendance.successLate : m.attendance.success, { course: r.course.code }) });
       } else {
         const key = `reason_${r.reason}` as keyof typeof m.attendance;
         setResult({ tone: r.reason === 'duplicate' ? 'warn' : 'bad', text: (m.attendance[key] as string | undefined) ?? m.attendance.reason_unknown });
