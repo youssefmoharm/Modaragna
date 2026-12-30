@@ -59,6 +59,18 @@ malformed, so a typo fails fast instead of at the first request.
 | `SMTP_USER`, `SMTP_PASSWORD` | empty | Leave empty for Mailpit. With a user set, the connection must be encrypted, or nothing is sent. |
 | `MAIL_FROM` | `Modaragna <no-reply@modaragna.local>` | Sender of password, welcome and alert emails. |
 
+## Push notifications
+
+They need no account, key or fee. The notification service makes its own key pair on first use and keeps it in the
+database, so back up the database and every device stays connected. The server needs outgoing HTTPS to
+`fcm.googleapis.com`, `jmt17.google.com`, `*.push.services.mozilla.com`, `*.push.apple.com` and `*.notify.windows.com`.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PUSH_ENABLED` | `true` | `false` turns push off for everyone; alerts then arrive in the app and by email. |
+
+`PUBLIC_APP_URL` (or the address in `MAIL_FROM`, when the site has no `https` address) is given to the push services as the contact.
+
 ## Lectures and AI
 
 All AI settings are optional. Without keys the platform uses its built-in generators and labels their
@@ -74,6 +86,12 @@ output as such. See [`ai/README.md`](../ai/README.md).
 | `ASR_MODEL` | `whisper-1` | Model name sent to the transcription endpoint. |
 | `ASR_API_KEY` | empty | Key for the endpoint in `ASR_URL`, if it needs one. `OPENAI_API_KEY` is never sent there. |
 | `ASR_TIMEOUT_MINUTES` | `14` | How long to wait for one transcript. `setup-env.mjs --speech` sets 360. |
+
+## Attendance
+
+| Variable | Default | What it does |
+|---|---|---|
+| `ATTENDANCE_LATE_MINUTES` | `15` | A check-in more than this many minutes after the class starts is recorded as late (1–240). Late still counts as attended. |
 
 ## Forecasts
 

@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch, ServiceError } from '@/lib/api-server';
@@ -32,11 +30,7 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
   const c = courses.items.find((x) => x.id === minutes.courseId);
   return (
     <>
-      <Link href="/lectures" className={s.small} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginBlockEnd: '0.75rem' }}>
-        <ArrowLeft size={14} aria-hidden className="flip-rtl" />
-        {m.lectures.title}
-      </Link>
-      <PageHeader
+      <PageHeader back={{ href: '/lectures', label: m.lectures.title }}
         title={minutes.lectureTitle}
         lead={`${c ? `${c.code} · ${pick(locale, c.title, c.titleAr)} · ` : ''}${f.date(minutes.lectureDate)}`}
       />

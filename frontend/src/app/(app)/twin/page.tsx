@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch, tryServerFetch } from '@/lib/api-server';
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: 'Campus twin' };
 
 type Util = { threshold: number; items: { areaId: string; name: string; nameAr: string | null; buildingId: string; capacity: number; avg: number | null; peak: number | null; percent: number | null; underused: boolean }[] };
 
-export default async function TwinPage({ searchParams }: { searchParams: Promise<{ building?: string }> }) {
+export default async function TwinPage({ searchParams }: { searchParams: Promise<{ building?: string; area?: string }> }) {
   await requireRole('administrator', 'facility_manager');
   const sp = await searchParams;
   const { m, f, locale } = await getI18n();
@@ -27,6 +28,9 @@ export default async function TwinPage({ searchParams }: { searchParams: Promise
     tryServerFetch<Util>('twin', `/utilization?from=${from}&to=${to}`),
     tryServerFetch<{ overallAreaErrorPercent: number | null; samples: number }>('prediction', '/accuracy'),
   ]);
+  // Alarms link to one area, which is shown on its building's page.
+  const area = sp.area ? map.areas.find((a) => a.areaId === sp.area) : undefined;
+  if (area) redirect(`/twin/${area.buildingId}`);
   const counted = map.areas.filter((a) => a.count !== null);
   const people = counted.reduce((a, x) => a + (x.count ?? 0), 0);
   const capacity = counted.reduce((a, x) => a + x.capacity, 0);

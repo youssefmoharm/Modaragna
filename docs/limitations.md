@@ -21,6 +21,34 @@ inventing data for it.
   told whether to open. No reader is included, and none has been tried yet. "Allowed" in the log means the
   door was told to open, not that someone walked in.
 
+## Screens
+
+- **The timetable has no term dates.** An academic period is the term written on the course, and a weekly class
+  repeats every week until it is removed.
+- **The department filter of the timetable** uses the department of the instructor.
+- **Maintenance priority** weighs the kind of place (laboratory, classroom, shared area). Buildings have no
+  importance of their own in the data.
+- **Late arrivals** exist from this version on. Records made before it say present or absent.
+- **The campus map is a drawing** made from the building plan in the system, not a satellite map. It has no
+  walking or accessible routes, because the system stores none.
+- **Administrators see attendance as totals per course and week, not per student.** A student's attendance belongs to
+  the student and their instructor.
+
+## Alarms and notifications
+
+- Alerts reach a person in the app, by email and as push notifications. There is no SMS or phone call, and none of the
+  three is guaranteed to arrive in time, so an emergency on campus still needs the usual phone numbers.
+- Push is off until a person turns it on, once in each browser, under Settings. It needs a secure (`https`) address and a
+  current Chrome, Edge, Firefox or Safari. On iPhone and iPad, the site must be added to the Home Screen first.
+- Push goes through the services of Google, Mozilla, Apple and Microsoft, so the server needs outgoing internet access.
+  They cannot read the messages, which are encrypted for one browser, but they can see that one was sent and when.
+- Delivery to a real phone has not been tested yet. The tests cover the messages, the settings, and showing a
+  notification in Chromium; the push service itself is replaced in them.
+- Push runs only while the server runs. On the hosted demo, which sleeps between visits, it can be late.
+- An open page learns of a new alert within about 15 seconds, because it asks for it, or at once where push is on.
+- The service that raises alarms cannot report that it is down itself. Watch it from outside with `/health`.
+- What people type (fault titles, comments, reasons) is shown in the language it was written in.
+
 ## AI
 
 - Without `ANTHROPIC_API_KEY`, minutes, summaries and quizzes come from a built-in extractive generator,

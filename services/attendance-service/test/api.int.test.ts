@@ -18,6 +18,7 @@ describe.skipIf(!hasDb)('Attendance', () => {
     testService(async () => (await import('../src/main.js')).buildApp({ jobs: false }), {
       '/internal/cameras/': { detections: [{ label: 'face', embedding: face(1) }, { label: 'face', embedding: face(9) }, { label: 'person' }] },
       '/internal/cameras': { items: [{ id: id(51), purpose: 'attendance', active: true, spaceId: CAMERA_ROOM }, { id: id(52), purpose: 'attendance', active: false, spaceId: ROOM }] },
+      '/internal/courses/lookup': { items: [{ id: COURSE, code: 'CS101', title: 'Databases', titleAr: null, enrolled: 2 }] },
       '/internal/courses/': (p: string) => info(p.split('/').at(-1)!),
       '/internal/portal/photos': { items: [{ studentNumber: '1001', signature: face(1) }, { studentNumber: '1002', signature: face(2) }] },
       '/internal/users/lookup': { items: students },
@@ -163,5 +164,73 @@ describe.skipIf(!hasDb)('Attendance', () => {
     await session(S2, COURSE, CAMERA_ROOM);
     expect((await hoda()('POST', `/sessions/${S2}/open`)).body.occurrence.method).toBe('qr_code');
     process.env.SIMULATE_EXTERNALS = 'true';
+  });
+
+  it('marks a check-in after the first 15 minutes as late, and still counts the student as there', async () => {
+    const o = await openQr();
+    await t.ctx.sql`update occurrences set starts_at = now() - interval '14 minutes' where id = ${o}`;
+    expect(await submit(OMAR, o, await codeOf(o))).toMatchObject({ accepted: true, status: 'present' });
+    await t.ctx.sql`update occurrences set starts_at = now() - interval '16 minutes' where id = ${o}`;
+    expect(await submit(SARA, o, await codeOf(o))).toMatchObject({ accepted: true, status: 'late' });
+    expect((await hoda()('GET', `/occurrences/${o}`)).body).toMatchObject({ present: 2, late: 1, lateAfterMinutes: 15 });
+    const day = (await t.ctx.sql`select held_on::text as d from occurrences where id = ${o}`)[0]!.d as string;
+    expect((await t.service('POST', '/internal/occurrence-history', { from: day, to: day })).body.items[0]).toMatchObject({ present: 2 });
+    // The instructor can turn a late mark into present, with a reason.
+    const fix = await hoda()('POST', `/occurrences/${o}/students/${SARA}/correction`, { status: 'present', reason: 'Came with a note.' });
+    expect(fix.body.correction).toMatchObject({ previousStatus: 'late', updatedStatus: 'present' });
+    expect((await t.service('POST', '/internal/attendance/report', { from: day, to: day })).body).toMatchObject({ corrections: 1, classes: [{ present: 2, late: 0 }] });
+  });
+
+  it('does not open a class on a date that is called off', async () => {
+    const put = (dates: string[]) => t.service('PUT', `/internal/sessions/${S1}/cancellations`, { dates });
+    await put(['2026-11-02']);
+    await t.ctx.scheduleCycle(MONDAY);
+    expect(await t.ctx.sql`select 1 from occurrences`).toHaveLength(0);
+    await t.ctx.sql`delete from cancelled_dates`;
+    await t.ctx.scheduleCycle(MONDAY);
+    expect(await t.ctx.sql`select 1 from occurrences`).toHaveLength(1);
+    // Called off today, after it opened: it goes away unless somebody has already checked in.
+    await t.ctx.sql`delete from occurrences`;
+    const o = await openQr();
+    const today = (await t.ctx.sql`select held_on::text as d from occurrences where id = ${o}`)[0]!.d as string;
+    await put([today]);
+    expect(await t.ctx.sql`select 1 from occurrences`).toHaveLength(0);
+    expect((await hoda()('POST', `/sessions/${S1}/open`)).body.error.code).toBe('class_cancelled');
+    await put([]);
+    const again = await openQr();
+    await submit(OMAR, again, await codeOf(again));
+    await put([today]);
+    expect(await t.ctx.sql`select 1 from occurrences`).toHaveLength(1);
+    await put([]);
+  });
+
+  it('gives a student their whole history with absences, and an instructor the course report', async () => {
+    for (const [i, d] of ['2026-10-05', '2026-10-12', '2026-10-19'].entries()) {
+      const [o] = await t.ctx.sql`insert into occurrences (session_id, course_id, room_id, held_on, starts_at, ends_at, method, qr_secret, closed_at)
+        values (${S1}, ${COURSE}, ${ROOM}, ${d}, ${`${d}T08:00:00Z`}, ${`${d}T09:30:00Z`}, 'qr_code', 'x', now()) returning id`;
+      if (i < 2) await t.ctx.sql`insert into records (occurrence_id, session_id, course_id, student_id, method, status) values (${o!.id as string}, ${S1}, ${COURSE}, ${OMAR}, 'qr_code', ${i ? 'late' : 'present'})`;
+    }
+    const h = (await student(OMAR)('GET', '/mine/history?pageSize=2')).body;
+    expect(h).toMatchObject({ total: 3, counts: { present: 1, late: 1, absent: 1 }, items: [{ status: 'absent', heldOn: '2026-10-19' }, { status: 'late' }] });
+    expect((await student(OMAR)('GET', '/mine/history?status=absent')).body.total).toBe(1);
+    expect((await student(OMAR)('GET', '/mine/history?to=2026-10-06')).body.total).toBe(1);
+    expect((await student(OMAR)('GET', `/mine/history?courseId=${OTHER_COURSE}`)).body.total).toBe(0);
+    const r = (await hoda()('GET', `/courses/${COURSE}/report`)).body;
+    expect(r).toMatchObject({ enrolled: 2, held: 3 });
+    expect(r.students).toMatchObject([{ fullName: 'Sara', absent: 3, percent: 0 }, { fullName: 'Omar', present: 1, late: 1, absent: 1, percent: 66.7 }]);
+    expect((await t.as('instructor', KARIM)('GET', `/courses/${COURSE}/report`)).status).toBe(403);
+    expect((await student(OMAR)('GET', `/courses/${COURSE}/report`)).status).toBe(403);
+  });
+
+  it('gives only the administrator the attendance of the whole campus', async () => {
+    for (const [i, ago] of [7, 14].entries()) {
+      const [o] = await t.ctx.sql`insert into occurrences (session_id, course_id, room_id, held_on, starts_at, ends_at, method, qr_secret, closed_at)
+        values (${S1}, ${COURSE}, ${ROOM}, current_date - ${ago}::int, now() - make_interval(days => ${ago}), now() - make_interval(days => ${ago}) + interval '1 hour', 'qr_code', 'x', now()) returning id`;
+      await t.ctx.sql`insert into records (occurrence_id, session_id, course_id, student_id, method, status) values (${o!.id as string}, ${S1}, ${COURSE}, ${OMAR}, 'qr_code', ${i ? 'late' : 'present'})`;
+    }
+    const all = await t.as('administrator', id(90))('GET', '/overview');
+    expect(all.body).toMatchObject({ held: 2, present: 1, late: 1, absent: 2, percent: 50, courses: [{ id: COURSE, held: 2, percent: 50 }] });
+    expect(all.body.weeks).toHaveLength(2);
+    for (const [role, who] of [['student', OMAR], ['instructor', HODA], ['it_administrator', id(91)], ['facility_manager', id(92)]] as const) expect((await t.as(role, who)('GET', '/overview')).status).toBe(403);
   });
 });

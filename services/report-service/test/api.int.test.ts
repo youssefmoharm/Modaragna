@@ -16,6 +16,18 @@ describe.skipIf(!hasDb)('Reports', () => {
       '/internal/spaces': { items: [['Cafe', 'المقهى', CAFE, 'shared_area'], ['Hall', null, HALL, 'shared_area'], ['Room 1', null, id(13), 'lecture_room']].map(([name, nameAr, sid, kind]) => ({ id: sid, name, nameAr, kind, capacity: 100, buildingId: LIB, buildingCode: 'LIB', buildingName: 'Library' })) },
       '/internal/buildings': { items: [{ id: LIB, code: 'LIB', name: 'Library', nameAr: 'المكتبة' }] },
       '/internal/series': { items: [{ areaId: CAFE, t: '2026-11-02T10:00:00Z', avg: 40, max: 60 }, { areaId: CAFE, t: '2026-11-02T11:00:00Z', avg: 20, max: 30 }, { areaId: HALL, t: '2026-11-02T10:00:00Z', avg: 10, max: 15 }, { areaId: CAFE, t: '2026-11-02T00:00:00Z', avg: 0, max: 0 }] },
+      '/internal/attendance/report': { corrections: 2, classes: [{ courseId: id(21), heldOn: '2026-11-02', present: 6, late: 2 }, { courseId: id(21), heldOn: '2026-11-09', present: 4, late: 0 }] },
+      '/internal/courses': { items: [{ id: id(21), code: 'DBS', title: 'Databases', titleAr: 'قواعد البيانات', enrolled: 10 }, { id: id(22), code: 'NET', title: 'Networks', titleAr: null, enrolled: 5 }] },
+      '/internal/timetable/report': {
+        totals: { classes: 1, meetings: 4, bookings: 0, cancelled: 1, added: 1, moved: 0, removed: 0 }, byDay: [{ weekday: 'mon', classes: 1, meetings: 4, hours: 6 }], byInstructor: [], conflicts: [], requests: [{ status: 'approved', count: 3, averagePriority: 20, averageHours: 5 }],
+        cancellations: [{ date: '2026-11-09', course: 'DBS', room: 'LIB Room 1', roomAr: 'LIB قاعة 1', startTime: '10:00', endTime: '11:00', reason: 'Travelling' }],
+        rooms: [{ name: 'Room 1', nameAr: 'قاعة 1', building: 'LIB', kind: 'classroom', capacity: 40, status: 'available', timePercent: 12.5, classesHeld: 4, averagePresent: 30, seatFillPercent: 75, underused: true, crowded: false }],
+      },
+      '/internal/maintenance/report': {
+        totals: { reported: 5, resolved: 3, late: 1, reopened: 0, medianHours: 6.5 }, byBuilding: [{ code: 'LIB', name: 'Library', nameAr: 'المكتبة', reported: 5, resolved: 3, late: 1, averageHours: 8 }], byCategory: [{ category: 'electrical', reported: 5, resolved: 3, late: 1, averageHours: 8 }],
+        byPriority: [], technicians: [], recurring: [{ buildingCode: 'LIB', spaceName: 'Room 1', equipmentName: null, category: 'electrical', n: 3 }], overdue: [],
+      },
+      '/internal/alarms/report': { items: [{ type: 'occupancy.over_threshold', category: 'occupancy', raised: 4, serious: 1, resolved: 4, escalated: 0, acknowledgeMinutes: 3, resolveMinutes: 40 }, { type: 'lab.incident', category: 'lab_access', raised: 2, serious: 0, resolved: 1, escalated: 0, acknowledgeMinutes: null, resolveMinutes: null }] },
       '/internal/report': { items: [{ code: 'LIB', name: 'Library', nameAr: 'المكتبة', kwh: 250.5, readingDays: 2, avgOccupancy: 30, avgOccupancyPercent: 30 }] },
       '/internal/accuracy': { overallAreaErrorPercent: 7.26, buildings: [{ id: LIB, errorPercent: 6.04, samples: 12 }] },
       '/internal/privacy': () => ({ countsColumns, tables: [{ tableName: 'counts', columns: countsColumns }, { tableName: 'records', columns: ['student_id', 'recorded_at'] }], storesImages: false, storesFrames: false }),
@@ -36,6 +48,36 @@ describe.skipIf(!hasDb)('Reports', () => {
     expect((await make({ type: 'prediction_accuracy', ...period })).data).toMatchObject({ overallAreaErrorPercent: 7.3, buildings: [{ errorPercent: 6, samples: 12 }] });
     expect((await admin()('POST', '/', { type: 'energy' })).status).toBe(400);
     expect((await admin()('POST', '/', { type: 'energy', from: '2026-11-30', to: '2026-11-01' })).status).toBe(400);
+  });
+
+  it('adds up attendance per course and per week, late students included', async () => {
+    const { data } = await make({ type: 'attendance', ...period });
+    expect(data.courses).toEqual([{ code: 'DBS', title: 'Databases', titleAr: 'قواعد البيانات', enrolled: 10, held: 2, present: 10, late: 2, absent: 8, percent: 60 }]);
+    // Weeks start on Saturday.
+    expect(data.weeks.map((w: { week: string; percent: number }) => [w.week, w.percent])).toEqual([['2026-10-31', 80], ['2026-11-07', 40]]);
+  });
+
+  // One test for each report: every one writes two PDFs, which takes seconds on a busy build machine.
+  it.each(['rooms', 'attendance', 'timetable', 'maintenance', 'operations'])('lays out the %s report in both languages, and exports it', async (type) => {
+    const r = await make({ type, ...period });
+    for (const lang of ['en', 'ar']) {
+      const { doc } = (await admin()('GET', `/${r.id}?lang=${lang}`)).body;
+      const text = [doc.title, ...doc.notes, ...doc.tables.flatMap((x: { title: string; columns: { label: string }[] }) => [x.title, ...x.columns.map((c) => c.label)])];
+      for (const s of text) {
+        expect(s, `${type} ${lang}`).toBeTruthy();
+        if (lang === 'ar') expect(s, `${type}: ${s}`).toMatch(/[\u0600-\u06FF]/);
+      }
+      expect(JSON.stringify(doc)).not.toContain('undefined');
+      expect(String((await admin()('GET', `/${r.id}/export?lang=${lang}`)).body).startsWith('%PDF-')).toBe(true);
+    }
+    await t.ctx.sql`delete from reports where id = ${r.id as string}`;
+  });
+
+  it('shows a facility manager only the alarms of their own fields, even in a report the administrator made', async () => {
+    const r = await make({ type: 'operations', ...period });
+    const names = async (role: 'administrator' | 'facility_manager') => (await t.as(role, ME)('GET', `/${r.id}`)).body.doc.tables[0].rows.map((x: { alarm: string }) => x.alarm);
+    expect(await names('administrator')).toEqual(['Area near or over its limit', 'Refused laboratory entry']);
+    expect(await names('facility_manager')).toEqual(['Area near or over its limit']);
   });
 
   it('raises the alarm if occupancy data ever holds more than area, time and count (FR 13.4)', async () => {
@@ -63,7 +105,7 @@ describe.skipIf(!hasDb)('Reports', () => {
     expect((await get('format=xls')).status).toBe(400);
     expect((await get('lang=fr')).status).toBe(400);
     expect(await t.ctx.sql`select format from exports order by format`).toEqual([{ format: 'csv' }, { format: 'csv' }, { format: 'pdf' }]);
-    expect(t.peers.calls.filter((c) => (c.body as { action?: string })?.action === 'report_exported')).toHaveLength(3);
+    expect(t.peers.calls.filter((c) => (c.body as { action?: string; detail?: { reportId?: string } })?.action === 'report_exported' && (c.body as { detail: { reportId: string } }).detail.reportId === r.id)).toHaveLength(3);
     expect((await admin()('GET', `/${r.id}?lang=ar`)).body.doc.title).toBe('تقرير استخدام المساحات');
   });
 

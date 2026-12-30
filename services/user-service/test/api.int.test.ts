@@ -192,6 +192,8 @@ describe.skipIf(!hasDb)('User Service with a real database', () => {
     expect((await app.inject({ method: 'POST', url: '/departments', headers: { cookie: it_.cookie }, payload: { code: 'IT', name: 'IT' } })).statusCode).toBe(403);
     const put = await app.inject({ method: 'PATCH', url: `/users/${ids.instructor}`, headers: { cookie: admin.cookie }, payload: { departmentId: deptId } });
     expect(put.statusCode).toBe(200);
+    const [entry] = await sql`select detail from audit_events where action = 'user_updated' order by occurred_at desc limit 1`;
+    expect(entry!.detail).toMatchObject({ before: { departmentId: null }, after: { departmentId: deptId } });
     const unknown = await app.inject({
       method: 'PATCH', url: `/users/${ids.instructor}`, headers: { cookie: admin.cookie }, payload: { departmentId: '00000000-0000-4000-8000-000000000000' },
     });

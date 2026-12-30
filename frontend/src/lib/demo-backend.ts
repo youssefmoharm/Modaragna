@@ -76,10 +76,15 @@ async function prepareDatabase() {
     const [meta] = await sql`select version from public.demo_meta`;
     const fresh = (meta?.version ?? 0) < LAYOUT_VERSION;
     const pw = servicePassword();
+    const passwordNote = `password ${createHash('sha256').update(`${pw}:note`).digest('hex').slice(0, 16)}`;
     for (const s of SCHEMAS) {
       const role = `${s}_svc`;
-      const [exists] = await sql`select 1 from pg_roles where rolname = ${role}`;
-      await sql.unsafe(exists ? `alter role ${role} login password '${pw}'` : `create role ${role} login password '${pw}'`);
+      const [exists] = await sql`select shobj_description(oid, 'pg_authid') as note from pg_roles where rolname = ${role}`;
+      // Setting a password again, even the same one, makes the pooler refuse other instances for a moment. The note says which one is set.
+      if (exists?.note !== passwordNote) {
+        await sql.unsafe(exists ? `alter role ${role} login password '${pw}'` : `create role ${role} login password '${pw}'`);
+        await sql.unsafe(`comment on role ${role} is '${passwordNote}'`);
+      }
       await sql.unsafe(`grant ${role} to current_user`);
       await sql.unsafe(`alter role ${role} set search_path = ${s}, public`);
       if (fresh) await sql.unsafe(`drop schema if exists ${s} cascade`);

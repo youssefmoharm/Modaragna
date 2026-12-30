@@ -62,6 +62,10 @@ describe.skipIf(!hasDb)('Lecture minutes', () => {
     expect(job.lastError).toContain('speech-to-text is not set up');
     await expect.poll(() => t.notified().map((n) => n.titleKey)).toContain('minutes_failed.title');
     expect(await t.ctx.processNext()).toBe(false);
+    // IT hears about it through the Smart Alarm.
+    const [event] = await t.ctx.sql`select type, body from event_outbox`;
+    expect(event!.type).toBe('system.processing_failed');
+    expect(JSON.parse(String(event!.body))).toMatchObject({ key: BAD, params: { error: expect.stringContaining('speech-to-text') } });
   });
 
   it('hides drafts from students and from other instructors', async () => {

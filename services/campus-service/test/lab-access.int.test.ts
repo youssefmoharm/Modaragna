@@ -44,6 +44,7 @@ describe.skipIf(!hasDb)('Laboratory access with a real database', () => {
     peers = await fakePeers(keys.jwk, {
       '/internal/audit': { ok: true },
       '/internal/notify': { ok: true },
+      '/internal/events': { ok: true },
       '/internal/departments/': { department: { id: CSE, code: 'CSE' } },
       '/internal/users/lookup': { items: Object.entries(profiles).map(([id, p]) => ({ id, fullName: p.fullName, fullNameAr: null })) },
       '/internal/users/': (path: string) => {
@@ -54,7 +55,7 @@ describe.skipIf(!hasDb)('Laboratory access with a real database', () => {
     });
     for (const name of ['USER', 'EXTERNALS', 'OCCUPANCY', 'ATTENDANCE', 'NOTIFICATION']) process.env[`${name}_SERVICE_URL`] = peers.url;
     const { buildApp } = await import('../src/main.js');
-    ctx = await buildApp();
+    ctx = await buildApp({ jobs: false });
     await resetSchema(ctx.sql);
     for (const [k, id] of Object.entries(U)) t[k] = await keys.sign(id, profiles[id]!.role as Parameters<typeof keys.sign>[1]);
     const [b] = await ctx.sql`insert into buildings (code, name, latitude, longitude, plan_x, plan_y, plan_w, plan_h, department_id)
@@ -173,5 +174,27 @@ describe.skipIf(!hasDb)('Laboratory access with a real database', () => {
     // A laboratory with access history cannot be deleted.
     const del = await ctx.app.inject({ method: 'DELETE', url: `/spaces/${lab}?confirm=true`, headers: { cookie: `mod_at=${t.admin}` } });
     expect(del.json().error.code).toBe('space_has_access_history');
+  });
+
+  const events = async (type: string) => {
+    await ctx.outbox.flush();
+    return peers.calls.filter((c) => c.path === '/internal/events' && (c.body as { type: string }).type === type).map((c) => c.body as { key: string; phase?: string });
+  };
+  it('reports each incident to the Smart Alarm and clears it when IT resolves it', async () => {
+    const all = await events('lab.incident');
+    expect(all[0]).toMatchObject({ simulated: true, informed: ['it_administrator'], params: { lab: 'ENG Networks Lab' } });
+    const [done] = await ctx.sql`select id from lab_incidents where user_id = ${U.ta} and status = 'resolved' limit 1`;
+    expect(all.filter((e) => e.key === done!.id).at(-1)).toMatchObject({ phase: 'cleared' });
+  });
+
+  it('warns the administrator once before long access ends, and clears it on revocation', async () => {
+    const [g] = await ctx.sql`insert into lab_access_grants (space_id, user_id, status, reason, valid_from, valid_until, requested_by, decided_by)
+      values (${lab}, ${U.insSci}, 'active', 'A whole term of labs.', now() - interval '30 days', now() + interval '2 days', ${U.admin}, ${U.admin}) returning id`;
+    await ctx.expiringGrants();
+    await ctx.expiringGrants();
+    const mine = async () => (await events('lab.grant_expiring')).filter((e) => e.key === g!.id);
+    expect(await mine()).toMatchObject([{ params: { lab: 'ENG Networks Lab', due: expect.any(String) } }]);
+    await post(`/lab-access/grants/${g!.id as string}/revoke`, t.admin!, { note: 'The term ended early.' });
+    expect((await mine()).at(-1)).toMatchObject({ phase: 'cleared' });
   });
 });

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import type { ReportType } from '@modaragna/contracts';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
@@ -33,11 +32,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   const cell = (v: unknown) => (v === null || v === undefined ? '—' : typeof v === 'number' ? f.number(v) : typeof v === 'boolean' ? (v ? m.common.yes : m.common.no) : String(v));
   return (
     <>
-      <Link href="/reports" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginBlockEnd: '0.75rem', fontSize: 'var(--step--1)' }}>
-        <ArrowLeft size={14} aria-hidden className="flip-rtl" />
-        {m.reports.back}
-      </Link>
-      <PageHeader
+      <PageHeader back={{ href: '/reports', label: m.reports.back }}
         title={m.reports[`type_${r.type}`]}
         lead={`${r.periodFrom && r.periodTo ? fill(m.reports.period, { from: f.date(r.periodFrom), to: f.date(r.periodTo) }) : ''} · ${fill(m.reports.generated, { time: f.dateTime(r.generatedAt) })}`}
         actions={

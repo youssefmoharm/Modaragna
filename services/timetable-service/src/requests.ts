@@ -8,14 +8,15 @@
  */
 import { z } from 'zod';
 import { compareRequests, priorityScore, requestDecisionInput, roomRequestInput, WEEKDAYS, type RequestStatus } from '@modaragna/contracts';
-import { badRequest, conflict, forbidden, HttpError, notFound, notify, type Db, type ServiceContext } from '@modaragna/service-kit';
+import { badRequest, conflict, forbidden, HttpError, notFound, notify, type Db, type Outbox, type ServiceContext } from '@modaragna/service-kit';
 import { recommend, exclusionOf, type CandidateRoom, type RecommendNeed } from './recommend.js';
+import { buildingOpen, type Schedule } from './schedule.js';
 import { toMin, toTime } from './time.js';
 
 const CAMPUS_TZ = process.env.CAMPUS_TZ ?? 'Africa/Cairo';
 const JS_DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
-type Space = CandidateRoom & { buildingName: string };
+type Space = CandidateRoom & { buildingName: string; buildingOpenDays?: string[] | null; buildingOpenMin?: number | null; buildingCloseMin?: number | null };
 type RequestRow = {
   id: string; seq: number; requesterId: string; requesterRole: string; kind: 'one_off' | 'permanent'; sessionId: string | null;
   courseId: string; currentRoomId: string | null; onDate: string | null; weekday: string; startMin: number; endMin: number;
@@ -46,6 +47,9 @@ export function requestRoutes(
   deps: {
     pushToAttendance: (s: Session) => Promise<unknown>;
     notifyChange: (after: Session, before: Session) => Promise<unknown>;
+    emitMoved: (tx: Db, s: Session) => Promise<unknown>;
+    outbox: Outbox;
+    schedule: Pick<Schedule, 'watchConflicts' | 'refused' | 'pushCancellations'>;
   },
 ) {
   const { app, sql, call } = ctx;
@@ -64,7 +68,8 @@ export function requestRoutes(
     const sessions = await tx`
       select room_id from sessions
       where weekday = ${t.weekday} and int4range(start_min, end_min) && int4range(${t.startMin}, ${t.endMin})
-        and (${t.excludeSessionId}::uuid is null or id <> ${t.excludeSessionId})`;
+        and (${t.excludeSessionId}::uuid is null or id <> ${t.excludeSessionId})
+        ${t.onDate ? tx`and not exists (select 1 from session_cancellations c where c.session_id = sessions.id and c.on_date = ${t.onDate}::date and c.restored_at is null)` : tx``}`;
     const bookings = t.onDate
       ? await tx`select room_id from bookings where on_date = ${t.onDate} and int4range(start_min, end_min) && int4range(${t.startMin}, ${t.endMin})`
       : await tx`select room_id from bookings where on_date >= ${campusToday()}::date and weekday_of(on_date) = ${t.weekday}
@@ -87,7 +92,9 @@ export function requestRoutes(
     };
   }
 
-  const recommendFor = async (r: Parameters<typeof needFor>[0]) => recommend(await spaces(), await needFor(r));
+  /** A building that is closed at the time asked for has no usable rooms then. The ranking itself does not change. */
+  const roomsFor = async (r: { weekday: string; startMin: number; endMin: number }) => (await spaces()).map((x) => (buildingOpen(x, r) ? x : { ...x, status: 'unavailable' }));
+  const recommendFor = async (r: Parameters<typeof needFor>[0]) => recommend(await roomsFor(r), await needFor(r));
 
   const when = (r: Pick<RequestRow, 'kind' | 'onDate' | 'weekday' | 'startMin' | 'endMin'>) =>
     `${r.kind === 'one_off' ? day(r.onDate) : `every ${r.weekday}`} ${toTime(r.startMin)}–${toTime(r.endMin)}`;
@@ -173,6 +180,7 @@ export function requestRoutes(
     if (me.role === 'teaching_assistant' && b.roomKind === 'laboratory') {
       ctx.auditDenied(req, 'requests.ta_laboratory');
       await audit(req, 'room_request_refused', { reason: 'ta_laboratory', courseId: b.courseId }, 'denied');
+      await deps.schedule.refused(me.userId, 'ta_laboratory', sp.find((s) => s.id === b.requestedRoomId) as never, who.fullName);
       throw forbidden('Teaching assistants cannot request laboratories. Ask the course instructor or the administrator.');
     }
     if (b.requestedRoomId) {
@@ -180,11 +188,13 @@ export function requestRoutes(
       if (!room || (room.kind !== 'classroom' && room.kind !== 'laboratory')) throw badRequest('unknown_room', 'Choose an existing classroom or laboratory.');
       if (room.kind === 'laboratory' && me.role === 'teaching_assistant') {
         ctx.auditDenied(req, 'requests.ta_laboratory');
+        await deps.schedule.refused(me.userId, 'ta_laboratory', room as never, who.fullName);
         throw forbidden('Teaching assistants cannot request laboratories. Ask the course instructor or the administrator.');
       }
       if (room.kind === 'laboratory' && room.restricted && (!who.departmentId || who.departmentId !== room.effectiveDepartmentId)) {
         ctx.auditDenied(req, 'requests.restricted_lab');
         await audit(req, 'room_request_refused', { reason: 'restricted_lab', roomId: room.id }, 'denied');
+        await deps.schedule.refused(me.userId, 'restricted_lab', room as never, who.fullName);
         throw forbidden('This laboratory is restricted to its own department.');
       }
     }
@@ -286,13 +296,14 @@ export function requestRoutes(
     const [after] = (await tx`
       update sessions set room_id = ${roomId}, weekday = ${row.weekday}, start_min = ${row.startMin}, end_min = ${row.endMin}, updated_at = now()
       where id = ${before.id} returning *`) as unknown as Session[];
-    await tx`insert into changes (session_id, before, after, changed_by, source) values (${before.id}, ${sql.json(before as never)}, ${sql.json(after as never)}, ${by}, 'edit')`;
+    await tx`insert into changes (session_id, before, after, changed_by, source) values (${before.id}, ${sql.json(before as never)}, ${sql.json(after as never)}, ${by}, 'request')`;
+    await deps.emitMoved(tx, after!);
     return { before, after };
   }
 
   /** Checks the room is still usable now: it may have become unavailable since the request was made. */
   async function checkRoom(row: RequestRow, roomId: string) {
-    const sp = await spaces();
+    const sp = await roomsFor(row);
     const room = sp.find((s) => s.id === roomId);
     if (!room) throw badRequest('unknown_room', 'Choose an existing room.');
     const need = await needFor(row);
@@ -320,17 +331,8 @@ export function requestRoutes(
         values (${roomId}, ${row.id}, ${day(row.onDate)}, ${row.weekday}, ${row.startMin}, ${row.endMin})`.catch((e) =>
         app.log.error({ err: e }, 'could not record booking conflict'),
       );
-      // Smart alert: the same room refused again and again in a week.
-      const [c] = await sql`select count(*)::int as n from booking_conflicts where room_id = ${roomId} and occurred_at > now() - interval '7 days'`;
-      const n = (c?.n as number) ?? 0;
-      if (n >= 3) {
-        const r = (await spaces()).find((x) => x.id === roomId);
-        await notify(call, {
-          roles: ['administrator'], type: 'pattern_alert', titleKey: 'pattern_alert.title', bodyKey: 'pattern_alert.body.booking_conflicts',
-          params: { subject: r ? `${r.buildingCode} ${r.name}` : roomId, count: n }, link: '/dashboard',
-          dedupeKey: `pattern:conflicts:${roomId}:${n}`,
-        }).catch(() => {});
-      }
+      // Smart Alarm: the same room refused again and again in a week.
+      await deps.schedule.watchConflicts(roomId).catch((e) => app.log.error({ err: e }, 'could not report booking conflicts'));
       return new HttpError(409, 'room_taken', 'That room was booked for this time by another class or request. Choose another room.', {
         alternatives: (await recommendFor(row)).items,
       });
@@ -340,7 +342,9 @@ export function requestRoutes(
 
   async function finishApproval(req: Parameters<typeof ctx.user>[0], row: RequestRow, room: Space, moved: { before?: Session; after?: Session }) {
     if (moved.after && moved.before) {
+      deps.outbox.kick();
       await deps.pushToAttendance(moved.after);
+      await deps.schedule.pushCancellations(moved.after.id);
       await deps.notifyChange(moved.after, moved.before);
     }
     const [view] = await present([row]);

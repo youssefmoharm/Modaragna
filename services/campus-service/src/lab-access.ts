@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { simulateExternals, incidentActionInput, labGrantDecisionInput, labGrantInput, labGrantRequestInput, labPolicyInput } from '@modaragna/contracts';
-import { badRequest, conflict, notFound, notify, type Db, type ServiceContext } from '@modaragna/service-kit';
+import { badRequest, conflict, every, notFound, notify, type Db, type Outbox, type ServiceContext } from '@modaragna/service-kit';
 import { doorReaderRoutes } from './door-readers.js';
 import { decide, severity, type Grant, type Lab, type Person } from './lab-rules.js';
 
@@ -16,7 +16,10 @@ const RANK = { low: 0, medium: 1, high: 2 } as const;
 const toTime = (m: number) => (m === 1440 ? '24:00' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
-export function labAccessRoutes(ctx: ServiceContext) {
+/** Days before a grant ends at which the administrator hears about it. */
+const GRANT_WARN_DAYS = 3;
+
+export function labAccessRoutes(ctx: ServiceContext, outbox: Outbox, opts: { jobs?: boolean } = {}) {
   const { app, sql, call } = ctx;
   const guard = (...p: Parameters<typeof ctx.requirePermission>) => ({ preHandler: ctx.requirePermission(...p) });
   const audit = (req: Parameters<typeof ctx.user>[0], action: string, detail: Record<string, unknown>, result = 'success') =>
@@ -97,6 +100,13 @@ export function labAccessRoutes(ctx: ServiceContext) {
             values (${spaceId}, ${userId}, ${sev}, ${d.rule}, ${at}, ${at}) returning *`) as unknown as Record<string, unknown>[];
         }
         (incident as Record<string, unknown>).recent = recent;
+        const place = `${lab.buildingCode} ${lab.name}`;
+        await outbox.emit(tx, {
+          type: 'lab.incident', key: String(incident!.id), severity: incident!.severity as 'low' | 'medium' | 'high', occurredAt: new Date().toISOString(),
+          params: { lab: place, person: person?.fullName ?? '?', count: recent }, spaceId, place, link: `/incidents?open=${incident!.id as string}`,
+          // The notice below already tells IT, with the exact reason.
+          simulated: !physical, informed: ['it_administrator'],
+        });
       }
       const [row] = await tx`
         insert into lab_access_attempts (space_id, user_id, user_role, user_department_id, attempted_at, decision, reason, rule, grant_id,
@@ -106,6 +116,7 @@ export function labAccessRoutes(ctx: ServiceContext) {
         returning *`;
       return { lab, d, incident, row: row! };
     });
+    if (result.incident) outbox.kick();
     const labName = `${result.lab.buildingCode} ${result.lab.name}`;
     if (result.d.decision === 'denied' && result.incident) {
       const inc = result.incident;
@@ -285,6 +296,10 @@ export function labAccessRoutes(ctx: ServiceContext) {
     const [row] = await sql`
       update lab_access_grants set status = 'revoked', decision_note = ${note}, decided_by = ${me.userId}, decided_at = now()
       where id = ${id} and status = 'active' returning *`;
+    if (row?.expiryAlertedAt) {
+      await outbox.emit(sql, { type: 'lab.grant_expiring', phase: 'cleared', key: id });
+      outbox.kick();
+    }
     if (!row) throw conflict('not_active', 'Only active access can be revoked.');
     await audit(req, 'lab_access_revoked', { id, spaceId: row.spaceId, userId: row.userId, note });
     return { grant: row };
@@ -341,8 +356,19 @@ export function labAccessRoutes(ctx: ServiceContext) {
               ? await tx`update lab_incidents set status = 'investigating', resolution = null, resolved_by = null, resolved_at = null where id = ${id} returning *`
               : await tx`update lab_incidents set status = ${a.action}, assigned_to = coalesce(assigned_to, ${me.userId}) where id = ${id} returning *`;
       await tx`insert into lab_incident_notes (incident_id, author_id, action, text) values (${id}, ${me.userId}, ${a.action}, ${a.text ?? null})`;
+      if (a.action === 'resolved') await outbox.emit(tx, { type: 'lab.incident', phase: 'cleared', key: id });
+      if (a.action === 'reopened') {
+        const lab = await loadLab(tx, inc.spaceId as string);
+        const place = `${lab.buildingCode} ${lab.name}`;
+        const name = inc.userId ? ((await people([inc.userId as string])).get(inc.userId as string)?.fullName ?? '?') : '?';
+        await outbox.emit(tx, {
+          type: 'lab.incident', key: id, severity: inc.severity as 'low' | 'medium' | 'high', spaceId: lab.id, place, link: `/incidents?open=${id}`,
+          params: { lab: place, person: name, count: Number(inc.attemptCount) },
+        });
+      }
       return updated!;
     });
+    outbox.kick();
     await audit(req, `incident_${a.action}`, { id });
     return { incident: row };
   });
@@ -362,6 +388,18 @@ export function labAccessRoutes(ctx: ServiceContext) {
 
   doorReaderRoutes(ctx, { attempt, audit, loadLab: (id) => loadLab(sql, id) });
 
+  /* May this person use the laboratory at all, whatever the hour? For the timetable, which plans ahead. */
+  app.post('/internal/lab-access/may-use', { preHandler: ctx.requireService }, async (req) => {
+    const b = ctx.parse(z.object({ userId: z.uuid(), spaceId: z.uuid() }), req.body);
+    const lab = await loadLab(sql, b.spaceId);
+    if (!lab.restricted) return { allowed: true };
+    const person = await profile(b.userId);
+    if (person.role === 'instructor' && person.departmentId && person.departmentId === lab.effectiveDepartmentId) return { allowed: true };
+    const now = Date.now();
+    const grants = await activeGrants(sql, b.userId, b.spaceId);
+    return { allowed: grants.some((g) => new Date(g.validFrom).getTime() <= now && (g.validUntil === null || new Date(g.validUntil).getTime() > now)) };
+  });
+
   /* Attempts per lab, person, decision and campus day, and incidents open or active in the range: for dashboards. */
   app.post('/internal/lab-access/stats', { preHandler: ctx.requireService }, async (req) => {
     const b = ctx.parse(z.object({ from: z.iso.date(), to: z.iso.date() }), req.body);
@@ -378,4 +416,35 @@ export function labAccessRoutes(ctx: ServiceContext) {
     ]);
     return { attempts, incidents };
   });
+
+  /** Tells the administrator once about access that ends soon, and closes the alarm when it has ended. */
+  async function expiringGrants() {
+    const n = await sql.begin(async (tx) => {
+      const ending = await tx`
+        update lab_access_grants g set expiry_alerted_at = now() from spaces s, buildings b
+        where s.id = g.space_id and b.id = s.building_id and g.status = 'active' and g.expiry_alerted_at is null
+          and g.valid_until between now() and now() + make_interval(days => ${GRANT_WARN_DAYS})
+          -- Access given for a day or two was meant to be short.
+          and g.valid_until - g.valid_from > make_interval(days => ${GRANT_WARN_DAYS})
+        returning g.id, g.user_id, g.space_id, g.valid_until, s.name, s.name_ar, b.code, b.id as building_id`;
+      const who = await people(ending.map((g) => g.userId as string));
+      for (const g of ending) {
+        const place = `${g.code as string} ${g.name as string}`;
+        const placeAr = `${g.code as string} ${(g.nameAr as string | null) ?? (g.name as string)}`;
+        const p = who.get(g.userId as string);
+        await outbox.emit(tx, {
+          type: 'lab.grant_expiring', key: String(g.id), spaceId: String(g.spaceId), buildingId: String(g.buildingId), place, placeAr, link: '/lab-access',
+          params: { lab: place, labAr: placeAr, person: p?.fullName ?? '?', personAr: p?.fullNameAr ?? p?.fullName ?? '?', due: (g.validUntil as Date).toISOString() },
+        });
+      }
+      const over = await tx`
+        select id from lab_access_grants where status = 'active' and expiry_alerted_at is not null and valid_until <= now() and valid_until > now() - interval '1 hour'`;
+      for (const g of over) await outbox.emit(tx, { type: 'lab.grant_expiring', phase: 'cleared', key: String(g.id) });
+      return ending.length + over.length;
+    });
+    if (n) outbox.kick();
+    return n;
+  }
+  if (opts.jobs !== false) every(sql, 'campus.expiring_grants', 3000, async () => void (await expiringGrants()), app.log);
+  return { expiringGrants };
 }

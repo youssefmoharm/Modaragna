@@ -27,6 +27,6 @@ export const HOME_BY_ROLE: Record<Role, string> = {
   instructor: '/overview',
   teaching_assistant: '/overview',
   administrator: '/dashboard',
-  facility_manager: '/twin',
+  facility_manager: '/overview',
   it_administrator: '/dashboard',
 };

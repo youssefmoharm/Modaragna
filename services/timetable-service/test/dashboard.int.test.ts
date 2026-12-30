@@ -78,7 +78,7 @@ describe.skipIf(!hasDb)('Operations dashboard with a real database', () => {
     });
     for (const name of ['USER', 'CAMPUS', 'NOTIFICATION', 'ATTENDANCE', 'OCCUPANCY']) process.env[`${name}_SERVICE_URL`] = peers.url;
     const { buildApp } = await import('../src/main.js');
-    ctx = await buildApp();
+    ctx = await buildApp({ jobs: false });
     await resetSchema(ctx.sql);
     t.admin = await keys.sign('00000000-0000-4000-8000-0000000000a5', 'administrator');
     t.it = await keys.sign('00000000-0000-4000-8000-0000000000a6', 'it_administrator');
@@ -117,7 +117,7 @@ describe.skipIf(!hasDb)('Operations dashboard with a real database', () => {
     expect(hana).toMatchObject({ requests: 2, classesHeld: 2, labEntries: 2, labDenied: 0 });
     expect(d.labs[0]).toMatchObject({ roomId: R.lab, deniedInPeriod: 3, entriesInPeriod: 2, openIncidents: 1 });
     // Open tickets count whenever reported; reported and resolved count within the period.
-    expect(d.maintenance).toEqual({ open: 2, inProgress: 1, byPriority: { high: 1, medium: 0, low: 1 }, reported: 2, resolved: 1 });
+    expect(d.maintenance).toEqual({ open: 2, inProgress: 1, overdue: 0, byPriority: { emergency: 0, high: 1, medium: 0, low: 1 }, reported: 2, resolved: 1 });
     expect((await get(`/dashboard?buildingId=${B.sci}`, t.admin!)).json().maintenance.open).toBe(1);
   });
 

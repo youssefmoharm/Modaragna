@@ -67,7 +67,7 @@ describe.skipIf(!hasDb)('Room requests with a real database', () => {
     });
     for (const name of ['USER', 'CAMPUS', 'NOTIFICATION', 'ATTENDANCE']) process.env[`${name}_SERVICE_URL`] = peers.url;
     const { buildApp } = await import('../src/main.js');
-    ctx = await buildApp();
+    ctx = await buildApp({ jobs: false });
     await resetSchema(ctx.sql);
     t.ins1 = await keys.sign(U.ins1, 'instructor');
     t.ins2 = await keys.sign(U.ins2, 'instructor');

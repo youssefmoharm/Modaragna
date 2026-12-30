@@ -1,0 +1,71 @@
+/* The period and filters every figure below follows */
+.scope {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+}
+.scope > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: 48px;
+  padding: 0.5rem 1.25rem;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  cursor: pointer;
+  list-style: none;
+}
+.scope > summary::-webkit-details-marker {
+  display: none;
+}
+.scope > summary > span:first-child {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.scope > summary strong {
+  font-weight: 500;
+}
+.scopeButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--steel);
+  font-weight: 500;
+}
+.scopeButton svg:last-child {
+  transition: rotate 160ms var(--ease);
+}
+.scope[open] .scopeButton svg:last-child {
+  rotate: 180deg;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 0.875rem 1rem;
+  align-items: end;
+  padding: 1rem 1.25rem 1.25rem;
+  border-block-start: 1px solid var(--line);
+}
+.filterActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chart {
+  padding: 0.25rem 1.25rem 1rem;
+}
+.under {
+  margin-block-start: 1rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--line);
+  font-size: var(--step--1);
+  color: var(--text-3);
+}
+.sectionTitle {
+  font-size: var(--step-1);
+}

@@ -105,6 +105,24 @@ describe.skipIf(!hasDb)('Campus Service with a real database', () => {
     expect((await ctx.app.inject({ method: 'GET', url: '/buildings' })).statusCode).toBe(401);
   });
 
+  it('keeps opening hours, and records what a change replaced', async () => {
+    const patch = (payload: object, token = admin) => ctx.app.inject({ method: 'PATCH', url: `/buildings/${buildingId}`, headers: auth(token), payload });
+    const hours = { days: ['sun', 'mon'], opens: '08:00', closes: '18:00' };
+    expect((await patch({ ...building, hours }, it_)).statusCode).toBe(403);
+    expect((await patch({ ...building, hours: { ...hours, closes: '07:00' } })).statusCode).toBe(400);
+    expect((await patch({ ...building, hours })).statusCode).toBe(200);
+    const read = async () => (await ctx.sql`select open_days, open_min, close_min from buildings where id = ${buildingId}`)[0];
+    expect(await read()).toEqual({ openDays: ['sun', 'mon'], openMin: 480, closeMin: 1080 });
+    // Saving without the field keeps the hours; null removes them.
+    expect((await patch({ ...building, name: 'New Hall' })).statusCode).toBe(200);
+    expect(await read()).toMatchObject({ openMin: 480 });
+    const audit = peers.calls.filter((c) => c.path === '/internal/audit').map((c) => c.body as { action: string; detail: Record<string, unknown> }).filter((c) => c.action === 'building_updated').at(-1)!;
+    expect(audit.detail).toMatchObject({ before: { name: 'Test Hall' }, after: { name: 'New Hall' } });
+    expect((await patch({ ...building, hours: null })).statusCode).toBe(200);
+    expect(await read()).toEqual({ openDays: null, openMin: null, closeMin: null });
+    await expect(ctx.sql`update buildings set open_days = array['sun'], open_min = 600, close_min = 500 where id = ${buildingId}`).rejects.toMatchObject({ code: '23514' });
+  });
+
   it('restricts only laboratories, to a department, and the database agrees', async () => {
     const room = await post('/spaces', admin, { buildingId, name: 'Room R', kind: 'classroom', floor: 1, capacity: 30, restricted: true });
     expect(room.statusCode).toBe(400);

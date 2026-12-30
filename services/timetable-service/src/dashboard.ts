@@ -12,13 +12,14 @@ import { badRequest, type ServiceContext } from '@modaragna/service-kit';
 import { addDays, datesBetween } from './forecast.js';
 import { roomUse, type BookingRow, type History, type SessionRow, type Space } from './insights.js';
 import { campusToday } from './requests.js';
+import { cancelledDates } from './schedule.js';
 
 type Building = { id: string; code: string; name: string; nameAr: string | null; departmentId: string | null };
 type Staff = { id: string; fullName: string; fullNameAr: string | null; role: string; departmentId: string | null };
 type Area = { areaId: string; buildingId: string; capacity: number; count: number | null };
 type Attempts = { spaceId: string; userId: string; decision: 'allowed' | 'denied'; day: string; n: number };
 type Incident = { id: string; spaceId: string; userId: string; severity: 'low' | 'medium' | 'high'; status: string };
-type Ticket = { id: string; spaceId: string; equipmentId: string | null; priority: 'low' | 'medium' | 'high'; status: string; createdAt: string | Date };
+type Ticket = { id: string; spaceId: string; equipmentId: string | null; priority: 'low' | 'medium' | 'high' | 'emergency'; status: string; createdAt: string | Date; dueAt?: string | Date };
 type RequestRow = {
   id: string; requesterId: string; requesterRole: string; status: string; priority: number; roomKind: string; createdAt: Date;
   currentRoomId: string | null; requestedRoomId: string | null; assignedRoomId: string | null; preferredBuildingId: string | null;
@@ -103,15 +104,16 @@ export function dashboardRoutes(ctx: ServiceContext) {
 
     /* ---------- rooms right now (room filters only) ---------- */
     const now = campusNow();
+    const off = await cancelledDates(sql, now.today, now.today);
     const busyNow = new Set([
-      ...sessions.filter((s) => s.weekday === now.weekday && s.startMin <= now.minute && now.minute < s.endMin).map((s) => s.roomId),
+      ...sessions.filter((s) => s.weekday === now.weekday && !off.has(`${s.id}|${now.today}`) && s.startMin <= now.minute && now.minute < s.endMin).map((s) => s.roomId),
       ...bookings.filter((b) => ymd(b.onDate) === now.today && b.startMin <= now.minute && now.minute < b.endMin).map((b) => b.roomId),
     ]);
     const stateOf = (r: Space) => (r.status !== 'available' ? 'unavailable' : busyNow.has(r.id) ? 'occupied' : 'available');
     const count = (pred: (r: Space) => boolean) => rooms.filter(pred).length;
 
     /* ---------- utilisation over the period (room and instructor filters) ---------- */
-    const use = roomUse({ rooms, sessions: mySessions, bookings: myBookings, held: myHeld, from, to });
+    const use = roomUse({ rooms, sessions: mySessions, bookings: myBookings, held: myHeld, from, to, cancelled: await cancelledDates(sql, from, to) });
     const usable = use.filter((u) => u.status === 'available');
 
     /* ---------- requests created in the period ---------- */
@@ -242,14 +244,16 @@ export function dashboardRoutes(ctx: ServiceContext) {
             (!f.roomKind || sp.kind === f.roomKind) && (!f.labId || sp.id === f.labId);
         };
         const mine = tickets.filter((t) => placeOk(t.spaceId));
-        const open = mine.filter((t) => t.status !== 'resolved');
+        const fixed = (t: Ticket) => t.status === 'resolved' || t.status === 'closed';
+        const open = mine.filter((t) => !fixed(t));
         const reported = mine.filter((t) => { const d = campusToday(new Date(t.createdAt)); return d >= from && d <= to; });
         return {
           open: open.length,
           inProgress: open.filter((t) => t.status === 'in_progress').length,
-          byPriority: { high: open.filter((t) => t.priority === 'high').length, medium: open.filter((t) => t.priority === 'medium').length, low: open.filter((t) => t.priority === 'low').length },
+          overdue: open.filter((t) => t.dueAt && new Date(t.dueAt) < new Date()).length,
+          byPriority: { emergency: open.filter((t) => t.priority === 'emergency').length, high: open.filter((t) => t.priority === 'high').length, medium: open.filter((t) => t.priority === 'medium').length, low: open.filter((t) => t.priority === 'low').length },
           reported: reported.length,
-          resolved: reported.filter((t) => t.status === 'resolved').length,
+          resolved: reported.filter(fixed).length,
         };
       })(),
       buildings: perBuilding,

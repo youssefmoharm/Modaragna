@@ -15,7 +15,8 @@ const SHOW_MS = 9_000;
 /**
  * Checks for new alerts every 15 seconds while the tab is visible and pops each new one up
  * in the corner. It also keeps the unread badge in step. Only alerts that arrive after the
- * page opened pop up; older ones stay in Notifications. This is polling, so an alert shows within about 15 seconds.
+ * page opened pop up; older ones stay in Notifications. This is polling, so an alert shows within about 15 seconds,
+ * or at once in a browser with push notifications on.
  */
 export function LiveAlerts({ onUnread }: { onUnread: (n: number) => void }) {
   const { m, locale } = useI18n();
@@ -40,18 +41,23 @@ export function LiveAlerts({ onUnread }: { onUnread: (n: number) => void }) {
       const fresh = list.items.filter((it) => !known.current.has(it.id));
       fresh.forEach((it) => known.current.add(it.id));
       if (first || !fresh.length) return;
-      setToasts((t) => [...fresh.reverse(), ...t].slice(0, 3));
+      // Critical alarms are never marked quiet by the service.
+      const loud = fresh.filter((it) => !it.quiet);
+      if (loud.length) setToasts((t) => [...loud.reverse(), ...t].slice(0, 3));
     };
     // The first look waits a moment so it does not compete with the page's own loading.
     const firstLook = setTimeout(tick, 2000);
     const id = setInterval(tick, POLL_MS);
     const onVis = () => document.visibilityState === 'visible' && void tick();
     document.addEventListener('visibilitychange', onVis);
+    const onPush = (e: MessageEvent) => e.data?.type === 'alert' && void tick();
+    navigator.serviceWorker?.addEventListener('message', onPush);
     return () => {
       stopped = true;
       clearTimeout(firstLook);
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVis);
+      navigator.serviceWorker?.removeEventListener('message', onPush);
     };
   }, [onUnread]);
 
@@ -90,6 +96,7 @@ function Toast({ item, title, body, onClose }: { item: NotificationItem; title: 
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       data-paused={paused}
+      data-severity={item.severity ?? undefined}
     >
       <Bell size={18} aria-hidden className={s.icon} />
       <div className={s.text}>

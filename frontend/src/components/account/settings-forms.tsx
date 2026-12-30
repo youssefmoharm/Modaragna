@@ -2,10 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { NotificationType } from '@modaragna/contracts';
+import { ALARM_CATEGORY_LABELS, type AlarmCategory, type AlertSettings, type NotificationType } from '@modaragna/contracts';
 import { useI18n } from '@/i18n/client';
 import { api } from '@/lib/api-client';
-import { Button, Field, Input, Notice, ui } from '@/components/ui';
+import { Button, Field, Input, Notice, Select, ui } from '@/components/ui';
+import { flow } from '@/components/ui/flow';
 import { useSubmit } from '@/components/ui/use-submit';
 import { useTheme } from '@/components/theme/theme';
 import n from './account.module.css';
@@ -82,7 +83,7 @@ export function PasswordForm() {
   );
 }
 
-type Pref = { type: NotificationType; enabled: boolean; email: boolean };
+type Pref = { type: NotificationType; enabled: boolean; email: boolean; push: boolean };
 
 export function AlertsForm({ initial }: { initial: Pref[] }) {
   const { m } = useI18n();
@@ -107,6 +108,7 @@ export function AlertsForm({ initial }: { initial: Pref[] }) {
             <th scope="col"><span className="visually-hidden">{m.settings.alerts}</span></th>
             <th scope="col">{m.settings.inApp}</th>
             <th scope="col">{m.settings.byEmail}</th>
+            <th scope="col">{m.settings.byPush}</th>
           </tr>
         </thead>
         <tbody>
@@ -120,6 +122,9 @@ export function AlertsForm({ initial }: { initial: Pref[] }) {
                 </td>
                 <td>
                   <input type="checkbox" checked={p.email} disabled={!p.enabled} onChange={(e) => set(p.type, { email: e.target.checked })} aria-label={`${label}: ${m.settings.byEmail}`} />
+                </td>
+                <td>
+                  <input type="checkbox" checked={p.enabled && p.push} disabled={!p.enabled} onChange={(e) => set(p.type, { push: e.target.checked })} aria-label={`${label}: ${m.settings.byPush}`} />
                 </td>
               </tr>
             );
@@ -144,5 +149,60 @@ export function ThemeForm() {
         </button>
       ))}
     </div>
+  );
+}
+
+/** Quiet hours, the lowest severity to hear about, and kinds of alarm to leave out. Critical alarms ignore all of it. */
+export function QuietForm({ initial, categories }: { initial: AlertSettings; categories: AlarmCategory[] }) {
+  const { m, locale } = useI18n();
+  const t = m.alertPrefs;
+  const [x, setX] = useState(initial);
+  const { busy, flash, run } = useSubmit();
+  const quiet = x.quietFrom !== null;
+  return (
+    <form
+      method="post"
+      className={ui.formGrid}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(() => api('/notifications/alarms/settings', { method: 'PUT', body: x }), t.saved);
+      }}
+    >
+      {flash ? <Notice tone={flash.tone} live>{flash.text}</Notice> : null}
+      {categories.length ? (
+        <>
+          <Field label={t.minSeverity} htmlFor="q-min">
+            <Select id="q-min" value={x.minSeverity} onChange={(e) => setX({ ...x, minSeverity: e.target.value as AlertSettings['minSeverity'] })}>
+              {(['low', 'medium', 'high'] as const).map((k) => <option key={k} value={k}>{t[`min_${k}`]}</option>)}
+            </Select>
+          </Field>
+          <fieldset className={flow.choices}>
+            <legend>{t.mute}</legend>
+            <div>
+              {categories.map((c) => (
+                <label key={c}>
+                  <input type="checkbox" checked={x.mutedCategories.includes(c)} onChange={(e) => setX({ ...x, mutedCategories: e.target.checked ? [...x.mutedCategories, c] : x.mutedCategories.filter((y) => y !== c) })} />
+                  {ALARM_CATEGORY_LABELS[locale][c]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </>
+      ) : null}
+      <label className={ui.checkbox}>
+        <input type="checkbox" checked={quiet} onChange={(e) => setX({ ...x, quietFrom: e.target.checked ? '22:00' : null, quietTo: e.target.checked ? '07:00' : null })} />
+        {t.quietOn}
+      </label>
+      {quiet ? (
+        <div className={ui.formRow}>
+          <Field label={t.from} htmlFor="q-from"><Input id="q-from" type="time" required value={x.quietFrom ?? ''} onChange={(e) => setX({ ...x, quietFrom: e.target.value })} /></Field>
+          <Field label={t.to} htmlFor="q-to"><Input id="q-to" type="time" required value={x.quietTo ?? ''} onChange={(e) => setX({ ...x, quietTo: e.target.value })} /></Field>
+        </div>
+      ) : null}
+      <p className={ui.hint}>{t.quietHint}</p>
+      <div>
+        <Button type="submit" variant="primary" busy={busy}>{t.save}</Button>
+      </div>
+    </form>
   );
 }

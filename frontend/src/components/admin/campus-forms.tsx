@@ -11,6 +11,9 @@ import { Button, Field, Input, Notice, Select, ui } from '@/components/ui';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { useSubmit } from '@/components/ui/use-submit';
 import { pick } from '@/lib/pick';
+import { hhmm, WEEK } from '@/lib/clock';
+import type { Weekday } from '@/lib/types';
+import { flow } from '@/components/ui/flow';
 import type { Department } from '@/lib/departments';
 
 export type BuildingRow = {
@@ -25,6 +28,9 @@ export type BuildingRow = {
   planW: number;
   planH: number;
   departmentId: string | null;
+  openDays: Weekday[] | null;
+  openMin: number | null;
+  closeMin: number | null;
 };
 export type EquipmentType = { id: string; code: string; name: string; nameAr: string | null };
 export type SpaceRow = {
@@ -95,6 +101,7 @@ export function BuildingDialog({ building, departments }: { building?: BuildingR
               planW: num(fd, 'planW'),
               planH: num(fd, 'planH'),
               departmentId: String(fd.get('departmentId') || '') || null,
+              hours: fd.getAll('openDays').length ? { days: fd.getAll('openDays').map(String), opens: String(fd.get('opens')), closes: String(fd.get('closes')) } : null,
             };
             const r = await run(() =>
               b
@@ -130,6 +137,22 @@ export function BuildingDialog({ building, departments }: { building?: BuildingR
             <Field label={m.campusAdmin.longitude} htmlFor="b-lng">
               <Input id="b-lng" name="longitude" type="number" step="0.0001" min={-180} max={180} defaultValue={b?.longitude ?? 31.212} required dir="ltr" />
             </Field>
+          </div>
+          <fieldset className={flow.choices}>
+            <legend>{m.campusAdmin.hours}</legend>
+            <div>
+              {WEEK.map((d) => (
+                <label key={d}>
+                  <input type="checkbox" name="openDays" value={d} defaultChecked={b?.openDays?.includes(d)} />
+                  {m.days[d]}
+                </label>
+              ))}
+            </div>
+            <p className={ui.hint}>{m.campusAdmin.hoursHint}</p>
+          </fieldset>
+          <div className={ui.formRow}>
+            <Field label={m.campusAdmin.opens} htmlFor="b-opens"><Input id="b-opens" name="opens" type="time" step={300} defaultValue={hhmm(b?.openMin ?? 480)} required /></Field>
+            <Field label={m.campusAdmin.closes} htmlFor="b-closes"><Input id="b-closes" name="closes" type="time" step={300} defaultValue={hhmm(Math.min(b?.closeMin ?? 1200, 1439))} required /></Field>
           </div>
           <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className={ui.label}>{m.campusAdmin.plan}</legend>

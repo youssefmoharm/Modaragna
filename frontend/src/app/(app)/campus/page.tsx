@@ -5,6 +5,7 @@ import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
+import { hhmm, WEEK } from '@/lib/clock';
 import { pick } from '@/lib/pick';
 import { Empty, PageHeader, Panel, Tag, ui } from '@/components/ui';
 import { BuildingDialog, DeleteSpace, SpaceDialog, type BuildingRow, type EquipmentType, type SpaceRow } from '@/components/admin/campus-forms';
@@ -60,6 +61,7 @@ export default async function CampusAdminPage({ searchParams }: { searchParams: 
           {detail && selected ? (
             <Panel
               title={fill(m.campusAdmin.spacesOf, { building: pick(locale, detail.building.name, detail.building.nameAr) })}
+              description={detail.building.openDays ? fill(m.campusAdmin.openLine, { days: WEEK.filter((d) => detail.building.openDays!.includes(d)).map((d) => m.days[d]).join(locale === 'ar' ? '، ' : ', '), opens: hhmm(detail.building.openMin!), closes: hhmm(detail.building.closeMin!) }) : m.campusAdmin.openAlways}
               actions={
                 <>
                   <BuildingDialog building={detail.building} departments={departments} />

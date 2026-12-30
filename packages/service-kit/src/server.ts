@@ -17,6 +17,7 @@ declare module 'fastify' {
 }
 
 export type ServiceContext<C extends BaseConfig = BaseConfig> = {
+  name: ServiceName;
   app: FastifyInstance;
   sql: Sql;
   config: C;
@@ -163,6 +164,7 @@ export async function createService<C extends BaseConfig>(opts: ServiceOptions<C
   });
 
   return {
+    name: opts.name,
     app,
     sql,
     config,

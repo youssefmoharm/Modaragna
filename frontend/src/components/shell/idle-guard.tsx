@@ -15,12 +15,12 @@ const KEEPALIVE_MS = 5 * 60_000;
  * While they are active, the session is renewed every 5 minutes so the server-side
  * idle clock matches what they are actually doing.
  */
-export function IdleGuard({ onSignOut }: { onSignOut: () => void }) {
+export function IdleGuard({ onSignOut, onTimeout }: { onSignOut: () => void; onTimeout: () => void }) {
   const { m } = useI18n();
   const [left, setLeft] = useState<number | null>(null);
   const lastRefresh = useRef(Date.now());
-  const signOutRef = useRef(onSignOut);
-  signOutRef.current = onSignOut;
+  const signOutRef = useRef(onTimeout);
+  signOutRef.current = onTimeout;
 
   useEffect(() => {
     let last = 0;

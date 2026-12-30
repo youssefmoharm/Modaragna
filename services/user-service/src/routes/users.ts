@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createUserRequest, roleSchema, updateUserRequest } from '@modaragna/contracts';
-import { badRequest, conflict, notFound, type ServiceContext } from '@modaragna/service-kit';
+import { changedFields, badRequest, conflict, notFound, type ServiceContext } from '@modaragna/service-kit';
 import { recordAudit } from '../audit.js';
 import type { UserConfig } from '../config.js';
 import { hashPassword } from './auth.js';
@@ -98,7 +98,7 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
     const me = ctx.user(req);
     const id = ctx.parse(z.uuid(), req.params.id);
     const body = ctx.parse(updateUserRequest, req.body);
-    const [before] = await sql`select id, role, active, email from users where id = ${id}`;
+    const [before] = await sql`select id, role, active, email, full_name, full_name_ar, student_number, department_id from users where id = ${id}`;
     if (!before) throw notFound('user');
     if (id === me.userId && (body.active === false || (body.role && body.role !== before.role)))
       throw conflict('self_change', 'You cannot deactivate your own account or change your own role.');
@@ -122,6 +122,7 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
     }
     if (Object.keys(set).length === 0) return { user: before };
     const [u] = await sql`update users set ${sql(set)}, updated_at = now() where id = ${id} returning id, email, full_name, role, active`;
+    const [after] = await sql`select email, full_name, full_name_ar, student_number, department_id from users where id = ${id}`;
 
     if (body.role && body.role !== before.role) {
       // A role change takes effect at the next sign-in (US6): end the user's current sessions.
@@ -136,7 +137,7 @@ export function userRoutes(ctx: ServiceContext<UserConfig>) {
     } else if (body.active === true && !before.active) {
       await recordAudit(sql, { userId: me.userId, action: 'user_reactivated', result: 'success', detail: { targetId: id }, ip: req.ip });
     } else {
-      await recordAudit(sql, { userId: me.userId, action: 'user_updated', result: 'success', detail: { targetId: id, fields: Object.keys(set) }, ip: req.ip });
+      await recordAudit(sql, { userId: me.userId, action: 'user_updated', result: 'success', detail: { targetId: id, fields: Object.keys(set), ...changedFields(before, after!, ['email', 'fullName', 'fullNameAr', 'studentNumber', 'departmentId']) }, ip: req.ip });
     }
     return { user: u };
   });

@@ -22,7 +22,7 @@ test('a teaching assistant sees only the classes they assist and no admin screen
   await signIn(page, ACCOUNTS.ta);
   await expect(page).toHaveURL(/\/overview$/);
   await page.goto('/timetable');
-  await expect(page.getByText('CSE471').first()).toBeVisible();
+  await expect(page.locator('main').getByRole('button', { name: /CSE471/ }).first()).toBeVisible();
   await expect(page.getByText('CSE331')).toHaveCount(0);
   await page.goto('/users');
   await expect(page).not.toHaveURL(/\/users/);

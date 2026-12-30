@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { canViewReport, REPORT_ACCESS, REPORT_TYPES, type ReportType, type Role } from '@modaragna/contracts';
+import { canViewReport, LATE_AFTER_MINUTES, REPORT_ACCESS, REPORT_TYPES, type ReportType, type Role } from '@modaragna/contracts';
 import { badRequest, createService, forbidden, loadConfig, notFound, start } from '@modaragna/service-kit';
 import { toDoc } from './doc.js';
 import { toCsv, toPdf } from './render.js';
@@ -110,16 +110,57 @@ export async function buildApp() {
           .filter((t) => ['records', 'corrections', 'attempts'].includes(t.tableName))
           .map((t) => ({ feature: `Attendance (${t.tableName})`, stores: t.columns.join(', '), personal: 'Student ID', images: 'No — camera frames are discarded after matching' })),
         { feature: 'Lecture recordings', stores: 'course, instructor, title, date, audio, video or slides file', personal: 'Instructor voice', images: 'Video recordings uploaded by instructors' },
+        { feature: 'Maintenance', stores: 'title, description, room, reporter, technician, comments, photos of the fault', personal: 'Reporter and technician', images: 'Photos added by the reporter or technician' },
         { feature: 'Audit log', stores: 'user, email, action, result, time, IP address', personal: 'Yes', images: 'No' },
       ],
     };
   }
 
-  async function build(type: ReportType, from: string | null, to: string | null) {
+  /** Attendance per course and per week. The attendance service sends counts per class; no student is named. */
+  async function attendance(from: string, to: string) {
+    const [att, { items: courses }] = await Promise.all([
+      call<{ classes: { courseId: string; heldOn: string; present: number; late: number }[]; corrections: number }>('attendance', '/internal/attendance/report', { body: { from, to }, timeoutMs: 30000 }),
+      call<{ items: { id: string; code: string; title: string; titleAr: string | null; enrolled: number }[] }>('user', '/internal/courses'),
+    ]);
+    const enrolled = new Map(courses.map((c) => [c.id, c.enrolled]));
+    const sum = (list: typeof att.classes) => {
+      const present = list.reduce((a, c) => a + c.present, 0);
+      const late = list.reduce((a, c) => a + c.late, 0);
+      const places = list.reduce((a, c) => a + Math.max(enrolled.get(c.courseId) ?? 0, c.present + c.late), 0);
+      return { held: list.length, present, late, absent: places - present - late, percent: places ? Math.round(((present + late) / places) * 1000) / 10 : null };
+    };
+    // Campus weeks start on Saturday.
+    const weekOf = (d: string) => {
+      const x = new Date(`${d}T00:00:00Z`);
+      x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 1) % 7));
+      return x.toISOString().slice(0, 10);
+    };
+    const weeks = [...new Set(att.classes.map((c) => weekOf(c.heldOn)))].sort();
+    const n = Number(process.env.ATTENDANCE_LATE_MINUTES || LATE_AFTER_MINUTES);
+    return {
+      lateAfterMinutes: n, corrections: att.corrections, totals: sum(att.classes),
+      courses: courses.flatMap((c) => {
+        const mine = att.classes.filter((x) => x.courseId === c.id);
+        return mine.length ? [{ code: c.code, title: c.title, titleAr: c.titleAr, enrolled: c.enrolled, ...sum(mine) }] : [];
+      }),
+      weeks: weeks.map((week) => ({ week, ...sum(att.classes.filter((c) => weekOf(c.heldOn) === week)) })),
+    };
+  }
+
+  async function build(type: ReportType, from: string | null, to: string | null, role: Role) {
     if (type === 'privacy') return privacy();
     if (!from || !to) throw badRequest('period_required', 'Choose a period for this report.');
     if (type === 'utilization') return utilization(from, to);
     if (type === 'energy') return call('energy', '/internal/report', { body: { from, to }, timeoutMs: 60000 });
+    if (type === 'attendance') return attendance(from, to);
+    if (type === 'timetable' || type === 'rooms') {
+      const r = await call<Record<string, unknown>>('timetable', '/internal/timetable/report', { body: { from, to }, timeoutMs: 60000 });
+      if (type === 'rooms') return { rooms: r.rooms };
+      const { rooms: _rooms, ...rest } = r;
+      return rest;
+    }
+    if (type === 'maintenance') return call('campus', '/internal/maintenance/report', { body: { from, to }, timeoutMs: 30000 });
+    if (type === 'operations') return call('notification', '/internal/alarms/report', { body: { from, to, role }, timeoutMs: 30000 });
     return accuracy(from, to);
   }
 
@@ -143,8 +184,11 @@ export async function buildApp() {
       ctx.auditDenied(req, `report.${body.type}`);
       throw forbidden('This report is not available for your role.');
     }
-    if (body.type !== 'privacy') ctx.parse(period, { from: body.from, to: body.to });
-    const data = await build(body.type, body.from ?? null, body.to ?? null);
+    if (body.type !== 'privacy') {
+      const p = ctx.parse(period, { from: body.from, to: body.to });
+      if (Date.parse(p.to) - Date.parse(p.from) > 366 * 86_400_000) throw badRequest('range_too_long', 'Choose at most a year.');
+    }
+    const data = await build(body.type, body.from ?? null, body.to ?? null, me.role);
     const [row] = await sql`
       insert into reports (type, period_from, period_to, data, generated_by, generated_by_role)
       values (${body.type}, ${body.from ?? null}, ${body.to ?? null}, ${sql.json(data as never)}, ${me.userId}, ${me.role})
@@ -167,7 +211,7 @@ export async function buildApp() {
     const lang = ctx.parse(language, req.query.lang);
     const r = await load(ctx.parse(z.uuid(), req.params.id), me.role, req);
     // The same tables the PDF and CSV exports contain, so the screen matches the files.
-    return { report: r, doc: toDoc(r.type as ReportType, r.data as never, r.periodFrom as Date | null, r.periodTo as Date | null, lang) };
+    return { report: r, doc: toDoc(r.type as ReportType, r.data as never, r.periodFrom as Date | null, r.periodTo as Date | null, lang, me.role) };
   });
 
   /* FR 13.5 export, FR 11.2 audit of every export */
@@ -176,7 +220,7 @@ export async function buildApp() {
     const format = ctx.parse(z.enum(['pdf', 'csv']), req.query.format ?? 'pdf');
     const lang = ctx.parse(language, req.query.lang);
     const r = await load(ctx.parse(z.uuid(), req.params.id), me.role, req);
-    const doc = toDoc(r.type as ReportType, r.data as never, r.periodFrom as Date | null, r.periodTo as Date | null, lang);
+    const doc = toDoc(r.type as ReportType, r.data as never, r.periodFrom as Date | null, r.periodTo as Date | null, lang, me.role);
     await sql`insert into exports (report_id, format, exported_by) values (${r.id as string}, ${format}, ${me.userId})`;
     await call('user', '/internal/audit', {
       body: { userId: me.userId, action: 'report_exported', result: 'success', detail: { reportId: r.id, type: r.type, format, lang }, ip: req.ip },

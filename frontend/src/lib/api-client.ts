@@ -43,7 +43,8 @@ type Opts = Omit<RequestInit, 'body'> & { body?: unknown; raw?: boolean; backgro
  */
 export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
   const { body, raw, background, ...rest } = opts;
-  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  // Forms and files go as they are, with the type the browser gives them.
+  const isForm = body instanceof FormData || body instanceof Blob;
   const init: RequestInit = {
     ...rest,
     credentials: 'same-origin',
@@ -52,7 +53,7 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
       ...(body !== undefined && !isForm ? { 'content-type': 'application/json' } : {}),
       ...(rest.headers ?? {}),
     },
-    body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? (body as FormData | Blob) : JSON.stringify(body),
   };
   let res = await fetch(`/api${path}`, init);
   if (res.status === 401 && !path.startsWith('/users/auth/')) {
