@@ -57,21 +57,20 @@ describe.skipIf(!hasDb)('Reports', () => {
     expect(data.weeks.map((w: { week: string; percent: number }) => [w.week, w.percent])).toEqual([['2026-10-31', 80], ['2026-11-07', 40]]);
   });
 
-  it('lays out the operations reports in both languages, and exports them', async () => {
-    for (const type of ['rooms', 'attendance', 'timetable', 'maintenance', 'operations']) {
-      const r = await make({ type, ...period });
-      for (const lang of ['en', 'ar']) {
-        const { doc } = (await admin()('GET', `/${r.id}?lang=${lang}`)).body;
-        const text = [doc.title, ...doc.notes, ...doc.tables.flatMap((x: { title: string; columns: { label: string }[] }) => [x.title, ...x.columns.map((c) => c.label)])];
-        for (const s of text) {
-          expect(s, `${type} ${lang}`).toBeTruthy();
-          if (lang === 'ar') expect(s, `${type}: ${s}`).toMatch(/[\u0600-\u06FF]/);
-        }
-        expect(JSON.stringify(doc)).not.toContain('undefined');
-        expect(String((await admin()('GET', `/${r.id}/export?lang=${lang}`)).body).startsWith('%PDF-')).toBe(true);
+  // One test for each report: every one writes two PDFs, which takes seconds on a busy build machine.
+  it.each(['rooms', 'attendance', 'timetable', 'maintenance', 'operations'])('lays out the %s report in both languages, and exports it', async (type) => {
+    const r = await make({ type, ...period });
+    for (const lang of ['en', 'ar']) {
+      const { doc } = (await admin()('GET', `/${r.id}?lang=${lang}`)).body;
+      const text = [doc.title, ...doc.notes, ...doc.tables.flatMap((x: { title: string; columns: { label: string }[] }) => [x.title, ...x.columns.map((c) => c.label)])];
+      for (const s of text) {
+        expect(s, `${type} ${lang}`).toBeTruthy();
+        if (lang === 'ar') expect(s, `${type}: ${s}`).toMatch(/[\u0600-\u06FF]/);
       }
-      await t.ctx.sql`delete from reports where id = ${r.id as string}`;
+      expect(JSON.stringify(doc)).not.toContain('undefined');
+      expect(String((await admin()('GET', `/${r.id}/export?lang=${lang}`)).body).startsWith('%PDF-')).toBe(true);
     }
+    await t.ctx.sql`delete from reports where id = ${r.id as string}`;
   });
 
   it('shows a facility manager only the alarms of their own fields, even in a report the administrator made', async () => {
