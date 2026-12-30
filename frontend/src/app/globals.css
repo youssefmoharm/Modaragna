@@ -134,13 +134,13 @@
   --map-path: #fffaf0;
   --map-tree: #4c7a56;
   --map-tree-2: #6b9a68;
-  --map-wall: #c9785a;
-  --map-wall-2: #ad5f44;
-  --map-roof: #e7ab90;
-  --map-roof-2: #f1c4ae;
-  --map-window: #7d3f2b;
   --map-shadow: rgb(90 70 40 / 0.18);
   --map-water: #a9cfe0;
+  --map-site: #e6e4d8;
+  --map-drive: #fbfbf8;
+  --map-paving-2: #ead9bd;
+  --map-halo: rgb(255 255 255 / 0.75);
+  --map-dim: 0%;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -188,13 +188,13 @@
   --map-path: #2a3643;
   --map-tree: #2f5c40;
   --map-tree-2: #3f7350;
-  --map-wall: #9c5a43;
-  --map-wall-2: #7c4532;
-  --map-roof: #b97a62;
-  --map-roof-2: #c98d76;
-  --map-window: #f0c987;
   --map-shadow: rgb(0 0 0 / 0.35);
   --map-water: #27506a;
+  --map-site: #202d3a;
+  --map-drive: #3a4856;
+  --map-paving-2: #3a4450;
+  --map-halo: rgb(255 255 255 / 0.3);
+  --map-dim: 16%;
   --course-1: #86b6f5;
   --course-2: #a5bad3;
   --course-3: #b9a0f5;
@@ -266,13 +266,13 @@
     --map-path: #2a3643;
     --map-tree: #2f5c40;
     --map-tree-2: #3f7350;
-    --map-wall: #9c5a43;
-    --map-wall-2: #7c4532;
-    --map-roof: #b97a62;
-    --map-roof-2: #c98d76;
-    --map-window: #f0c987;
     --map-shadow: rgb(0 0 0 / 0.35);
-  --map-water: #27506a;
+    --map-water: #27506a;
+    --map-site: #202d3a;
+    --map-drive: #3a4856;
+    --map-paving-2: #3a4450;
+    --map-halo: rgb(255 255 255 / 0.3);
+    --map-dim: 16%;
     --course-1: #86b6f5;
     --course-2: #a5bad3;
     --course-3: #b9a0f5;

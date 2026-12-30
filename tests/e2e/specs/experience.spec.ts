@@ -57,9 +57,9 @@ test('choosing a building in the campus model shows its areas', async ({ page })
   await useSession(page, ACCOUNTS.administrator);
   await page.goto('/twin');
   const model = page.getByRole('group', { name: 'Campus plan' });
-  await model.getByRole('button', { name: /^Student Center/ }).press('Enter');
-  await expect(model.getByRole('button', { name: /^Student Center/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('heading', { name: 'Student Center' })).toBeVisible();
+  await model.getByRole('button', { name: /^Students Facilities/ }).press('Enter');
+  await expect(model.getByRole('button', { name: /^Students Facilities/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Students Facilities' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Campus plan' }).getByText('Cafeteria', { exact: true })).toBeVisible();
   await page.getByRole('group', { name: 'Buildings' }).getByRole('button', { name: 'LIB' }).click();
   await expect(page.getByRole('heading', { name: 'Central Library' })).toBeVisible();

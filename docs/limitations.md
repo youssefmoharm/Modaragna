@@ -29,8 +29,12 @@ inventing data for it.
 - **Maintenance priority** weighs the kind of place (laboratory, classroom, shared area). Buildings have no
   importance of their own in the data.
 - **Late arrivals** exist from this version on. Records made before it say present or absent.
-- **The campus map is a drawing** made from the building plan in the system, not a satellite map. It has no
-  walking or accessible routes, because the system stores none.
+- **The campus map is a drawing** traced from the campus site plan, not a satellite map. The plan gives the names,
+  outlines and positions of 20 places. It gives no heights, floors or rooms, so every building is drawn equally tall and
+  only the five linked to building records (`ENG`, `SCI`, `ADM`, and `LIB` with `STU`) list rooms, which are sample data.
+  A building record is placed by its code (`frontend/src/components/map/site.ts`), so adding one with the code `PHA`
+  attaches its rooms to the Faculty of Pharmacy. A record whose code is not on the plan appears in the directory only. The map has no walking
+  or accessible routes, because the plan gives none.
 - **Administrators see attendance as totals per course and week, not per student.** A student's attendance belongs to
   the student and their instructor.
 

@@ -43,7 +43,7 @@ administrator), each with its own home screen and menu, in English or Arabic wit
 - **Lab access.** Rules by role, department and hours, temporary grants and incidents for IT. Card readers at the doors can ask whether to open; the demo simulates them.
 - **Operations.** A filterable dashboard, 7-day room forecasts, unusual-pattern checks with their rules shown,
   and an assistant that answers a fixed set of questions from the records.
-- **A dashboard for each role and a campus map.** Six different home screens, and a drawn map to find buildings,
+- **A dashboard for each role and a campus map.** Six different home screens, and the real campus, traced from its site plan, to find buildings,
   rooms and your own classes.
 - **Timetable, reports and administration.** Day, week and month views, room and instructor clash checks, "what if" simulations,
   CSV and PDF reports, user and role management, and an append-only audit log.

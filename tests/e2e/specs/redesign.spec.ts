@@ -46,8 +46,8 @@ test('the campus map finds a room, opens its building, and is linked from a clas
     await map.getByRole('searchbox').fill('Networks Lab');
     await expect(map.getByRole('status')).toHaveText('Buildings found: 1', { timeout: 1000 });
   }).toPass();
-  await map.getByRole('complementary').getByRole('button', { name: /Engineering Building/ }).click();
-  await expect(map.getByRole('heading', { name: 'Engineering Building' })).toBeVisible();
+  await map.getByRole('complementary').getByRole('button', { name: /Faculty of Engineering 1/ }).click();
+  await expect(map.getByRole('heading', { name: 'Faculty of Engineering 1' })).toBeVisible();
   await expect(map.getByText('Networks Lab E301')).toBeVisible();
   await expect(page).toHaveURL(/building=/);
 
@@ -55,6 +55,18 @@ test('the campus map finds a room, opens its building, and is linked from a clas
   await page.getByRole('link', { name: 'Show on map' }).first().click();
   await expect(map.getByRole('heading', { level: 2 })).toBeVisible();
   await expect(map.getByRole('heading', { name: 'Your classes here' })).toBeVisible();
+});
+
+test('the campus map shows every building on the site plan, and says when one has no rooms yet', async ({ page }) => {
+  await useSession(page, ACCOUNTS.student);
+  await page.goto('/map');
+  const map = page.getByRole('region', { name: 'Map of the campus' });
+  await expect(map.getByRole('complementary').getByRole('listitem')).toHaveCount(20);
+  await expect(async () => {
+    await map.getByRole('complementary').getByRole('button', { name: /Faculty of Pharmacy/ }).click({ timeout: 1000 });
+    await expect(map.getByRole('heading', { name: 'Faculty of Pharmacy' })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(map.getByText('No rooms have been added for it yet.')).toBeVisible();
 });
 
 test('attendance records can be narrowed to one course', async ({ page }) => {

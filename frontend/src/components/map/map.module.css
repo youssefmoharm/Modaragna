@@ -86,148 +86,118 @@
   width: 100%;
   height: 100%;
 }
-.ground {
-  fill: var(--map-ground);
+.leaders {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
-.lawn {
-  fill: var(--map-lawn);
-}
-.road {
-  fill: none;
-  stroke: var(--map-road);
-  stroke-width: 22;
-}
-.roadLine {
-  fill: none;
-  stroke: var(--map-road-line);
-  stroke-width: 1.75;
-  stroke-dasharray: 11 9;
-}
-.walk {
-  stroke: var(--map-path);
-  stroke-width: 17;
-}
-.walkLine {
-  stroke: var(--map-tree-2);
-  stroke-width: 1.5;
-  stroke-dasharray: 2 7;
-  stroke-linecap: round;
-}
-.shadow {
-  fill: var(--map-shadow);
-}
-.tree {
-  fill: var(--map-tree);
-}
-.tree2 {
-  fill: var(--map-tree-2);
-}
-.treeTop {
-  fill: #ffffff;
-  opacity: 0.13;
-}
-.block {
-  cursor: pointer;
+.leaders g {
+  color: var(--ink);
+  opacity: 0.62;
   transition: opacity 200ms;
 }
-.block[data-dim='true'] {
-  opacity: 0.32;
-}
-.halo {
-  fill: transparent;
-  transition: fill 160ms;
-}
-.block:hover .halo {
-  fill: rgb(255 255 255 / 0.35);
-}
-.block[data-selected='true'] .halo {
-  fill: var(--steel);
-  opacity: 0.28;
-}
-.wall {
-  fill: var(--map-wall-2);
-}
-.roof {
-  fill: var(--map-roof);
-}
-.roofIn {
-  fill: var(--map-roof-2);
-}
-.unit {
-  fill: var(--map-wall);
-  opacity: 0.55;
-}
-.window {
-  fill: var(--map-window);
-}
-.door {
-  fill: var(--map-path);
-}
-.edge {
+.leaders polyline {
   fill: none;
-  stroke: var(--map-wall-2);
-  stroke-width: 1;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 4.5;
 }
-.block[data-selected='true'] .edge {
-  stroke: var(--steel);
-  stroke-width: 3.5;
+.leaders circle {
+  fill: var(--paper);
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.leaders g[data-on='true'] {
+  color: var(--accent);
+  opacity: 1;
+}
+.leaders g[data-on='true'] polyline {
+  stroke-width: 2.4;
+}
+.leaders g[data-dim='true'] {
+  opacity: 0.12;
 }
 
 .pin {
   position: absolute;
-  translate: -50% -50%;
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  max-width: 12rem;
-  min-height: 32px;
-  padding: 0.25rem 0.625rem;
+  gap: 0.4375rem;
+  min-height: 26px;
+  padding: 0.1875rem 0.5625rem 0.1875rem 0.25rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 7px;
   background: var(--paper);
   color: var(--ink);
-  font-size: var(--step--1);
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
-  box-shadow: 0 3px 10px rgb(40 30 10 / 0.22);
+  box-shadow: var(--shadow-1);
   cursor: pointer;
   transition: background-color 140ms, color 140ms, opacity 200ms;
 }
-.pin svg {
-  flex: none;
-  color: var(--steel);
+.pin b {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--steel-soft);
+  color: var(--ink-2);
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 .pin small {
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 500;
   color: var(--text-3);
-  font-variant-numeric: tabular-nums;
+}
+.pin[data-mode='beside'] {
+  translate: 0 -50%;
+}
+.pin[data-mode='tag'],
+.pin[data-mode='dot'] {
+  translate: -50% -50%;
+}
+.pin[data-mode='dot'] {
+  min-height: 0;
+  padding: 0;
+  border-radius: 7px;
+}
+/* The number stays small, so neighbours do not touch, but the area that takes the tap is larger. */
+.pin[data-mode='dot']::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.pin[data-mode='dot'] b {
+  background: none;
 }
 .pin:hover {
+  z-index: 2;
   border-color: var(--steel);
 }
 .pin[aria-pressed='true'] {
-  z-index: 2;
+  z-index: 3;
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
 }
-.pin[aria-pressed='true'] :is(svg, small) {
+.pin[aria-pressed='true'] :is(b, small) {
+  background: none;
   color: inherit;
 }
 .pin[data-dim='true'] {
-  opacity: 0.6;
-}
-.pin:focus-visible {
-  border-radius: 999px;
+  opacity: 0.45;
 }
 .zoom {
   position: absolute;
   inset-block-end: 0.875rem;
   right: 0.875rem;
   z-index: 3;
-  display: grid;
+  display: flex;
   gap: 0.25rem;
 }
 .zoom button {
@@ -280,6 +250,28 @@
   color: var(--ink-2);
   font-size: 0.75rem;
   font-weight: 600;
+}
+.number {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--b) 24%, var(--paper));
+  box-shadow: inset 0 -4px 0 var(--b);
+  padding-block-end: 4px;
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.record {
+  display: grid;
+  gap: 1rem;
+}
+.recordName {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--line);
+  font-size: var(--step-0);
 }
 .results {
   display: grid;
@@ -347,7 +339,7 @@
   display: grid;
   gap: 0.375rem;
 }
-.block2 h3 {
+.block2 :is(h3, h4) {
   font-family: var(--font);
   font-size: var(--step--1);
   font-weight: 600;
@@ -459,19 +451,6 @@
   }
   .frame {
     position: relative;
-    height: 330px;
-  }
-  .pin {
-    min-height: 28px;
-    max-width: 7.5rem;
-    padding: 0.1875rem 0.5rem;
-    font-size: 0.6875rem;
-    white-space: normal;
-    border-radius: 10px;
-    text-align: start;
-  }
-  .pin svg,
-  .pin small {
-    display: none;
+    height: min(440px, 112vw);
   }
 }

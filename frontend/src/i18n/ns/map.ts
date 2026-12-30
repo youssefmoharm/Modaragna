@@ -1,7 +1,7 @@
 const en = {
   campusMap: {
     title: 'Campus map',
-    lead: 'Find a building, see its floors and rooms, and check where your classes are.',
+    lead: 'Every building on the campus, where it stands on the site plan. Pick one to see its rooms.',
     region: 'Map of the campus',
     search: 'Search buildings and rooms',
     searchPlaceholder: 'Building, room or lab',
@@ -35,9 +35,12 @@ const en = {
     manage: 'Manage building',
     openTwin: 'Open live view',
     pick: 'Select a building on the map or in the list to see its floors and rooms.',
-    none: 'No buildings have been added yet.',
     noRooms: 'No rooms are listed in this building.',
-    note: 'The map is drawn from the building plan in this system. Distances are approximate.',
+    note: 'Buildings, roads and gardens are drawn from the campus site plan. Heights are illustrative.',
+    noRecord: 'This building is on the campus plan. No rooms have been added for it yet.',
+    addRecord: 'To list its rooms here, add the building in Buildings and rooms with the code {code}.',
+    openCampus: 'Open Buildings and rooms',
+    offPlan: 'This building is not on the campus site plan, so it has no place on the map.',
     back: 'All buildings',
   },
 };
@@ -45,7 +48,7 @@ const en = {
 const ar: typeof en = {
   campusMap: {
     title: 'خريطة الحرم',
-    lead: 'ابحث عن مبنى، واعرف طوابقه وقاعاته، وأماكن محاضراتك.',
+    lead: 'كل مباني الحرم في مواقعها على المخطط العام. اختر مبنى لترى قاعاته.',
     region: 'خريطة الحرم الجامعي',
     search: 'ابحث في المباني والقاعات',
     searchPlaceholder: 'مبنى أو قاعة أو معمل',
@@ -79,9 +82,12 @@ const ar: typeof en = {
     manage: 'إدارة المبنى',
     openTwin: 'فتح العرض المباشر',
     pick: 'اختر مبنى من الخريطة أو القائمة لعرض طوابقه وقاعاته.',
-    none: 'لم تُضف أي مبانٍ بعد.',
     noRooms: 'لا توجد قاعات مسجلة في هذا المبنى.',
-    note: 'رُسمت الخريطة من مخطط المباني في هذا النظام، والمسافات تقريبية.',
+    note: 'المباني والطرق والحدائق مرسومة من المخطط العام للحرم، والارتفاعات توضيحية.',
+    noRecord: 'هذا المبنى موجود في مخطط الحرم، ولم تُضف قاعاته بعد.',
+    addRecord: 'لعرض قاعاته هنا، أضف المبنى من صفحة المباني والقاعات بالرمز {code}.',
+    openCampus: 'فتح المباني والقاعات',
+    offPlan: 'هذا المبنى غير موجود في المخطط العام للحرم، لذلك لا يظهر على الخريطة.',
     back: 'كل المباني',
   },
 };

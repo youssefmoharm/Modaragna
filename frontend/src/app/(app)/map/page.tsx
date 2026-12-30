@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
-import { Building2 } from 'lucide-react';
 import { can } from '@modaragna/contracts';
 import { getI18n } from '@/i18n/server';
 import { getMe } from '@/lib/session';
 import { serverFetch, tryServerFetch } from '@/lib/api-server';
 import type { TimetableSession, TwinBuilding } from '@/lib/types';
-import { Empty, PageHeader, Panel } from '@/components/ui';
+import { PageHeader } from '@/components/ui';
 import { CampusMap, type MapBuilding, type MapOccupancy, type MapSpace } from '@/components/map/campus-map';
 
 export const metadata: Metadata = { title: 'Campus map' };
@@ -26,20 +25,14 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHeader title={m.campusMap.title} lead={m.campusMap.lead} />
-      {buildings.items.length === 0 ? (
-        <Panel>
-          <Empty icon={<Building2 size={22} aria-hidden />} title={m.campusMap.none} />
-        </Panel>
-      ) : (
-        <CampusMap
-          buildings={buildings.items}
-          spaces={spaces.items}
-          sessions={sessions?.items ?? []}
-          occupancy={occupancy}
-          initial={buildings.items.find((b) => b.id === sp.building || b.code === sp.building)?.id ?? null}
-          manage={me.role === 'administrator'}
-        />
-      )}
+      <CampusMap
+        buildings={buildings.items}
+        spaces={spaces.items}
+        sessions={sessions?.items ?? []}
+        occupancy={occupancy}
+        initial={sp.building ?? null}
+        manage={me.role === 'administrator'}
+      />
     </>
   );
 }

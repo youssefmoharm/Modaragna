@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Armchair, Building2, ChevronRight, Coffee, FlaskConical, Library, Maximize, Minus, Plus, Presentation, Sofa, Users } from 'lucide-react';
+import { ArrowLeft, Armchair, ChevronRight, Coffee, FlaskConical, Library, Maximize, Minus, Plus, Presentation, Sofa, Users } from 'lucide-react';
 import { useI18n } from '@/i18n/client';
 import { courseColor } from '@/lib/course-color';
 import { fill } from '@/lib/format';
@@ -10,10 +10,11 @@ import { pick } from '@/lib/pick';
 import type { AreaStatus, TimetableSession } from '@/lib/types';
 import { Button, ButtonLink, cx, Progress, SearchField, Tag, ui } from '@/components/ui';
 import { StatusTag } from '@/components/twin/status';
-import { sceneOf } from './scene';
+import { SiteBuilding, SiteGround } from './site-drawing';
+import { placeOf, PLACES, VIEW, type Place, type Point } from './site';
 import s from './map.module.css';
 
-export type MapBuilding = { id: string; code: string; name: string; nameAr: string | null; planX: number; planY: number; planW: number; planH: number };
+export type MapBuilding = { id: string; code: string; name: string; nameAr: string | null };
 export type MapSpace = {
   id: string; buildingId: string; name: string; nameAr: string | null; kind: 'shared_area' | 'classroom' | 'laboratory'; areaType: string | null;
   floor: number; capacity: number; status: string; unavailableReason: string | null; restricted: boolean; equipment: { id: string; name: string; nameAr: string | null }[];
@@ -25,10 +26,27 @@ type Kind = (typeof KINDS)[number];
 const KIND_ICON = { classroom: Presentation, laboratory: FlaskConical, library: Library, cafeteria: Coffee, lounge: Sofa, waiting_area: Users, other: Armchair } as const;
 const kindOf = (x: MapSpace): Kind | 'other' => (x.kind !== 'shared_area' ? x.kind : (KINDS as readonly string[]).includes(x.areaType ?? '') ? (x.areaType as Kind) : 'other');
 const norm = (v: string) => v.toLocaleLowerCase().normalize('NFKD').replace(/[\u064b-\u065f\u0670]/g, '');
-const STOREY = 13;
-const MAX_ZOOM = 4;
+const MAX_ZOOM = 5;
+/** Room kept on each side of the campus for the names, in pixels. */
+const SIDE = 190;
+const GUTTER = 90;
 
-/** An illustrated map of the campus. Buildings, floors, rooms and availability all come from the building records. */
+/** What the map and the directory list: a building on the site plan, or a building record the plan does not show. */
+type Entry = { id: string; no: number | null; name: string; nameAr: string; short: string; shortAr: string; place: Place | null; records: MapBuilding[] };
+
+/** Spreads labels down one side so that none overlap, each as near its building as the others allow. */
+function spread(tops: number[], gap: number, max: number) {
+  const out = [...tops];
+  for (let i = 1; i < out.length; i++) out[i] = Math.max(out[i]!, out[i - 1]! + gap);
+  if (out.length) out[out.length - 1] = Math.min(out[out.length - 1]!, max);
+  for (let i = out.length - 2; i >= 0; i--) out[i] = Math.min(out[i]!, out[i + 1]! - gap);
+  return out;
+}
+
+/**
+ * The campus as its site plan draws it. The plan gives the buildings, their names and where they stand;
+ * floors, rooms, availability and live counts come only from the building records linked to each place.
+ */
 export function CampusMap({
   buildings,
   spaces,
@@ -47,28 +65,32 @@ export function CampusMap({
 }) {
   const { m, f, locale } = useI18n();
   const t = m.campusMap;
-  const [sel, setSel] = useState<string | null>(initial);
+  const entries = useMemo<Entry[]>(
+    () => [
+      ...PLACES.map((p, i) => ({ id: p.key, no: i + 1, name: p.name, nameAr: p.nameAr, short: p.short, shortAr: p.shortAr, place: p, records: buildings.filter((b) => p.codes.includes(b.code)) })),
+      ...buildings.filter((b) => !placeOf(b.code)).map((b) => ({ id: b.id, no: null, name: b.name, nameAr: b.nameAr ?? b.name, short: b.name, shortAr: b.nameAr ?? b.name, place: null, records: [b] })),
+    ],
+    [buildings],
+  );
+  const [sel, setSel] = useState<string | null>(() => entries.find((e) => e.id === initial || e.records.some((b) => b.id === initial || b.code === initial))?.id ?? null);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<Kind | null>(null);
-  const scene = useMemo(() => sceneOf(buildings), [buildings]);
 
-  const byBuilding = useMemo(() => new Map(buildings.map((b) => [b.id, spaces.filter((x) => x.buildingId === b.id).sort((a, c) => a.floor - c.floor || a.name.localeCompare(c.name))])), [buildings, spaces]);
+  const roomsOf = useMemo(() => {
+    const by = new Map(entries.map((e) => [e.id, spaces.filter((x) => e.records.some((b) => b.id === x.buildingId))]));
+    return (e: Entry) => by.get(e.id) ?? [];
+  }, [entries, spaces]);
   const kinds = KINDS.filter((k) => spaces.some((x) => kindOf(x) === k));
   const q = norm(query.trim());
   const roomHit = (x: MapSpace) => norm(`${x.name} ${x.nameAr ?? ''}`).includes(q);
-  const buildingHit = (b: MapBuilding) => norm(`${b.code} ${b.name} ${b.nameAr ?? ''}`).includes(q);
-  const matched = new Set(
-    buildings.filter((b) => {
-      const rooms = byBuilding.get(b.id) ?? [];
-      return (!kind || rooms.some((x) => kindOf(x) === kind)) && (!q || buildingHit(b) || rooms.some(roomHit));
-    }).map((b) => b.id),
-  );
+  const nameHit = (e: Entry) => norm([e.name, e.nameAr, e.short, e.shortAr, ...e.records.flatMap((b) => [b.code, b.name, b.nameAr ?? ''])].join(' ')).includes(q);
+  const matched = new Set(entries.filter((e) => (!kind || roomsOf(e).some((x) => kindOf(x) === kind)) && (!q || nameHit(e) || roomsOf(e).some(roomHit))).map((e) => e.id));
   const filtering = !!kind || !!q;
 
   /* View: a centre and a zoom over the drawing, turned into a viewBox with the frame's own shape. */
   const frame = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 860, h: 560 });
-  const home = { x: scene.box.x + scene.box.w / 2, y: scene.box.y + scene.box.h / 2, z: 1 };
+  const home = { x: VIEW.x + VIEW.w / 2, y: VIEW.y + VIEW.h / 2, z: 1 };
   const [view, setView] = useState(home);
   useEffect(() => {
     const el = frame.current;
@@ -79,32 +101,46 @@ export function CampusMap({
   }, []);
   // At zoom 1 the whole campus fits the frame, below the search and filters where those float over it.
   const inset = size.w > 640 ? 84 : 0;
-  const scale = Math.min(size.w / scene.box.w, (size.h - inset) / scene.box.h) * view.z;
+  const scale = Math.min((size.w - (size.w >= 720 ? 2 * GUTTER : 0)) / VIEW.w, (size.h - inset) / VIEW.h) * view.z;
   const vw = size.w / scale;
   const vh = size.h / scale;
   const vx = view.x - vw / 2;
   const vy = view.y - (size.h + inset) / 2 / scale;
   const clamp = (v: { x: number; y: number; z: number }) => ({
     z: v.z,
-    x: Math.min(scene.box.x + scene.box.w, Math.max(scene.box.x, v.x)),
-    y: Math.min(scene.box.y + scene.box.h, Math.max(scene.box.y, v.y)),
+    x: Math.min(VIEW.x + VIEW.w, Math.max(VIEW.x, v.x)),
+    y: Math.min(VIEW.y + VIEW.h, Math.max(VIEW.y, v.y)),
   });
   const zoom = (by: number) => setView((v) => (v.z * by <= 1 ? home : clamp({ ...v, z: Math.min(MAX_ZOOM, v.z * by) })));
   const drag = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
 
   const select = (id: string | null) => {
     setSel(id);
-    const b = buildings.find((x) => x.id === id);
-    if (b) setView((v) => (v.z > 1 ? { ...v, x: b.planX + b.planW / 2, y: b.planY + b.planH / 2 } : v));
+    const at = entries.find((x) => x.id === id)?.place?.at;
+    if (at) setView((v) => (v.z > 1 ? { ...v, x: at[0], y: at[1] } : v));
     const url = new URL(window.location.href);
     if (id) url.searchParams.set('building', id);
     else url.searchParams.delete('building');
     window.history.replaceState(null, '', url);
   };
 
-  const floorsOf = (id: string) => Math.max(1, ...(byBuilding.get(id) ?? []).map((x) => x.floor + 1));
-  const order = [...buildings].sort((a, b) => a.planY + a.planH - (b.planY + b.planH));
-  const b = buildings.find((x) => x.id === sel);
+  const chosen = entries.find((x) => x.id === sel);
+  const placed = entries.filter((e): e is Entry & { place: Place } => !!e.place);
+  const px = ([x, y]: Point) => ({ x: (x - vx) * scale, y: (y - vy) * scale });
+  /** At full view on a wide frame every building is named beside the campus, joined by a line as on the site plan. */
+  const beside = view.z <= 1 && size.w >= 720;
+  const labels = placed.map((e) => ({ e, p: px(e.place.at), left: e.place.at[0] < 407 && e.place.key !== 'theater' })).sort((a, b) => a.p.y - b.p.y);
+  const callouts = [true, false].flatMap((left) => {
+    const side = labels.filter((l) => l.left === left);
+    // The zoom buttons stand below the names on the right.
+    const tops = spread(side.map((l) => l.p.y), 30, size.h - (left ? 22 : 76));
+    return side.map((l, i) => ({ ...l, top: tops[i]! }));
+  });
+  const percentOf = (e: Entry) => {
+    const live = e.records.map((b) => occupancy?.[b.id]).filter((o) => o && o.count !== null);
+    const capacity = live.reduce((n, o) => n + o!.capacity, 0);
+    return capacity ? live.reduce((n, o) => n + o!.count!, 0) / capacity : null;
+  };
 
   return (
     <div className={s.wrap}>
@@ -147,45 +183,45 @@ export function CampusMap({
             onPointerCancel={() => (drag.current = null)}
           >
             <svg viewBox={`${vx} ${vy} ${vw} ${vh}`} aria-hidden className={s.svg}>
-              <rect x={scene.box.x - 3000} y={scene.box.y - 3000} width={scene.box.w + 6000} height={scene.box.h + 6000} className={s.ground} />
-              <rect {...ringProps(scene.ring)} className={s.lawn} />
-              <rect {...ringProps(scene.ring)} className={s.road} />
-              <rect {...ringProps(scene.ring)} className={s.roadLine} />
-              {scene.walks.map((w, i) => (
-                <line key={i} {...w} className={s.walk} />
-              ))}
-              {scene.walks.map((w, i) => (
-                <line key={i} {...w} className={s.walkLine} />
-              ))}
-              {scene.trees.map((tr, i) => (
-                <g key={i}>
-                  <ellipse cx={tr.x + 3} cy={tr.y + tr.r * 0.8} rx={tr.r} ry={tr.r * 0.55} className={s.shadow} />
-                  <circle cx={tr.x} cy={tr.y} r={tr.r} className={tr.dark ? s.tree : s.tree2} />
-                  <circle cx={tr.x - tr.r * 0.25} cy={tr.y - tr.r * 0.3} r={tr.r * 0.5} className={s.treeTop} />
-                </g>
-              ))}
-              {order.map((x) => (
-                <Block key={x.id} b={x} floors={floorsOf(x.id)} selected={x.id === sel} dim={filtering && !matched.has(x.id)} onSelect={() => select(x.id)} />
+              <SiteGround />
+              {placed.map((e) => (
+                <SiteBuilding key={e.id} place={e.place} selected={e.id === sel} dim={filtering && !matched.has(e.id)} onSelect={() => select(e.id)} />
               ))}
             </svg>
-            {order.map((x) => {
-              const left = ((x.planX + x.planW / 2 - vx) / vw) * 100;
-              const top = ((x.planY - floorsOf(x.id) * STOREY + x.planH * 0.4 - vy) / vh) * 100;
-              const o = occupancy?.[x.id];
-              const hidden = left < 0 || left > 100 || top < 0 || top > 100;
+            {beside ? (
+              <svg className={s.leaders} aria-hidden width={size.w} height={size.h}>
+                {callouts.map(({ e, p, left, top }) => {
+                  const edge = left ? SIDE : size.w - SIDE;
+                  const bend = left ? edge + 14 : edge - 14;
+                  return (
+                    <g key={e.id} data-on={e.id === sel} data-dim={filtering && !matched.has(e.id)}>
+                      <polyline points={`${edge},${top} ${bend},${top} ${p.x},${p.y}`} />
+                      <circle cx={p.x} cy={p.y} r={3.5} />
+                    </g>
+                  );
+                })}
+              </svg>
+            ) : null}
+            {(beside ? callouts : labels.map((l) => ({ ...l, top: l.p.y }))).map(({ e, p, left, top }) => {
+              const share = percentOf(e);
+              const mode = beside ? 'beside' : view.z >= 2.2 ? 'tag' : 'dot';
+              const off = !beside && (p.x < 0 || p.x > size.w || p.y < 0 || p.y > size.h);
               return (
                 <button
-                  key={x.id}
+                  key={e.id}
                   type="button"
                   className={s.pin}
-                  style={{ left: `${left}%`, top: `${top}%`, visibility: hidden ? 'hidden' : undefined }}
-                  aria-pressed={x.id === sel}
-                  data-dim={filtering && !matched.has(x.id)}
-                  onClick={() => select(x.id)}
+                  data-mode={mode}
+                  data-side={left ? 'left' : 'right'}
+                  style={{ top, ...(beside ? (left ? { right: size.w - SIDE } : { left: size.w - SIDE }) : { left: p.x }), visibility: off ? 'hidden' : undefined }}
+                  aria-pressed={e.id === sel}
+                  aria-label={`${pick(locale, e.name, e.nameAr)}${share === null ? '' : `, ${f.percent(share)}`}`}
+                  data-dim={filtering && !matched.has(e.id)}
+                  onClick={() => select(e.id)}
                 >
-                  <Building2 size={14} aria-hidden />
-                  <span dir="auto">{pick(locale, x.name, x.nameAr)}</span>
-                  {o && o.percent !== null ? <small>{f.percent(o.percent / 100)}</small> : null}
+                  <b>{f.number(e.no!)}</b>
+                  {mode === 'dot' ? null : <span dir="auto">{pick(locale, e.short, e.shortAr)}</span>}
+                  {mode !== 'dot' && share !== null ? <small>{f.percent(share)}</small> : null}
                 </button>
               );
             })}
@@ -204,25 +240,34 @@ export function CampusMap({
         </div>
 
         <aside className={s.side} aria-live="polite">
-          {b ? (
-            <BuildingDetail key={b.id} b={b} rooms={byBuilding.get(b.id) ?? []} floors={floorsOf(b.id)} sessions={sessions.filter((x) => x.room.building === b.code)} occupancy={occupancy?.[b.id]} manage={manage} live={!!occupancy} highlight={q || kind ? (x) => (!kind || kindOf(x) === kind) && (!q || buildingHit(b) || roomHit(x)) : null} onBack={() => select(null)} />
+          {chosen ? (
+            <PlaceDetail
+              key={chosen.id}
+              e={chosen}
+              rooms={roomsOf(chosen)}
+              sessions={sessions.filter((x) => chosen.records.some((b) => b.code === x.room.building))}
+              occupancy={occupancy}
+              manage={manage}
+              highlight={q || kind ? (x) => (!kind || kindOf(x) === kind) && (!q || nameHit(chosen) || roomHit(x)) : null}
+              onBack={() => select(null)}
+            />
           ) : (
             <>
               <h2>{t.directory}</h2>
               <p className={s.hint}>{t.pick}</p>
               {matched.size === 0 ? <p className={s.hint}>{t.noMatch}</p> : null}
               <ul className={s.results}>
-                {buildings.filter((x) => matched.has(x.id)).map((x) => {
-                  const rooms = byBuilding.get(x.id) ?? [];
+                {entries.filter((x) => matched.has(x.id)).map((x) => {
+                  const rooms = roomsOf(x);
                   const hits = filtering ? rooms.filter((r) => (!kind || kindOf(r) === kind) && (!q || roomHit(r))) : [];
                   const off = rooms.filter((r) => r.status !== 'available').length;
                   return (
                     <li key={x.id}>
                       <button type="button" onClick={() => select(x.id)}>
-                        <span className={s.code}>{x.code}</span>
+                        <Badge e={x} />
                         <span className={s.resultText}>
                           <strong>{pick(locale, x.name, x.nameAr)}</strong>
-                          <span>{hits.length ? hits.slice(0, 3).map((r) => pick(locale, r.name, r.nameAr)).join(', ') : `${fill(t.rooms, { n: rooms.length })} · ${fill(t.floors, { n: floorsOf(x.id) })}`}</span>
+                          {hits.length ? <span>{hits.slice(0, 3).map((r) => pick(locale, r.name, r.nameAr)).join(', ')}</span> : rooms.length ? <span>{fill(t.rooms, { n: rooms.length })}</span> : null}
                           {off ? <span className={s.off}>{fill(t.someUnavailable, { n: off })}</span> : null}
                         </span>
                         <ChevronRight size={16} aria-hidden className="flip-rtl" />
@@ -240,47 +285,21 @@ export function CampusMap({
   );
 }
 
-const ringProps = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x, y: r.y, width: r.w, height: r.h, rx: 46 });
-
-/** One building: a roof, a front wall with a row of windows for each floor, and its shadow. */
-function Block({ b, floors, selected, dim, onSelect }: { b: MapBuilding; floors: number; selected: boolean; dim: boolean; onSelect: () => void }) {
-  const h = floors * STOREY;
-  const { planX: x, planY: y, planW: w, planH: d } = b;
-  const n = Math.max(3, Math.floor(w / 20));
-  const step = w / n;
-  return (
-    <g className={s.block} data-selected={selected} data-dim={dim} onClick={onSelect}>
-      <rect x={x - 16} y={y - h - 14} width={w + 32} height={d + h + 32} rx={18} className={s.halo} />
-      <polygon points={`${x + w},${y - h + 10} ${x + w + 20},${y + 6} ${x + w + 20},${y + d + 8} ${x + 14},${y + d + 8} ${x},${y + d}`} className={s.shadow} />
-      <rect x={x} y={y + d - h} width={w} height={h} className={s.wall} />
-      {Array.from({ length: floors }, (_, fl) =>
-        Array.from({ length: n }, (_, i) =>
-          // The entrance takes the middle of the ground floor.
-          fl === 0 && i === Math.floor(n / 2) ? (
-            <rect key={`${fl}-${i}`} x={x + step * i + step * 0.15} y={y + d - STOREY + 2} width={step * 0.7} height={STOREY - 2} className={s.door} />
-          ) : (
-            <rect key={`${fl}-${i}`} x={x + step * i + step * 0.25} y={y + d - STOREY * (fl + 1) + 4} width={step * 0.5} height={6} className={s.window} />
-          ),
-        ),
-      )}
-      <rect x={x} y={y - h} width={w} height={d} className={s.roof} />
-      <rect x={x + 9} y={y - h + 9} width={w - 18} height={d - 18} className={s.roofIn} />
-      <rect x={x + w * 0.68} y={y - h + d * 0.2} width={w * 0.16} height={d * 0.14} className={s.unit} />
-      <rect x={x + w * 0.16} y={y - h + d * 0.68} width={w * 0.12} height={d * 0.14} className={s.unit} />
-      <rect x={x} y={y - h} width={w} height={d + h} className={s.edge} />
-    </g>
+/** The number a building has on the map, in its colour from the plan. */
+function Badge({ e }: { e: Entry }) {
+  const { f } = useI18n();
+  return e.place ? (
+    <span className={s.number} style={{ '--b': e.place.color } as React.CSSProperties}>{f.number(e.no!)}</span>
+  ) : (
+    <span className={s.code}>{e.records[0]!.code}</span>
   );
 }
 
-function BuildingDetail({
-  b, rooms, floors, sessions, occupancy, manage, live, highlight, onBack,
-}: {
-  b: MapBuilding; rooms: MapSpace[]; floors: number; sessions: TimetableSession[]; occupancy?: MapOccupancy[string]; manage: boolean; live: boolean;
-  highlight: ((x: MapSpace) => boolean) | null; onBack: () => void;
+function PlaceDetail({ e, rooms, sessions, occupancy, manage, highlight, onBack }: {
+  e: Entry; rooms: MapSpace[]; sessions: TimetableSession[]; occupancy: MapOccupancy | null; manage: boolean; highlight: ((x: MapSpace) => boolean) | null; onBack: () => void;
 }) {
-  const { m, f, locale } = useI18n();
+  const { m, locale } = useI18n();
   const t = m.campusMap;
-  const levels = [...new Set(rooms.map((x) => x.floor))].sort((a, c) => a - c);
   const off = rooms.filter((x) => x.status !== 'available').length;
   return (
     <>
@@ -289,20 +308,11 @@ function BuildingDetail({
         {t.back}
       </button>
       <div className={s.head}>
-        <h2>{pick(locale, b.name, b.nameAr)}</h2>
-        <span className={s.code}>{b.code}</span>
-        <p>
-          {fill(t.floors, { n: floors })} · {fill(t.rooms, { n: rooms.length })} · {off ? fill(t.someUnavailable, { n: off }) : t.allAvailable}
-        </p>
+        <h2>{pick(locale, e.name, e.nameAr)}</h2>
+        <Badge e={e} />
+        {rooms.length ? <p>{fill(t.rooms, { n: rooms.length })} · {off ? fill(t.someUnavailable, { n: off }) : t.allAvailable}</p> : null}
       </div>
-      {occupancy ? (
-        <div className={s.occ}>
-          <span>{t.occupancy}</span>
-          <StatusTag status={occupancy.status} />
-          <strong>{occupancy.count === null ? '—' : fill(t.people, { count: f.number(occupancy.count), capacity: f.number(occupancy.capacity) })}</strong>
-          <Progress percent={occupancy.percent ?? 0} tone={occupancy.status === 'full' ? 'bad' : occupancy.status === 'near_full' ? 'warn' : undefined} />
-        </div>
-      ) : null}
+      {e.place ? null : <p className={s.hint}>{t.offPlan}</p>}
       {sessions.length && sessions.length < 12 ? (
         <div className={s.block2}>
           <h3>{t.myClasses}</h3>
@@ -319,12 +329,45 @@ function BuildingDetail({
           </ul>
         </div>
       ) : null}
+      {e.records.length === 0 ? <p className={s.hint}>{t.noRecord}</p> : null}
+      {e.records.length === 0 && manage ? (
+        <div className={s.block2}>
+          <p className={s.hint}>{fill(t.addRecord, { code: e.place!.codes[0]! })}</p>
+          <Link href="/campus" className={cx(ui.btn, ui.secondary)}>{t.openCampus}</Link>
+        </div>
+      ) : null}
+      {e.records.map((b) => (
+        <RecordDetail key={b.id} b={b} titled={e.records.length > 1} rooms={rooms.filter((x) => x.buildingId === b.id)} occupancy={occupancy?.[b.id]} live={!!occupancy} manage={manage} highlight={highlight} />
+      ))}
+    </>
+  );
+}
+
+/** What one building record holds: its live count and its rooms, floor by floor. */
+function RecordDetail({ b, titled, rooms, occupancy, live, manage, highlight }: {
+  b: MapBuilding; titled: boolean; rooms: MapSpace[]; occupancy?: MapOccupancy[string]; live: boolean; manage: boolean; highlight: ((x: MapSpace) => boolean) | null;
+}) {
+  const { m, f, locale } = useI18n();
+  const t = m.campusMap;
+  const levels = [...new Set(rooms.map((x) => x.floor))].sort((a, c) => a - c);
+  const Level = titled ? 'h4' : 'h3';
+  return (
+    <section className={s.record}>
+      {titled ? <h3 className={s.recordName}>{pick(locale, b.name, b.nameAr)}</h3> : null}
+      {occupancy ? (
+        <div className={s.occ}>
+          <span>{t.occupancy}</span>
+          <StatusTag status={occupancy.status} />
+          <strong>{occupancy.count === null ? '—' : fill(t.people, { count: f.number(occupancy.count), capacity: f.number(occupancy.capacity) })}</strong>
+          <Progress percent={occupancy.percent ?? 0} tone={occupancy.status === 'full' ? 'bad' : occupancy.status === 'near_full' ? 'warn' : undefined} />
+        </div>
+      ) : null}
       {rooms.length === 0 ? <p className={s.hint}>{t.noRooms}</p> : null}
       {levels.map((level) => (
         <div key={level} className={s.block2}>
-          <h3>{level === 0 ? t.ground : fill(t.floor, { n: level })}</h3>
+          <Level>{level === 0 ? t.ground : fill(t.floor, { n: level })}</Level>
           <ul className={s.rooms}>
-            {rooms.filter((x) => x.floor === level).map((x) => {
+            {rooms.filter((x) => x.floor === level).sort((a, c) => a.name.localeCompare(c.name)).map((x) => {
               const k = kindOf(x);
               const Icon = KIND_ICON[k];
               const free = x.status === 'available';
@@ -353,6 +396,6 @@ function BuildingDetail({
           {manage ? <Link href={`/campus?building=${b.id}`} className={cx(ui.btn, ui.secondary)}>{t.manage}</Link> : null}
         </div>
       ) : null}
-    </>
+    </section>
   );
 }

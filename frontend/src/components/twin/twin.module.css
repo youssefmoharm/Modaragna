@@ -40,29 +40,46 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.5rem 1.75rem 1.25rem;
+  padding: 1.25rem 1.75rem;
 }
 .plan {
   width: 100%;
   height: auto;
-  max-height: 640px;
+  max-height: 720px;
   display: block;
   overflow: visible;
 }
-.slab {
-  fill: #0c2f61;
+/* The site plan's ground, in the stage's navy, so that only live buildings carry colour. */
+.site {
+  --map-site: #0d3063;
+  --map-drive: #1b467f;
+  --map-path: #123a72;
+  --map-paving-2: #184380;
+  --map-lawn: #0f3a5f;
+  --map-water: #2a5f9c;
+  --map-road-line: #2b5a97;
+  --map-tree: #1f5a78;
+  --map-tree-2: #1c4f74;
+  --map-shadow: rgb(4 23 58 / 0.4);
+  --map-court: #2f6296;
 }
 .slabEdge {
   fill: #041834;
 }
-.gridLines polyline {
-  fill: none;
-  stroke: #174077;
-  stroke-width: 1;
+.quiet {
+  pointer-events: none;
 }
-.cast {
-  fill: #04173a;
-  opacity: 0.55;
+.quietWall {
+  fill: #2b5188;
+}
+.quietRoof {
+  fill: #456ea8;
+  stroke: #1d3f73;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.well {
+  fill: #0a2a57;
 }
 .building {
   cursor: pointer;
@@ -92,13 +109,10 @@
   stroke-width: 1.25;
   stroke-linejoin: round;
 }
-.roofInner {
-  fill: #dbe2ea;
-}
 .outline {
   fill: none;
   stroke: transparent;
-  stroke-width: 5;
+  stroke-width: 7;
   stroke-linejoin: round;
 }
 .building:hover .outline {
@@ -107,31 +121,44 @@
 .building[data-selected='true'] .outline {
   stroke: #ffffff;
 }
-.building:focus-visible .outline {
-  stroke: var(--sky);
-  stroke-width: 8;
-}
 .pin {
   color: #06224a;
-  scale: 1.2;
+  cursor: pointer;
+  outline: none;
 }
-.pin > line {
+.pin > polyline {
+  fill: none;
   stroke: #ffffff;
-  stroke-width: 2;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  opacity: 0.75;
 }
 .pin > circle,
-.pin > rect {
+.pin rect {
   fill: #ffffff;
 }
-.building[data-selected='true'] .pin > rect {
+.pin[data-selected='true'] rect,
+.pin[data-selected='true'] > circle {
   fill: var(--sky);
+}
+.pin[data-selected='true'] > polyline {
+  stroke: var(--sky);
+  stroke-width: 2.5;
+  opacity: 1;
+}
+.pin:focus-visible rect {
+  stroke: var(--sky);
+  stroke-width: 5;
+}
+.pin[data-selected='true']:focus-visible rect {
+  stroke: #ffffff;
 }
 .code {
   font-size: 19px;
   font-weight: 500;
   fill: #2f4668;
 }
-.building[data-selected='true'] .code {
+.pin[data-selected='true'] .code {
   fill: #06224a;
 }
 .pct {
@@ -301,12 +328,5 @@ a.flag {
   }
   .side {
     padding: 1.25rem 1rem;
-  }
-  /* The labels keep a readable size when the model shrinks to a phone's width. */
-  .pin {
-    scale: 1.75;
-  }
-  .pin > line {
-    display: none;
   }
 }
