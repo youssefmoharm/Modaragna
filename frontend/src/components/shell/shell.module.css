@@ -85,6 +85,37 @@
   color: var(--text-3);
   padding: 0 0.625rem;
   white-space: nowrap;
+  justify-content: space-between;
+  inline-size: 100%;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.groupLabel:disabled {
+  cursor: default;
+}
+.groupLabel svg {
+  flex: none;
+  transition: rotate 160ms ease;
+}
+.groupLabel[aria-expanded='false'] svg {
+  rotate: -90deg;
+}
+[dir='rtl'] .groupLabel[aria-expanded='false'] svg {
+  rotate: 90deg;
+}
+.groupLabel:disabled svg,
+.root[data-rail='true'] .groupLabel svg {
+  visibility: hidden;
+}
+.groupLabel:enabled:hover {
+  color: var(--text);
+}
+.list[hidden] {
+  display: none;
 }
 .list {
   list-style: none;

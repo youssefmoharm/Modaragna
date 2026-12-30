@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { Building2, CalendarDays, ChevronDown, FileText, GraduationCap, Hammer, Inbox, Layers, MapPin, ScrollText, SlidersHorizontal, Siren, ShieldX, Timer, Users } from 'lucide-react';
+import { BellRing, Building2, CalendarCheck, CalendarDays, ChevronDown, FileText, GraduationCap, Hammer, Inbox, Layers, MapPin, ScrollText, SlidersHorizontal, Siren, ShieldX, Timer, Users } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { getPlatform } from '@/lib/session';
 import { SetupSteps } from '@/components/admin/setup-steps';
@@ -12,6 +12,10 @@ import { BuildingBars, DailyBars } from '@/components/dashboard/charts';
 import { HallChart } from '@/components/charts/hall-chart';
 import { RankBars } from '@/components/charts/rank-bars';
 import type { Course, TimetableSession } from '@/lib/types';
+import type { AlarmList, AlarmSummary } from '@/components/alarms/types';
+import type { RoomRequest } from '@/components/requests/types';
+import { AlarmPanel } from './alarm-panel';
+import { AttendanceTrend } from './trend';
 import { CampusHall } from './campus-hall';
 import { classesToday, Feed, QuickLinks } from './parts';
 import h from './home.module.css';
@@ -28,10 +32,12 @@ type Dashboard = {
   requests: { open: number; urgentOpen: number; created: number; approved: number; rejected: number; perDay: { date: string; value: number }[] };
   access: { attempts: number; denied: number; openIncidents: number; bySeverity: { high: number }; deniedPerDay: { date: string; value: number }[] };
   buildings: { buildingId: string; code: string; name: string; nameAr: string | null; classrooms: number; laboratories: number; occupiedNow: number; timePercent: number | null; sharedPeopleNow: number | null; sharedCapacity: number | null }[];
-  maintenance: { open: number; inProgress: number; byPriority: { high: number; medium: number; low: number } };
+  maintenance: { open: number; inProgress: number; overdue: number; byPriority: { emergency: number; high: number; medium: number; low: number } };
   rooms: { roomId: string; name: string; nameAr: string | null; building: string; seatFillPercent: number | null; classesHeld: number }[];
   activity: (Named & { userId: string; role: string; requests: number; classesHeld: number; labEntries: number; labDenied: number })[];
 };
+type Rate = { held: number; present: number; late: number; absent: number; percent: number | null };
+type Overview = Rate & { courses: (Rate & { id: string; code: string; title: string; titleAr: string | null })[]; weeks: (Rate & { week: string })[] };
 type State = 'available' | 'occupied' | 'unavailable';
 type Options = { buildings: { id: string; code: string; name: string; nameAr: string | null }[]; labs: { id: string; name: string; nameAr: string | null; building: string }[]; staff: (Named & { id: string; role: string })[] };
 const STATE_TONE: Record<State, Tone> = { available: 'ok', occupied: 'info', unavailable: 'warn' };
@@ -39,7 +45,7 @@ const KEYS = ['from', 'to', 'buildingId', 'departmentId', 'roomKind', 'instructo
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-type Event = { id: string; occurredAt: string; userEmail: string | null; fullName: string | null; action: string; result: 'success' | 'failure' | 'denied' };
+type Event = { id: string; occurredAt: string; userEmail: string | null; fullName: string | null; fullNameAr: string | null; action: string; result: 'success' | 'failure' | 'denied' };
 
 /** Campus operations, for the administrator's start page and as a second view for IT. */
 export async function CampusOps({ sp, forIt, tabs }: { sp: Record<string, string | undefined>; forIt: boolean; tabs?: ReactNode }) {
@@ -58,7 +64,7 @@ export async function CampusOps({ sp, forIt, tabs }: { sp: Record<string, string
     q.set(k, v);
   }
   const total = (role: string) => tryServerFetch<{ total: number }>('user', `/users?role=${role}&pageSize=5`).then((r) => r?.total ?? null);
-  const [d, opts, depts, sessions, courses, students, instructors, tas, events] = await Promise.all([
+  const [d, opts, depts, sessions, courses, students, instructors, tas, events, alarms, attendance, pending, signal] = await Promise.all([
     serverFetch<Dashboard>('timetable', `/dashboard${q.size ? `?${q}` : ''}`),
     serverFetch<Options>('timetable', '/dashboard/options'),
     serverFetch<{ items: { id: string; code: string; name: string; nameAr: string | null }[] }>('user', '/departments'),
@@ -68,7 +74,12 @@ export async function CampusOps({ sp, forIt, tabs }: { sp: Record<string, string
     total('instructor'),
     total('teaching_assistant'),
     tryServerFetch<{ items: Event[] }>('user', '/audit?pageSize=10'),
+    tryServerFetch<AlarmList>('notification', '/alarms?status=open&pageSize=5'),
+    forIt ? null : tryServerFetch<Overview>('attendance', '/overview'),
+    forIt ? null : tryServerFetch<{ items: RoomRequest[] }>('timetable', '/requests?status=pending'),
+    tryServerFetch<AlarmSummary>('notification', '/alarms/summary'),
   ]);
+  const waiting = pending?.items ?? [];
   const lectures = sessions ? classesToday(sessions.items) : null;
   const base = forIt ? '/dashboard?view=campus' : '/dashboard';
   const byFill = d.rooms.filter((r) => r.seatFillPercent !== null).sort((p, q) => q.seatFillPercent! - p.seatFillPercent!);
@@ -103,8 +114,51 @@ export async function CampusOps({ sp, forIt, tabs }: { sp: Record<string, string
             href={forIt ? undefined : '/twin'}
           />
           <Stat label={t.openRequests} icon={<Inbox size={17} />} tone={d.requests.urgentOpen ? 'warn' : 'neutral'} value={f.number(d.requests.open)} note={fill(t.urgentNote, { n: d.requests.urgentOpen })} href={forIt ? undefined : '/requests'} />
-          <Stat label={x.maintenanceNow} icon={<Hammer size={17} />} tone={d.maintenance.byPriority.high ? 'warn' : 'neutral'} value={f.number(d.maintenance.open)} note={fill(x.maintenanceNote, { n: d.maintenance.byPriority.high })} href="/maintenance" />
+          <Stat label={x.maintenanceNow} icon={<Hammer size={17} />} tone={d.maintenance.overdue ? 'bad' : d.maintenance.byPriority.high + d.maintenance.byPriority.emergency ? 'warn' : 'neutral'} value={f.number(d.maintenance.open)} note={fill(x.overdueNote, { urgent: d.maintenance.byPriority.high + d.maintenance.byPriority.emergency, overdue: d.maintenance.overdue })} href="/maintenance" />
+          <Stat label={x.alarmsTitle} icon={<BellRing size={17} />} tone={signal?.critical ? 'bad' : signal?.open ? 'warn' : 'neutral'} value={signal ? f.number(signal.open) : '—'} note={signal ? fill(x.alarmsWaiting, { n: signal.unacknowledged }) : undefined} href="/alarms" />
         </StatGrid>
+
+        {forIt ? null : (
+          <div className={s.colsEven}>
+            <AlarmPanel alarms={alarms} />
+            <Panel title={x.pendingTitle} actions={<Link href="/requests" className={s.small}>{x.seeAll}</Link>} flush>
+              {waiting.length ? (
+                <Feed
+                  items={waiting.slice(0, 5).map((r) => ({
+                    key: r.id,
+                    icon: <Inbox size={15} />,
+                    tone: 'info',
+                    title: `${r.course?.code ?? ''} · ${pick(locale, r.requester?.fullName ?? '', r.requester?.fullNameAr)}`,
+                    sub: `${r.date ? f.weekdayDate(`${r.date}T12:00:00Z`) : m.days[r.weekday]} ${r.startTime}–${r.endTime} · ${fill(x.pendingPeople, { n: r.expectedSize })}`,
+                    href: `/requests?open=${r.id}`,
+                  }))}
+                />
+              ) : (
+                <Empty icon={<Inbox size={22} aria-hidden />} title={x.pendingNone} />
+              )}
+            </Panel>
+          </div>
+        )}
+        {attendance ? (
+          <Panel title={x.attTitle} description={x.attLead} actions={<Link href="/reports" className={s.small}>{m.nav.reports}</Link>}>
+            {attendance.held ? (
+              <div className={s.colsEven}>
+                <div className={s.stackSm}>
+                  <StatGrid>
+                    <Stat label={x.attendance} icon={<CalendarCheck size={17} />} value={pctText(attendance.percent)} percent={attendance.percent} note={fill(x.attNote, { late: f.number(attendance.late), absent: f.number(attendance.absent) })} />
+                  </StatGrid>
+                  <AttendanceTrend label={x.attTitle} series={[{ key: 'all', label: x.attendance, points: attendance.weeks.filter((w) => w.percent !== null).map((w) => ({ t: Date.parse(`${w.week}T12:00:00Z`), v: w.percent! })) }]} />
+                </div>
+                <div className={s.stackSm}>
+                  <h3 className={c.sectionTitle}>{x.attLowest}</h3>
+                  <RankBars rows={attendance.courses.slice(0, 6).map((r) => ({ key: r.id, label: `${r.code} ${pick(locale, r.title, r.titleAr)}`, sub: fill(x.classesHeldN, { n: r.held }), percent: r.percent, value: pctText(r.percent) }))} />
+                </div>
+              </div>
+            ) : (
+              <p className={s.muted}>{x.attNone}</p>
+            )}
+          </Panel>
+        ) : null}
 
         <details className={c.scope} open={q.size > 0}>
           <summary>
@@ -217,7 +271,7 @@ export async function CampusOps({ sp, forIt, tabs }: { sp: Record<string, string
                     icon: <ScrollText size={15} />,
                     tone: e.result === 'success' ? 'neutral' : e.result === 'denied' ? 'bad' : 'warn',
                     title: m.audit.actions[e.action] ?? e.action,
-                    sub: `${e.fullName ?? e.userEmail ?? m.audit.system} · ${m.audit[`result_${e.result}`]}`,
+                    sub: `${(e.fullName && pick(locale, e.fullName, e.fullNameAr)) ?? e.userEmail ?? m.audit.system} · ${m.audit[`result_${e.result}`]}`,
                     when: f.relative(e.occurredAt),
                   }))}
                 />

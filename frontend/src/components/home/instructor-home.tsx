@@ -7,6 +7,8 @@ import { pick } from '@/lib/pick';
 import type { Course, NotificationItem, TimetableSession } from '@/lib/types';
 import { ButtonLink, Empty, PageHeader, Panel, Progress, Stat, StatGrid } from '@/components/ui';
 import type { RoomRequest } from '@/components/requests/types';
+import { News } from '@/components/platform/news';
+import { Reminders } from './reminders';
 import { Announcements, classesToday, DayList, NextClass, QuickLinks, WeekStrip } from './parts';
 import { AttendanceTrend } from './trend';
 import { Hall } from '@/components/plan/hall';
@@ -85,12 +87,14 @@ export async function InstructorHome() {
             </Panel>
           </div>
           <div className={s.stack}>
+            <Reminders />
+            <News />
             <Panel title={t.shortcuts}>
               <QuickLinks
                 items={[
                   { href: '/teaching', label: m.nav.teaching, icon: <QrCode size={18} aria-hidden /> },
                   { href: '/lectures', label: m.nav.recordings, icon: <Mic size={18} aria-hidden /> },
-                  { href: '/maintenance', label: m.maint.report, icon: <Wrench size={18} aria-hidden /> },
+                  { href: '/maintenance?report=1', label: m.maint.report, icon: <Wrench size={18} aria-hidden /> },
                   { href: '/map', label: m.nav.map, icon: <MapPin size={18} aria-hidden /> },
                 ]}
               />
@@ -111,6 +115,7 @@ export async function InstructorHome() {
                       </div>
                       <strong className={h.rate}>{a === null ? '—' : f.percent(a / 100)}</strong>
                       <Progress percent={a ?? 0} />
+                      <Link href={`/teaching/courses/${c.id}`} className={s.small}>{m.teaching.courseReport}</Link>
                     </div>
                   ))}
                 </div>

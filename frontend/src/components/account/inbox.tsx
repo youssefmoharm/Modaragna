@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Activity, AlertTriangle, ArrowRight, Bell, CalendarClock, DoorOpen, FileText, FlaskConical, Inbox as InboxIcon, Users, Video, Wrench, Zap, type LucideIcon } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, Bell, BellRing, CalendarClock, DoorOpen, FileText, FlaskConical, Inbox as InboxIcon, Megaphone, Users, Video, Wrench, Zap, type LucideIcon } from 'lucide-react';
 import { renderNotification } from '@modaragna/contracts';
 import { useI18n } from '@/i18n/client';
 import { api } from '@/lib/api-client';
@@ -27,6 +27,8 @@ const ICON: Record<string, LucideIcon> = {
   lab_access_grant: FlaskConical,
   maintenance: Wrench,
   pattern_alert: Activity,
+  smart_alarm: BellRing,
+  announcement: Megaphone,
 };
 
 export function MarkAllRead() {

@@ -40,7 +40,9 @@ export function LiveAlerts({ onUnread }: { onUnread: (n: number) => void }) {
       const fresh = list.items.filter((it) => !known.current.has(it.id));
       fresh.forEach((it) => known.current.add(it.id));
       if (first || !fresh.length) return;
-      setToasts((t) => [...fresh.reverse(), ...t].slice(0, 3));
+      // Critical alarms are never marked quiet by the service.
+      const loud = fresh.filter((it) => !it.quiet);
+      if (loud.length) setToasts((t) => [...loud.reverse(), ...t].slice(0, 3));
     };
     // The first look waits a moment so it does not compete with the page's own loading.
     const firstLook = setTimeout(tick, 2000);
@@ -90,6 +92,7 @@ function Toast({ item, title, body, onClose }: { item: NotificationItem; title: 
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       data-paused={paused}
+      data-severity={item.severity ?? undefined}
     >
       <Bell size={18} aria-hidden className={s.icon} />
       <div className={s.text}>

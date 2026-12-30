@@ -8,7 +8,10 @@ import type { NotificationItem, TimetableSession } from '@/lib/types';
 import { ButtonLink, Empty, PageHeader, Panel, Stat, StatGrid, Tag, type Tone } from '@/components/ui';
 import type { Lab } from '@/components/labs/types';
 import type { RoomRequest } from '@/components/requests/types';
-import type { Ticket } from '@/components/maintenance/tickets';
+import type { Ticket } from '@/components/maintenance/types';
+import { MAINTENANCE_STATUS_LABELS } from '@modaragna/contracts';
+import { News } from '@/components/platform/news';
+import { Reminders } from './reminders';
 import { Announcements, classesToday, DayList, Feed, NextClass, QuickLinks, WeekStrip } from './parts';
 import type { CourseWithStaff } from './instructor-home';
 import { Hall } from '@/components/plan/hall';
@@ -71,7 +74,7 @@ export async function TaHome() {
           <Stat label={t.assistedCourses} icon={<BookOpen size={17} />} value={f.number(courses.items.length)} note={courses.items.map((c) => c.code).join(', ')} />
           <Stat label={t.labsNow} icon={<FlaskConical size={17} />} tone={allowed ? 'ok' : 'neutral'} value={f.number(allowed)} note={fill(t.labsOf, { n: labs.items.length })} href="/lab-access" />
           <Stat label={t.openRequests} icon={<Inbox size={17} />} tone="neutral" value={f.number(open)} note={fill(t.requestsNote, { approved })} href="/requests" />
-          <Stat label={t.myFaults} icon={<Hammer size={17} />} tone={faults.items.length ? 'warn' : 'neutral'} value={f.number(faults.items.length)} note={fill(t.faultsNote, { n: faults.items.filter((x) => x.priority === 'high').length })} href="/maintenance" />
+          <Stat label={t.myFaults} icon={<Hammer size={17} />} tone={faults.items.length ? 'warn' : 'neutral'} value={f.number(faults.items.length)} note={fill(t.faultsNote, { n: faults.items.filter((x) => x.priority === 'high' || x.priority === 'emergency').length })} href="/maintenance" />
         </StatGrid>
         <div className={s.cols}>
           <div className={s.stack}>
@@ -109,9 +112,10 @@ export async function TaHome() {
                     items={faults.items.slice(0, 4).map((x) => ({
                       key: x.id,
                       icon: <Wrench size={15} />,
-                      tone: x.priority === 'high' ? 'bad' : x.priority === 'medium' ? 'warn' : 'neutral',
+                      href: `/maintenance/${x.id}`,
+                      tone: x.priority === 'high' || x.priority === 'emergency' ? 'bad' : x.priority === 'medium' ? 'warn' : 'neutral',
                       title: x.title,
-                      sub: `${x.buildingCode} ${pick(locale, x.spaceName, x.spaceNameAr)} · ${m.maint[`status_${x.status}`]}`,
+                      sub: `${x.buildingCode} ${pick(locale, x.spaceName, x.spaceNameAr)} · ${MAINTENANCE_STATUS_LABELS[locale][x.status]}`,
                       when: f.dateShort(x.createdAt),
                     }))}
                   />
@@ -120,11 +124,13 @@ export async function TaHome() {
             </div>
           </div>
           <div className={s.stack}>
+            <Reminders />
+            <News />
             <Panel title={t.shortcuts}>
               <QuickLinks
                 items={[
                   { href: '/lab-access', label: m.nav.labAccess, icon: <FlaskConical size={18} aria-hidden /> },
-                  { href: '/maintenance', label: m.maint.report, icon: <Wrench size={18} aria-hidden /> },
+                  { href: '/maintenance?report=1', label: m.maint.report, icon: <Wrench size={18} aria-hidden /> },
                   { href: '/requests', label: m.nav.requests, icon: <Inbox size={18} aria-hidden /> },
                   { href: '/map', label: m.nav.map, icon: <MapPin size={18} aria-hidden /> },
                 ]}

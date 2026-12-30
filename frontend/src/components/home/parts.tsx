@@ -3,29 +3,36 @@ import type { ReactNode } from 'react';
 import { Bell, CalendarX2, MapPin, UserRound } from 'lucide-react';
 import { renderNotification } from '@modaragna/contracts';
 import { getI18n } from '@/i18n/server';
-import { campusNow, TEACHING_WEEK, toMinutes, WEEK } from '@/lib/clock';
+import { campusDate, campusNow, TEACHING_WEEK, toMinutes, WEEK } from '@/lib/clock';
 import { courseColor } from '@/lib/course-color';
 import { fill } from '@/lib/format';
+import { addDays } from '@/lib/period';
 import { pick } from '@/lib/pick';
 import type { NotificationItem, TimetableSession } from '@/lib/types';
 import { Empty, Tag, type Tone } from '@/components/ui';
 import h from './home.module.css';
 
+export const offOn = (x: TimetableSession, date: string) => x.cancelled?.find((c) => c.date === date);
+
 /** Weekly classes with how many days ahead each next happens, soonest first. */
 export function upcomingClasses(items: TimetableSession[]) {
   const now = campusNow();
   const todayIndex = WEEK.indexOf(now.weekday);
+  const today = campusDate();
   return items
     .map((x) => {
       const days = (WEEK.indexOf(x.weekday) - todayIndex + 7) % 7;
-      return { x, days: days === 0 && toMinutes(x.endTime) <= now.minutes ? 7 : days };
+      let ahead = days === 0 && toMinutes(x.endTime) <= now.minutes ? 7 : days;
+      // A date that is called off is skipped.
+      while (ahead < 60 && offOn(x, addDays(today, ahead))) ahead += 7;
+      return { x, days: ahead };
     })
     .sort((a, b) => a.days - b.days || a.x.startTime.localeCompare(b.x.startTime));
 }
 
 export function classesToday(items: TimetableSession[]) {
   const now = campusNow();
-  const today = items.filter((x) => x.weekday === now.weekday).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const today = items.filter((x) => x.weekday === now.weekday && !offOn(x, campusDate())).sort((a, b) => a.startTime.localeCompare(b.startTime));
   return { today, running: today.filter((x) => toMinutes(x.startTime) <= now.minutes && now.minutes < toMinutes(x.endTime)).length };
 }
 
@@ -57,7 +64,7 @@ export async function NextClass({ sessions, showInstructor }: { sessions: Timeta
           </ul>
         </div>
         <p className={h.nextWhen}>
-          <span>{next.days === 0 ? m.home.today : next.days === 1 ? m.home.tomorrow : m.days[next.x.weekday]}</span>
+          <span>{next.days === 0 ? m.home.today : next.days === 1 ? m.home.tomorrow : next.days < 7 ? m.days[next.x.weekday] : f.weekdayDate(startsAt)}</span>
           <strong>
             {next.x.startTime}–{next.x.endTime}
           </strong>
@@ -86,7 +93,7 @@ export function QuickLinks({ items }: { items: { href: string; label: string; ic
 export async function DayList({ sessions, action, showInstructor }: { sessions: TimetableSession[]; action?: (x: TimetableSession) => ReactNode; showInstructor?: boolean }) {
   const { m, f, locale } = await getI18n();
   const now = campusNow();
-  const { today } = classesToday(sessions);
+  const today = sessions.filter((x) => x.weekday === now.weekday).sort((a, b) => a.startTime.localeCompare(b.startTime));
   const next = upcomingClasses(sessions)[0];
   const nextNote = next && next.days > 0 ? fill(m.homes.nextUp, { course: pick(locale, next.x.course.title, next.x.course.titleAr), day: next.days === 1 ? m.home.tomorrow : m.days[next.x.weekday], time: next.x.startTime }) : null;
   if (!today.length)
@@ -99,7 +106,8 @@ export async function DayList({ sessions, action, showInstructor }: { sessions: 
     <>
       <ul className={h.day}>
         {today.map((x) => {
-          const state = now.minutes >= toMinutes(x.endTime) ? 'over' : now.minutes >= toMinutes(x.startTime) ? 'now' : 'next';
+          const off = offOn(x, campusDate());
+          const state = off ? 'over' : now.minutes >= toMinutes(x.endTime) ? 'over' : now.minutes >= toMinutes(x.startTime) ? 'now' : 'next';
           return (
             <li key={x.id} data-state={state} style={courseColor(x.course.code)}>
               <span className={h.time}>
@@ -124,7 +132,7 @@ export async function DayList({ sessions, action, showInstructor }: { sessions: 
                 </span>
               </span>
               <span>
-                {(state !== 'over' && action?.(x)) ||
+                {off ? <Tag tone="bad">{m.schedule.off}</Tag> : (state !== 'over' && action?.(x)) ||
                   (state === 'now' ? (
                     <Tag tone="info">{m.today.inProgress}</Tag>
                   ) : state === 'over' ? (

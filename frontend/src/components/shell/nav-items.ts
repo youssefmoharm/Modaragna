@@ -29,6 +29,10 @@ const I = {
   incidents: { href: '/incidents', label: 'incidents', icon: 'siren' },
   patterns: { href: '/patterns', label: 'patterns', icon: 'activity' },
   assistant: { href: '/assistant', label: 'assistant', icon: 'message' },
+  alarms: { href: '/alarms', label: 'alarms', icon: 'alert' },
+  integrations: { href: '/integrations', label: 'integrations', icon: 'plug' },
+  announcements: { href: '/announcements', label: 'announcements', icon: 'megaphone' },
+  technicians: { href: '/maintenance/technicians', label: 'technicians', icon: 'hardhat' },
   reports: { href: '/reports', label: 'reports', icon: 'file' },
   users: { href: '/users', label: 'users', icon: 'users' },
   departments: { href: '/departments', label: 'departments', icon: 'layers' },
@@ -38,37 +42,46 @@ const I = {
   settings: { href: '/settings', label: 'settings', icon: 'settings' },
 } as const satisfies Record<string, NavItem>;
 
-const ACCOUNT: NavGroup = { label: 'groupAccount', items: [I.notifications, I.settings] };
+const ACCOUNT: NavGroup = { label: 'groupSettings', items: [I.notifications, I.settings] };
 
 /** What each role sees in the navigation. Access itself is enforced by the services. */
 const NAV: Record<Role, NavGroup[]> = {
   student: [
-    { label: 'groupLearning', items: [I.today, I.timetable, I.lectures, I.ask, I.attendance] },
-    { label: 'groupCampus', items: [I.map] },
+    { label: 'groupOverview', items: [I.today, I.timetable] },
+    { label: 'groupAttendance', items: [I.attendance, I.lectures, I.ask] },
+    { label: 'groupBuildings', items: [I.map] },
   ],
   instructor: [
-    { label: 'groupTeaching', items: [I.overview, I.teaching, I.timetable, I.recordings] },
-    { label: 'groupServices', items: [I.map, I.requests, I.labAccess, I.maintenance] },
+    { label: 'groupOverview', items: [I.overview, I.timetable] },
+    { label: 'groupAttendance', items: [I.teaching, I.recordings] },
+    { label: 'groupOperations', items: [I.requests, I.labAccess, I.maintenance] },
+    { label: 'groupBuildings', items: [I.map] },
   ],
   teaching_assistant: [
-    { label: 'groupTeaching', items: [I.overview, I.myClasses] },
-    { label: 'groupServices', items: [I.map, I.requests, I.labAccess, I.maintenance] },
+    { label: 'groupOverview', items: [I.overview, I.myClasses] },
+    { label: 'groupOperations', items: [I.requests, I.labAccess, I.maintenance] },
+    { label: 'groupBuildings', items: [I.map] },
   ],
   administrator: [
-    { label: 'groupMonitor', items: [I.dashboard, I.twin, I.map, I.rooms] },
-    { label: 'groupAcademic', items: [I.timetable, I.courses, I.departments, I.requests] },
-    { label: 'groupFacilities', items: [I.campus, I.equipment, I.maintenance] },
-    { label: 'groupSecurity', items: [I.labAccess, I.incidents, I.patterns] },
-    { label: 'groupAdmin', items: [I.users, I.audit, I.reports, I.assistant] },
+    { label: 'groupOverview', items: [I.dashboard, I.alarms] },
+    { label: 'groupAcademic', items: [I.timetable, I.courses, I.departments] },
+    { label: 'groupOperations', items: [I.requests, I.maintenance, I.labAccess, I.incidents] },
+    { label: 'groupBuildings', items: [I.twin, I.map, I.campus, I.equipment] },
+    { label: 'groupReports', items: [I.reports, I.rooms, I.patterns, I.assistant] },
+    { label: 'groupAdmin', items: [I.users, I.announcements, I.integrations, I.audit] },
   ],
   facility_manager: [
-    { label: 'groupMonitor', items: [I.overview, I.twin, I.map, I.rooms] },
-    { label: 'groupFacilities', items: [I.maintenance, I.energy, I.reports] },
+    { label: 'groupOverview', items: [I.overview, I.alarms] },
+    { label: 'groupBuildings', items: [I.twin, I.map] },
+    { label: 'groupOperations', items: [I.maintenance, I.technicians, I.energy] },
+    { label: 'groupReports', items: [I.reports, I.rooms] },
   ],
   it_administrator: [
-    { label: 'groupMonitor', items: [I.dashboard, I.map, I.patterns, I.reports] },
-    { label: 'groupIt', items: [I.cameras, I.equipment, I.maintenance, I.assistant] },
-    { label: 'groupSecurity', items: [I.users, I.labAccess, I.incidents, I.audit] },
+    { label: 'groupOverview', items: [I.dashboard, I.alarms] },
+    { label: 'groupIt', items: [I.integrations, I.cameras, I.equipment, I.map] },
+    { label: 'groupOperations', items: [I.maintenance, I.labAccess, I.incidents] },
+    { label: 'groupReports', items: [I.reports, I.patterns, I.assistant] },
+    { label: 'groupAdmin', items: [I.users, I.audit] },
   ],
 };
 
@@ -79,9 +92,9 @@ const TABS: Record<Role, NavItem[]> = {
   student: [I.today, I.timetable, I.attendance, I.lectures, I.map],
   instructor: [I.overview, I.teaching, I.timetable, I.recordings, I.requests],
   teaching_assistant: [I.overview, I.myClasses, I.requests, I.labAccess, I.map],
-  administrator: [I.dashboard, I.twin, I.timetable, I.requests, I.incidents],
-  facility_manager: [I.overview, I.twin, I.map, I.maintenance, I.energy],
-  it_administrator: [I.dashboard, I.incidents, I.maintenance, I.cameras, I.users],
+  administrator: [I.dashboard, I.alarms, I.timetable, I.requests, I.maintenance],
+  facility_manager: [I.overview, I.alarms, I.maintenance, I.twin, I.energy],
+  it_administrator: [I.dashboard, I.alarms, I.incidents, I.maintenance, I.integrations],
 };
 export const tabsFor = (role: Role): NavItem[] => TABS[role];
 
@@ -90,7 +103,14 @@ export const DETAIL_CRUMB: [RegExp, NavKey][] = [
   [/^\/twin\/.+/, 'crumbBuilding'],
   [/^\/users\/.+/, 'crumbPerson'],
   [/^\/reports\/.+/, 'crumbReport'],
+  [/^\/teaching\/courses\/.+/, 'crumbCourse'],
   [/^\/teaching\/.+/, 'crumbSession'],
+  [/^\/timetable\/changes/, 'crumbChanges'],
+  [/^\/alarms\/rules/, 'crumbRules'],
+  [/^\/alarms\/.+/, 'crumbAlarm'],
+  [/^\/maintenance\/analytics/, 'crumbAnalytics'],
+  [/^\/maintenance\/technicians/, 'crumbTechnicians'],
+  [/^\/maintenance\/.+/, 'crumbFault'],
   [/^\/lectures\/minutes\/.+/, 'crumbMinutes'],
   [/^\/lectures\/recordings\/.+/, 'crumbRecording'],
   [/^\/attendance\/scan/, 'crumbScan'],

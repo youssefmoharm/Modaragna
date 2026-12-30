@@ -5,12 +5,17 @@ import { serverFetch, tryServerFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import type { TwinArea, TwinBuilding } from '@/lib/types';
+import { MAINTENANCE_STATUS_LABELS } from '@modaragna/contracts';
 import { ButtonLink, Empty, PageHeader, Panel, Progress, Stat, StatGrid, ui } from '@/components/ui';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { HallChart } from '@/components/charts/hall-chart';
 import { RankBars } from '@/components/charts/rank-bars';
 import { StatusTag } from '@/components/twin/status';
-import type { Ticket } from '@/components/maintenance/tickets';
+import type { Ticket } from '@/components/maintenance/types';
+import type { MaintenanceSummary } from '@/components/maintenance/types';
+import type { AlarmList } from '@/components/alarms/types';
+import { News } from '@/components/platform/news';
+import { AlarmPanel } from './alarm-panel';
 import { CampusHall } from './campus-hall';
 import { Feed, QuickLinks, type FeedItem } from './parts';
 import h from './home.module.css';
@@ -26,12 +31,14 @@ const tone = (status: string) => (status === 'full' ? 'bad' : status === 'near_f
 export async function FacilityHome() {
   const { m, f, locale } = await getI18n();
   const t = m.homes;
-  const [map, spaces, faults, recs, rooms] = await Promise.all([
+  const [map, spaces, faults, recs, rooms, work, alarms] = await Promise.all([
     serverFetch<{ buildings: TwinBuilding[]; areas: TwinArea[]; generatedAt: string }>('twin', '/map'),
     serverFetch<{ items: Space[] }>('campus', '/spaces'),
     serverFetch<{ items: Ticket[] }>('campus', '/maintenance?status=open'),
     tryServerFetch<{ items: Recommendation[] }>('energy', '/recommendations'),
     tryServerFetch<{ items: RoomUse[] }>('timetable', '/insights/rooms'),
+    serverFetch<MaintenanceSummary>('campus', '/maintenance/summary'),
+    tryServerFetch<AlarmList>('notification', '/alarms?status=open&pageSize=5'),
   ]);
   const counted = map.areas.filter((a) => a.count !== null);
   const people = counted.reduce((n, a) => n + (a.count ?? 0), 0);
@@ -46,8 +53,8 @@ export async function FacilityHome() {
     ...busy.map((a) => ({ key: `b${a.areaId}`, icon: a.status === 'full' ? <OctagonAlert size={15} /> : <TriangleAlert size={15} />, tone: a.status === 'full' ? ('bad' as const) : ('warn' as const), title: fill(t.alertBusy, { room: place(a), percent: f.percent((a.count ?? 0) / a.capacity) }), href: `/twin/${a.buildingId}` })),
     ...closed.map((x) => ({ key: `c${x.id}`, icon: <DoorOpen size={15} />, tone: 'warn' as const, title: fill(t.alertUnavailable, { room: place(x) }), sub: x.unavailableReason ?? t.reason_none })),
     ...map.areas.filter((a) => a.count === null).map((a) => ({ key: `n${a.areaId}`, icon: <CameraOff size={15} />, tone: 'neutral' as const, title: fill(t.alertNoCount, { room: place(a) }), sub: a.unavailableReason ? (m.twin as Record<string, string>)[`reason_${a.unavailableReason}`] : undefined, href: `/twin/${a.buildingId}` })),
-    ...faults.items.filter((x) => x.priority === 'high').map((x) => ({ key: `f${x.id}`, icon: <Wrench size={15} />, tone: 'bad' as const, title: x.title, sub: `${x.buildingCode} ${pick(locale, x.spaceName, x.spaceNameAr)}`, href: '/maintenance' })),
   ];
+  const broken = faults.items.filter((x) => x.equipmentName);
   const use = [...(rooms?.items ?? [])].filter((x) => x.timePercent !== null).sort((a, b) => b.timePercent! - a.timePercent!);
 
   return (
@@ -60,7 +67,7 @@ export async function FacilityHome() {
           <Stat label={t.busyAreas} icon={<Activity size={17} />} tone={busy.length ? 'warn' : 'ok'} value={f.number(busy.length)} note={t.busyNote} href="/twin" />
           <Stat label={t.roomsUsable} icon={<DoorOpen size={17} />} tone={closed.length ? 'warn' : 'ok'} value={`${f.number(spaces.items.length - closed.length)} / ${f.number(spaces.items.length)}`} note={fill(t.roomsUsableNote, { n: closed.length })} />
           <Stat label={t.energyOpen} icon={<Lightbulb size={17} />} tone={open.length ? 'warn' : 'neutral'} value={f.number(open.length)} note={t.energyNote} href="/energy" />
-          <Stat label={t.reportedByYou} icon={<Hammer size={17} />} tone={faults.items.length ? 'warn' : 'neutral'} value={f.number(faults.items.length)} note={fill(t.faultsNote, { n: faults.items.filter((x) => x.priority === 'high').length })} href="/maintenance" />
+          <Stat label={t.maintenanceNow} icon={<Hammer size={17} />} tone={work.overdue || work.emergency ? 'bad' : work.open ? 'warn' : 'neutral'} value={f.number(work.open)} note={fill(t.overdueNote, { urgent: work.emergency + work.high, overdue: work.overdue })} href="/maintenance" />
         </StatGrid>
 
         <div className={s.cols}>
@@ -98,6 +105,25 @@ export async function FacilityHome() {
                 </table>
               </div>
             </Panel>
+            <Panel title={t.alerts} flush>
+              {alerts.length ? <Feed items={alerts.slice(0, 6)} /> : <Empty icon={<CircleCheck size={22} aria-hidden />} title={t.noAlerts} />}
+            </Panel>
+            <Panel title={t.brokenEquipment} description={t.brokenLead} flush>
+              {broken.length ? (
+                <Feed
+                  items={broken.slice(0, 5).map((x) => ({
+                    key: x.id,
+                    icon: <Wrench size={15} />,
+                    tone: x.priority === 'emergency' || x.priority === 'high' ? 'bad' : 'warn',
+                    title: pick(locale, x.equipmentName!, x.equipmentNameAr),
+                    sub: `${x.buildingCode} ${pick(locale, x.spaceName, x.spaceNameAr)} · ${MAINTENANCE_STATUS_LABELS[locale][x.status]}`,
+                    href: `/maintenance/${x.id}`,
+                  }))}
+                />
+              ) : (
+                <Empty icon={<CircleCheck size={22} aria-hidden />} title={t.brokenNone} />
+              )}
+            </Panel>
             <Panel title={t.roomUse} description={t.roomUseLead} actions={<Link href="/rooms?view=use" className={s.small}>{t.seeAll}</Link>}>
               {use.length ? (
                 <RankBars rows={use.slice(0, 6).map((x) => ({ key: x.roomId, label: `${x.building} ${pick(locale, x.name, x.nameAr)}`, percent: x.timePercent, value: `${f.number(x.timePercent!)}%` }))} />
@@ -107,9 +133,7 @@ export async function FacilityHome() {
             </Panel>
           </div>
           <div className={s.stack}>
-            <Panel title={t.alerts} flush>
-              {alerts.length ? <Feed items={alerts.slice(0, 6)} /> : <Empty icon={<CircleCheck size={22} aria-hidden />} title={t.noAlerts} />}
-            </Panel>
+            <AlarmPanel alarms={alarms} />
             <Panel title={t.roomStatus}>
               <HallChart
                 ariaLabel={t.roomStatus}
@@ -137,11 +161,12 @@ export async function FacilityHome() {
                 <Empty icon={<Lightbulb size={22} aria-hidden />} title={m.energy.noOpen} />
               )}
             </Panel>
+            <News />
             <Panel title={t.shortcuts}>
               <QuickLinks
                 items={[
                   { href: '/map', label: m.nav.map, icon: <MapPin size={18} aria-hidden /> },
-                  { href: '/maintenance', label: m.maint.report, icon: <Wrench size={18} aria-hidden /> },
+                  { href: '/maintenance?report=1', label: m.maint.report, icon: <Wrench size={18} aria-hidden /> },
                   { href: '/rooms', label: m.nav.roomInsight, icon: <BarChart3 size={18} aria-hidden /> },
                   { href: '/reports', label: m.nav.reports, icon: <FileText size={18} aria-hidden /> },
                 ]}

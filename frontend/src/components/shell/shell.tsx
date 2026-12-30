@@ -6,9 +6,9 @@ import { usePathname } from 'next/navigation';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
-  Activity, BarChart3, Bell, BookOpen, Building2, CalendarDays, Camera, Check, ChevronDown, ChevronRight, FileText, FlaskConical, Gauge, Hammer, House, Inbox, Info, Languages,
-  Layers, LogOut, Map, Menu, MessageSquareText,
-  Mic, Moon, PanelLeft, QrCode, Search, Settings, ShieldCheck, Siren, SlidersHorizontal, Sun, Users, Wrench, X, Zap,
+  Activity, BarChart3, BellRing, Bell, BookOpen, Building2, CalendarDays, Camera, Check, ChevronDown, ChevronRight, FileText, FlaskConical, Gauge, Hammer, HardHat, House, Inbox, Info, Languages,
+  Layers, LogOut, Map, Menu, Megaphone, MessageSquareText,
+  Mic, Moon, PanelLeft, Plug, QrCode, Search, Settings, ShieldCheck, Siren, SlidersHorizontal, Sun, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import type { Role } from '@modaragna/contracts';
 import { useI18n } from '@/i18n/client';
@@ -29,8 +29,10 @@ import s from './shell.module.css';
 const ICONS: Record<string, typeof Bell> = {
   bell: Bell, settings: Settings, sun: Sun, calendar: CalendarDays, book: BookOpen, message: MessageSquareText,
   check: Check, qr: QrCode, mic: Mic, map: Map, file: FileText, zap: Zap, users: Users, building: Building2,
-  camera: Camera, shield: ShieldCheck, sliders: SlidersHorizontal, layers: Layers, wrench: Wrench, inbox: Inbox, flask: FlaskConical, siren: Siren, chart: BarChart3, gauge: Gauge, home: House, hammer: Hammer, activity: Activity,
+  camera: Camera, shield: ShieldCheck, sliders: SlidersHorizontal, layers: Layers, wrench: Wrench, inbox: Inbox, flask: FlaskConical, siren: Siren, chart: BarChart3, gauge: Gauge, home: House, hammer: Hammer, activity: Activity, alert: BellRing, plug: Plug, megaphone: Megaphone, hardhat: HardHat,
 };
+
+const FOLDED_KEY = 'mdr_nav_folded';
 
 export type ShellUser = { fullName: string; fullNameAr: string | null; role: Role; email: string };
 
@@ -49,7 +51,27 @@ export function Shell({ user, unread: initialUnread, simulated, rail: initialRai
 
   const activeGroup = groups.find((g) => g.items.some((i) => i.href === active));
   const activeItem = activeGroup?.items.find((i) => i.href === active);
-  const detail = DETAIL_CRUMB.find(([re]) => re.test(path))?.[1];
+  // A detail page that is also in the menu, such as the technicians, needs no second name.
+  const detail = path === active ? undefined : DETAIL_CRUMB.find(([re]) => re.test(path))?.[1];
+
+  // Folded groups are kept on this device. The group of the open page always stays unfolded.
+  const [folded, setFolded] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      setFolded(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as string[]);
+    } catch {
+      /* nothing stored, or storage is off */
+    }
+  }, []);
+  const toggleGroup = (label: string) => {
+    const next = folded.includes(label) ? folded.filter((x) => x !== label) : [...folded, label];
+    setFolded(next);
+    try {
+      localStorage.setItem(FOLDED_KEY, JSON.stringify(next));
+    } catch {
+      /* it still folds for this visit */
+    }
+  };
 
   // The server reads this cookie, so the sidebar is already the right width on the next load.
   const toggleRail = () => {
@@ -109,12 +131,16 @@ export function Shell({ user, unread: initialUnread, simulated, rail: initialRai
       <nav className={cx('on-navy', s.nav)} data-open={open} aria-label={m.nav.main} id="app-nav">
         {brand}
         <div className={s.groups}>
-          {groups.map((g) => (
-            <div className={s.group} key={g.label}>
-              <div className={s.groupLabel}>
+          {groups.map((g) => {
+            const current = g === activeGroup;
+            const shown = rail || current || !folded.includes(g.label);
+            return (
+            <div className={s.group} key={g.label} data-current={current}>
+              <button type="button" className={s.groupLabel} onClick={() => toggleGroup(g.label)} aria-expanded={shown} aria-controls={`nav-${g.label}`} disabled={current || rail}>
                 <span>{m.nav[g.label]}</span>
-              </div>
-              <ul className={s.list}>
+                <ChevronDown size={14} aria-hidden />
+              </button>
+              <ul className={s.list} id={`nav-${g.label}`} hidden={!shown}>
                 {g.items
                   .filter((item) => item.href !== '/notifications') // the bell in the top bar
                   .map((item) => {
@@ -134,7 +160,8 @@ export function Shell({ user, unread: initialUnread, simulated, rail: initialRai
                   })}
               </ul>
             </div>
-          ))}
+            );
+          })}
         </div>
         <div className={s.phoneTools}>
           {languageButton}

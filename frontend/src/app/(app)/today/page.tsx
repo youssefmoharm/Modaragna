@@ -9,9 +9,11 @@ import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import type { AttendanceRecord, Course, NotificationItem, OpenOccurrence, PublishedMinutesItem, TimetableSession } from '@/lib/types';
 import { ButtonLink, Empty, PageHeader, Panel, Stat, StatGrid, Tag } from '@/components/ui';
-import { AttendanceDots, seatsHeld } from '@/components/attendance/dots';
+import { AttendanceDots, attended, seatsHeld } from '@/components/attendance/dots';
 import { Hall } from '@/components/plan/hall';
 import { Announcements, classesToday, DayList, Feed, NextClass, QuickLinks, WeekStrip } from '@/components/home/parts';
+import { News } from '@/components/platform/news';
+import { Reminders } from '@/components/home/reminders';
 import h from '@/components/home/home.module.css';
 import s from '../pages.module.css';
 
@@ -34,7 +36,7 @@ export default async function TodayPage() {
   const firstName = pick(locale, me.fullName, me.fullNameAr).split(' ')[0];
 
   const presentBy = new Map<string, number>();
-  for (const r of mine.records) if (r.status === 'present') presentBy.set(r.courseId, (presentBy.get(r.courseId) ?? 0) + 1);
+  for (const r of mine.records) if (attended(r.status)) presentBy.set(r.courseId, (presentBy.get(r.courseId) ?? 0) + 1);
   const held = mine.heldPerCourse.reduce((n, x) => n + x.held, 0);
   const present = mine.heldPerCourse.reduce((n, x) => n + (presentBy.get(x.courseId) ?? 0), 0);
   const recent = [...mine.records].sort((a, b) => b.startsAt.localeCompare(a.startsAt)).slice(0, 5);
@@ -53,7 +55,7 @@ export default async function TodayPage() {
               caption={m.hall.student}
               tiers={mine.heldPerCourse.map((x) => {
                 const c = courseById.get(x.courseId);
-                return { key: x.courseId, label: c?.code ?? '', value: `${f.number(presentBy.get(x.courseId) ?? 0)} / ${f.number(x.held)}`, color: courseColor(c?.code), seats: seatsHeld(mine.records.filter((r) => r.courseId === x.courseId), x.held).map((here) => (here ? 'on' : 'off')) };
+                return { key: x.courseId, label: c?.code ?? '', value: `${f.number(presentBy.get(x.courseId) ?? 0)} / ${f.number(x.held)}`, color: courseColor(c?.code), seats: seatsHeld(mine.records.filter((r) => r.courseId === x.courseId), x.held) };
               })}
             />
           ) : undefined
@@ -74,7 +76,7 @@ export default async function TodayPage() {
                         <div className={s.itemTitle}>{c ? `${c.code} · ${pick(locale, c.title, c.titleAr)}` : o.courseId}</div>
                         <div className={s.itemMeta}>{fill(m.today.endsAt, { time: f.time(o.endsAt) })}</div>
                       </div>
-                      {o.status === 'present' ? (
+                      {attended(o.status) ? (
                         <Tag tone="ok" icon={<CheckCircle2 size={14} aria-hidden />}>
                           {m.today.recorded}
                         </Tag>
@@ -126,12 +128,12 @@ export default async function TodayPage() {
                 <Feed
                   items={recent.map((r) => {
                     const c = courseById.get(r.courseId);
-                    const here = r.status === 'present';
+                    const here = attended(r.status);
                     return {
                       key: r.id,
                       icon: here ? <CheckCircle2 size={15} /> : <CircleSlash size={15} />,
                       tone: here ? 'ok' : 'neutral',
-                      title: `${here ? m.attendance.present : m.attendance.absent} · ${c ? pick(locale, c.title, c.titleAr) : ''}`,
+                      title: `${m.attendance[r.status]} · ${c ? pick(locale, c.title, c.titleAr) : ''}`,
                       sub: m.attendance[`method_${r.method}`],
                       when: f.dateTime(r.startsAt),
                     };
@@ -142,6 +144,8 @@ export default async function TodayPage() {
           </div>
 
           <div className={s.stack}>
+            <Reminders open={open.items.filter((o) => o.method === 'qr_code' && !attended(o.status)).map((o) => ({ id: o.id, course: courseById.get(o.courseId)?.code ?? '' }))} />
+            <News />
             <Panel title={t.services}>
               <QuickLinks
                 items={[
@@ -176,7 +180,7 @@ export default async function TodayPage() {
                 </div>
               )}
             </Panel>
-            <Panel title={t.announcements} actions={<Link href="/notifications" className={s.small}>{t.seeAll}</Link>} flush>
+            <Panel title={m.nav.notifications} actions={<Link href="/notifications" className={s.small}>{t.seeAll}</Link>} flush>
               <Announcements items={news?.items ?? []} />
             </Panel>
             <Panel title={m.today.newMinutes} actions={<Link href="/lectures" className={s.small}>{m.today.allMinutes}</Link>} flush>
