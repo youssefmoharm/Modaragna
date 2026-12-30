@@ -65,6 +65,8 @@ export const PERMISSIONS = {
   'attendance.submit': ['student'],
   'attendance.own': ['student'],
   'attendance.session': ['instructor'],
+  /* Attendance of the whole campus, per course and week. Never per student. */
+  'attendance.overview': ['administrator'],
   'simulator.control': ['it_administrator'],
 } as const satisfies Record<string, readonly Role[]>;
 

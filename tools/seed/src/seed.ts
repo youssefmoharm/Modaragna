@@ -134,6 +134,8 @@ async function main() {
       values (${b.code}, ${b.name}, ${b.nameAr}, ${b.latitude}, ${b.longitude}, ${b.planX}, ${b.planY}, ${b.planW}, ${b.planH}, ${dept ? departmentIds[dept.code]! : null}) returning id`;
     buildingIds[b.code] = String(r!.id);
   }
+  // Teaching buildings keep hours; the others are open without a limit.
+  await db.campus!`update buildings set open_days = array['sat','sun','mon','tue','wed','thu','fri'], open_min = ${7 * 60}, close_min = ${22 * 60} where code in ('ENG', 'SCI')`;
   const spaceIds: Record<string, string> = {};
   const cameras: { id: string; spaceName: string; purpose: string; capacity: number; areaType: string | null; historyDays: number }[] = [];
   for (const s of SPACES) {
@@ -312,7 +314,8 @@ async function main() {
     while (jsDay(off) !== s.weekday) off = new Date(Date.parse(`${off}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
     const reason = 'The instructor is at a conference; the class is made up the week after.';
     await db.timetable!`insert into session_cancellations (session_id, on_date, reason, cancelled_by) values (${s.id}, ${off}, ${reason}, ${ids.laila!})`;
-    await db.timetable!`insert into changes (session_id, changed_by, source, reason, on_date) values (${s.id}, ${ids.laila!}, 'cancel', ${reason}, ${off})`;
+    const [before] = await db.timetable!`select * from sessions where id = ${s.id}`;
+    await db.timetable!`insert into changes (session_id, before, changed_by, source, reason, on_date) values (${s.id}, ${db.timetable!.json(before as never)}, ${ids.laila!}, 'cancel', ${reason}, ${off})`;
     await db.attendance!`insert into cancelled_dates (session_id, on_date) values (${s.id}, ${off})`;
   }
   log('2 announcements and 1 cancelled class');

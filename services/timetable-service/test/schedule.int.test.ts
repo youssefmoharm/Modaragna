@@ -66,6 +66,28 @@ describe.skipIf(!hasDb)('Timetable by date', () => {
     mayUse = false;
   });
 
+  it('refuses a class in a building that is closed then, and offers no closed room', async () => {
+    const hours = (days: string[] | null, from: number | null, to: number | null) => Object.assign(rooms[1]!, { buildingOpenDays: days, buildingOpenMin: from, buildingCloseMin: to });
+    const add = (startTime: string, endTime: string) => admin()('POST', '/sessions', { ...body, roomId: E201, startTime, endTime });
+    hours([weekday], 480, 1020);
+    expect((await add('16:30', '17:30')).body.error.code).toBe('building_closed');
+    hours([weekdayOf(addDays(day, 1))], 480, 1020);
+    expect((await add('15:00', '16:00')).body.error.code).toBe('building_closed');
+    hours([weekday], 480, 1020);
+    const ok = await add('16:00', '17:00');
+    expect(ok.status).toBe(201);
+    expect((await admin()('DELETE', `/sessions/${ok.body.session.id}`)).status).toBe(200);
+    // E101 is taken at 10:00 and the other building opens later, so nothing is offered.
+    hours([weekday], 780, 1020);
+    const clash = await admin()('POST', '/sessions', { ...body, courseId: NET, instructorId: KARIM });
+    expect(clash.status).toBe(409);
+    expect(JSON.stringify(clash.body)).not.toContain(E201);
+    hours(null, null, null);
+    // The figures checked further down count the other tests' changes only.
+    await t.ctx.sql`delete from changes where session_id = ${ok.body.session.id as string}`;
+    t.peers.calls.length = 0;
+  });
+
   it('filters by building, department, term, day and course', async () => {
     const n = async (q: string) => (await admin()('GET', `/sessions?${q}`)).body.items.length as number;
     expect(await n(`buildingId=${ENG}`)).toBe(2);

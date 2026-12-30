@@ -67,7 +67,7 @@ export function createWatch(ctx: ServiceContext, outbox: Outbox) {
       if (percent < REPORT_FROM_PERCENT) continue;
       crowded.set(a.areaId, {
         fingerprint: String(Math.floor(percent / STEP_PERCENT)),
-        event: { value: percent, params: { ...names(a), people: a.count, capacity: a.capacity }, ...placeOf(a), link: `/occupancy?area=${a.areaId}` },
+        event: { value: percent, params: { ...names(a), people: a.count, capacity: a.capacity }, ...placeOf(a), link: `/twin?area=${a.areaId}` },
       });
     }
     await sync('occupancy.over_threshold', crowded, silent);
@@ -85,18 +85,18 @@ export function createWatch(ctx: ServiceContext, outbox: Outbox) {
     for (const a of list) {
       const lim = a.count !== null && a.count >= MIN_PEOPLE ? unusualLimit(samples.get(a.areaId) ?? []) : null;
       if (!lim || a.count! <= lim.limit) continue;
-      odd.set(a.areaId, { fingerprint: 'on', event: { params: { ...names(a), people: a.count!, mean: lim.mean, limit: lim.limit }, ...placeOf(a), link: `/occupancy?area=${a.areaId}` } });
+      odd.set(a.areaId, { fingerprint: 'on', event: { params: { ...names(a), people: a.count!, mean: lim.mean, limit: lim.limit }, ...placeOf(a), link: `/twin?area=${a.areaId}` } });
     }
     await sync('occupancy.unusual', odd, silent);
   }
 
-  async function cameras(offline: { cameraId: string; label: string; area: string; spaceId: string | null; buildingId: string | null; minutes: number }[]) {
+  async function cameras(offline: { cameraId: string; label: string; area: string; areaAr?: string; spaceId: string | null; buildingId: string | null; minutes: number }[]) {
     await sync(
       'occupancy.sensor_offline',
       new Map(offline.map((c) => [c.cameraId, {
         fingerprint: 'off',
         event: {
-          params: { camera: c.label, area: c.area, minutes: c.minutes }, spaceId: c.spaceId, buildingId: c.buildingId, place: c.area || null, link: '/campus/cameras', simulated: simulateExternals(),
+          params: { camera: c.label, area: c.area, areaAr: c.areaAr ?? c.area, minutes: c.minutes }, spaceId: c.spaceId, buildingId: c.buildingId, place: c.area || null, placeAr: c.areaAr || null, link: '/campus/cameras', simulated: simulateExternals(),
           // The camera notice already told IT.
           informed: ['it_administrator'],
         },

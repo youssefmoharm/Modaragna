@@ -67,6 +67,12 @@ export const buildingInput = z.object({
   planH: z.number().min(10).max(400),
   /** The department that owns the building; null for shared buildings (library, administration). */
   departmentId: uuid.optional().nullable(),
+  /** Opening hours; null means the building has none, left out means they stay as they are. */
+  hours: z
+    .object({ days: z.array(z.enum(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'])).min(1).max(7), opens: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time_format'), closes: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time_format') })
+    .refine((h) => h.opens < h.closes, { message: 'end_before_start', path: ['closes'] })
+    .optional()
+    .nullable(),
 });
 export const spaceInput = z
   .object({

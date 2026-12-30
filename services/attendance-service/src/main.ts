@@ -347,6 +347,29 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     };
   });
 
+  /* The whole campus for the administrator: totals, courses and weeks. Counts only; no student is named. */
+  app.get('/overview', { preHandler: ctx.requirePermission('attendance.overview') }, async (req) => {
+    const { days } = ctx.parse(z.object({ days: z.coerce.number().int().min(7).max(180).default(42) }), req.query);
+    const from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const classes = await sql`
+      select o.course_id, (o.held_on - ((extract(dow from o.held_on)::int + 1) % 7))::text as week,
+        count(distinct o.id)::int as held, count(r.id) filter (where r.status = 'present')::int as present, count(r.id) filter (where r.status = 'late')::int as late
+      from occurrences o left join records r on r.occurrence_id = o.id
+      where o.held_on >= ${from}::date and (o.closed_at is not null or o.ends_at < now()) group by 1, 2`;
+    const ids = [...new Set(classes.map((c) => c.courseId as string))];
+    const courses = ids.length ? (await call<{ items: { id: string; code: string; title: string; titleAr: string | null; enrolled: number }[] }>('user', '/internal/courses/lookup', { body: { ids } })).items : [];
+    const enrolled = new Map(courses.map((c) => [c.id, c.enrolled]));
+    const sum = (rows: typeof classes) => {
+      const t = rows.reduce((a, r) => ({ held: a.held + (r.held as number), present: a.present + (r.present as number), late: a.late + (r.late as number), places: a.places + (r.held as number) * (enrolled.get(r.courseId as string) ?? 0) }), { held: 0, present: 0, late: 0, places: 0 });
+      return { held: t.held, present: t.present, late: t.late, absent: Math.max(0, t.places - t.present - t.late), percent: t.places ? Math.min(100, Math.round(((t.present + t.late) / t.places) * 1000) / 10) : null };
+    };
+    return {
+      from, ...sum(classes),
+      courses: courses.map((c) => ({ id: c.id, code: c.code, title: c.title, titleAr: c.titleAr, ...sum(classes.filter((r) => r.courseId === c.id) as unknown as typeof classes) })).sort((a, b) => (a.percent ?? 101) - (b.percent ?? 101)),
+      weeks: [...new Set(classes.map((c) => c.week as string))].sort().map((week) => ({ week, ...sum(classes.filter((r) => r.week === week) as unknown as typeof classes) })),
+    };
+  });
+
   /* A direct request for someone else's records is refused and audited (FR 15.17, NFR20). */
   app.get<{ Params: { id: string } }>('/students/:id/records', { preHandler: ctx.requirePermission('attendance.own', 'attendance.session') }, async (req) => {
     const me = ctx.user(req);

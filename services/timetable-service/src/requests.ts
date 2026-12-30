@@ -10,13 +10,13 @@ import { z } from 'zod';
 import { compareRequests, priorityScore, requestDecisionInput, roomRequestInput, WEEKDAYS, type RequestStatus } from '@modaragna/contracts';
 import { badRequest, conflict, forbidden, HttpError, notFound, notify, type Db, type Outbox, type ServiceContext } from '@modaragna/service-kit';
 import { recommend, exclusionOf, type CandidateRoom, type RecommendNeed } from './recommend.js';
-import type { Schedule } from './schedule.js';
+import { buildingOpen, type Schedule } from './schedule.js';
 import { toMin, toTime } from './time.js';
 
 const CAMPUS_TZ = process.env.CAMPUS_TZ ?? 'Africa/Cairo';
 const JS_DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
-type Space = CandidateRoom & { buildingName: string };
+type Space = CandidateRoom & { buildingName: string; buildingOpenDays?: string[] | null; buildingOpenMin?: number | null; buildingCloseMin?: number | null };
 type RequestRow = {
   id: string; seq: number; requesterId: string; requesterRole: string; kind: 'one_off' | 'permanent'; sessionId: string | null;
   courseId: string; currentRoomId: string | null; onDate: string | null; weekday: string; startMin: number; endMin: number;
@@ -92,7 +92,9 @@ export function requestRoutes(
     };
   }
 
-  const recommendFor = async (r: Parameters<typeof needFor>[0]) => recommend(await spaces(), await needFor(r));
+  /** A building that is closed at the time asked for has no usable rooms then. The ranking itself does not change. */
+  const roomsFor = async (r: { weekday: string; startMin: number; endMin: number }) => (await spaces()).map((x) => (buildingOpen(x, r) ? x : { ...x, status: 'unavailable' }));
+  const recommendFor = async (r: Parameters<typeof needFor>[0]) => recommend(await roomsFor(r), await needFor(r));
 
   const when = (r: Pick<RequestRow, 'kind' | 'onDate' | 'weekday' | 'startMin' | 'endMin'>) =>
     `${r.kind === 'one_off' ? day(r.onDate) : `every ${r.weekday}`} ${toTime(r.startMin)}–${toTime(r.endMin)}`;
@@ -301,7 +303,7 @@ export function requestRoutes(
 
   /** Checks the room is still usable now: it may have become unavailable since the request was made. */
   async function checkRoom(row: RequestRow, roomId: string) {
-    const sp = await spaces();
+    const sp = await roomsFor(row);
     const room = sp.find((s) => s.id === roomId);
     if (!room) throw badRequest('unknown_room', 'Choose an existing room.');
     const need = await needFor(row);

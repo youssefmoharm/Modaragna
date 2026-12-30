@@ -18,6 +18,7 @@ describe.skipIf(!hasDb)('Attendance', () => {
     testService(async () => (await import('../src/main.js')).buildApp({ jobs: false }), {
       '/internal/cameras/': { detections: [{ label: 'face', embedding: face(1) }, { label: 'face', embedding: face(9) }, { label: 'person' }] },
       '/internal/cameras': { items: [{ id: id(51), purpose: 'attendance', active: true, spaceId: CAMERA_ROOM }, { id: id(52), purpose: 'attendance', active: false, spaceId: ROOM }] },
+      '/internal/courses/lookup': { items: [{ id: COURSE, code: 'CS101', title: 'Databases', titleAr: null, enrolled: 2 }] },
       '/internal/courses/': (p: string) => info(p.split('/').at(-1)!),
       '/internal/portal/photos': { items: [{ studentNumber: '1001', signature: face(1) }, { studentNumber: '1002', signature: face(2) }] },
       '/internal/users/lookup': { items: students },
@@ -219,5 +220,17 @@ describe.skipIf(!hasDb)('Attendance', () => {
     expect(r.students).toMatchObject([{ fullName: 'Sara', absent: 3, percent: 0 }, { fullName: 'Omar', present: 1, late: 1, absent: 1, percent: 66.7 }]);
     expect((await t.as('instructor', KARIM)('GET', `/courses/${COURSE}/report`)).status).toBe(403);
     expect((await student(OMAR)('GET', `/courses/${COURSE}/report`)).status).toBe(403);
+  });
+
+  it('gives only the administrator the attendance of the whole campus', async () => {
+    for (const [i, ago] of [7, 14].entries()) {
+      const [o] = await t.ctx.sql`insert into occurrences (session_id, course_id, room_id, held_on, starts_at, ends_at, method, qr_secret, closed_at)
+        values (${S1}, ${COURSE}, ${ROOM}, current_date - ${ago}::int, now() - make_interval(days => ${ago}), now() - make_interval(days => ${ago}) + interval '1 hour', 'qr_code', 'x', now()) returning id`;
+      await t.ctx.sql`insert into records (occurrence_id, session_id, course_id, student_id, method, status) values (${o!.id as string}, ${S1}, ${COURSE}, ${OMAR}, 'qr_code', ${i ? 'late' : 'present'})`;
+    }
+    const all = await t.as('administrator', id(90))('GET', '/overview');
+    expect(all.body).toMatchObject({ held: 2, present: 1, late: 1, absent: 2, percent: 50, courses: [{ id: COURSE, held: 2, percent: 50 }] });
+    expect(all.body.weeks).toHaveLength(2);
+    for (const [role, who] of [['student', OMAR], ['instructor', HODA], ['it_administrator', id(91)], ['facility_manager', id(92)]] as const) expect((await t.as(role, who)('GET', '/overview')).status).toBe(403);
   });
 });

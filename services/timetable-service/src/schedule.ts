@@ -12,8 +12,11 @@ import { toTime } from './time.js';
 
 export type Space = {
   id: string; name: string; nameAr: string | null; kind: string; capacity: number; status?: string; unavailableReason?: string | null; restricted?: boolean;
-  buildingId?: string; buildingCode: string; buildingName: string; effectiveDepartmentId?: string | null; hasAttendanceCamera: boolean; equipment?: { code: string; quantity: number }[];
+  buildingId?: string; buildingCode: string; buildingName: string; effectiveDepartmentId?: string | null; buildingOpenDays?: string[] | null; buildingOpenMin?: number | null; buildingCloseMin?: number | null; hasAttendanceCamera: boolean; equipment?: { code: string; quantity: number }[];
 };
+/** False when the building has opening hours and they do not cover this time. A building without hours is always open. */
+export const buildingOpen = (r: Pick<Space, 'buildingOpenDays' | 'buildingOpenMin' | 'buildingCloseMin'>, t: { weekday: string; startMin: number; endMin: number }) =>
+  !r.buildingOpenDays || (r.buildingOpenDays.includes(t.weekday) && t.startMin >= (r.buildingOpenMin ?? 0) && t.endMin <= (r.buildingCloseMin ?? 1440));
 export type CourseInfo = {
   course: { id: string; code: string; title: string; titleAr: string | null; term?: string };
   instructorIds: string[]; assistantIds?: string[]; students: { id: string }[];

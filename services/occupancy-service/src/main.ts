@@ -8,7 +8,7 @@ import { createWatch } from './watch.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-type Camera = { id: string; label: string; purpose: 'occupancy' | 'attendance'; active: boolean; spaceId: string; spaceName: string; spaceKind: string; capacity: number; buildingId: string };
+type Camera = { id: string; label: string; purpose: 'occupancy' | 'attendance'; active: boolean; spaceId: string; spaceName: string; spaceNameAr?: string | null; spaceKind: string; capacity: number; buildingId: string };
 type Space = { id: string; name: string; nameAr: string | null; kind: string; areaType: string | null; capacity: number; buildingId: string; buildingCode: string; buildingName: string; floor: number; hasOccupancyCamera: boolean };
 
 export async function buildApp(opts: { jobs?: boolean } = {}) {
@@ -120,7 +120,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     const { items: cameras } = await call<{ items: Camera[] }>('campus', '/internal/cameras');
     await watch.cameras(off.map((o) => {
       const cam = cameras.find((c) => c.id === o.cameraId);
-      return { cameraId: String(o.cameraId), label: cam?.label ?? String(o.cameraId), area: cam?.spaceName ?? '', spaceId: cam?.spaceId ?? null, buildingId: cam?.buildingId ?? null, minutes: OFFLINE_ALERT_MINUTES };
+      return { cameraId: String(o.cameraId), label: cam?.label ?? String(o.cameraId), area: cam?.spaceName ?? '', areaAr: cam?.spaceNameAr ?? cam?.spaceName ?? '', spaceId: cam?.spaceId ?? null, buildingId: cam?.buildingId ?? null, minutes: OFFLINE_ALERT_MINUTES };
     }));
     for (const d of due) {
       const cam = cameras.find((c) => c.id === d.cameraId);
@@ -129,7 +129,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
         type: 'camera_offline',
         titleKey: 'camera_offline.title',
         bodyKey: 'camera_offline.body',
-        params: { camera: cam?.label ?? String(d.cameraId), area: cam?.spaceName ?? '', minutes: OFFLINE_ALERT_MINUTES },
+        params: { camera: cam?.label ?? String(d.cameraId), area: cam?.spaceName ?? '', areaAr: cam?.spaceNameAr ?? cam?.spaceName ?? '', minutes: OFFLINE_ALERT_MINUTES },
         link: '/campus/cameras',
         dedupeKey: `camera_offline:${d.cameraId}:${(d.offlineSince as Date).toISOString()}`,
       }).catch((err) => app.log.error({ err }, 'camera alert failed'));

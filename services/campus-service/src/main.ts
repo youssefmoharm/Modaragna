@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { buildingInput, cameraInput, equipmentInput, spaceEquipmentInput, simulateExternals, spaceInput } from '@modaragna/contracts';
-import { badRequest, conflict, createOutbox, createService, HttpError, loadConfig, notFound, start, type ServiceContext, type Sql } from '@modaragna/service-kit';
+import { changedFields, badRequest, conflict, createOutbox, createService, HttpError, loadConfig, notFound, start, type ServiceContext, type Sql } from '@modaragna/service-kit';
 
 import { deviceIdOf, keyHash, keyMatches, newDeviceKey } from './device-key.js';
 import { campusImportRoutes } from './imports.js';
@@ -58,14 +58,18 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     return { building: b, spaces };
   });
 
+  const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const hoursOf = (h: z.infer<typeof buildingInput>['hours']) => ({ days: h?.days ?? null, from: h ? minutes(h.opens) : null, to: h ? minutes(h.closes) : null });
+
   app.post('/buildings', manage, async (req, reply) => {
     const b = ctx.parse(buildingInput, req.body);
     const [dup] = await sql`select 1 from buildings where code = ${b.code}`;
     if (dup) throw conflict('code_taken', 'Another building already uses this code.');
     await checkDepartment(b.departmentId);
+    const h = hoursOf(b.hours);
     const [row] = await sql`
-      insert into buildings (code, name, name_ar, latitude, longitude, plan_x, plan_y, plan_w, plan_h, department_id)
-      values (${b.code}, ${b.name}, ${b.nameAr ?? null}, ${b.latitude}, ${b.longitude}, ${b.planX}, ${b.planY}, ${b.planW}, ${b.planH}, ${b.departmentId ?? null})
+      insert into buildings (code, name, name_ar, latitude, longitude, plan_x, plan_y, plan_w, plan_h, department_id, open_days, open_min, close_min)
+      values (${b.code}, ${b.name}, ${b.nameAr ?? null}, ${b.latitude}, ${b.longitude}, ${b.planX}, ${b.planY}, ${b.planW}, ${b.planH}, ${b.departmentId ?? null}, ${h.days}, ${h.from}, ${h.to})
       returning *`;
     await audit(req, 'building_created', { id: row!.id, code: b.code });
     return reply.status(201).send({ building: row });
@@ -77,13 +81,17 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     const [dup] = await sql`select 1 from buildings where code = ${b.code} and id <> ${id}`;
     if (dup) throw conflict('code_taken', 'Another building already uses this code.');
     if (b.departmentId !== undefined) await checkDepartment(b.departmentId);
+    const [before] = await sql`select * from buildings where id = ${id}`;
+    if (!before) throw notFound('building');
+    const h = b.hours === undefined ? { days: before.openDays as string[] | null, from: before.openMin as number | null, to: before.closeMin as number | null } : hoursOf(b.hours);
     const [row] = await sql`
       update buildings set code = ${b.code}, name = ${b.name}, name_ar = ${b.nameAr ?? null}, latitude = ${b.latitude}, longitude = ${b.longitude},
         plan_x = ${b.planX}, plan_y = ${b.planY}, plan_w = ${b.planW}, plan_h = ${b.planH},
-        department_id = ${b.departmentId === undefined ? sql`department_id` : (b.departmentId ?? null)}, updated_at = now()
+        department_id = ${b.departmentId === undefined ? sql`department_id` : (b.departmentId ?? null)},
+        open_days = ${h.days}, open_min = ${h.from}, close_min = ${h.to}, updated_at = now()
       where id = ${id} returning *`;
     if (!row) throw notFound('building');
-    await audit(req, 'building_updated', { id });
+    await audit(req, 'building_updated', { id, code: row.code, ...changedFields(before, row, ['code', 'name', 'nameAr', 'latitude', 'longitude', 'planX', 'planY', 'planW', 'planH', 'departmentId', 'openDays', 'openMin', 'closeMin']) });
     return { building: row };
   });
 
@@ -99,7 +107,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
 
   /* ---------------- Spaces (FR 3.2, 3.5) ---------------- */
   const spaceSelect = () => sql`
-    select s.*, b.name as building_name, b.name_ar as building_name_ar, b.code as building_code,
+    select s.*, b.name as building_name, b.name_ar as building_name_ar, b.code as building_code, b.open_days as building_open_days, b.open_min as building_open_min, b.close_min as building_close_min,
       exists (select 1 from cameras c where c.space_id = s.id and c.purpose = 'attendance' and c.active) as has_attendance_camera,
       exists (select 1 from cameras c where c.space_id = s.id and c.purpose = 'occupancy' and c.active) as has_occupancy_camera,
       coalesce(s.department_id, b.department_id) as effective_department_id,
@@ -171,7 +179,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
       for (const c of cams)
         await call('externals', `/internal/cameras/${c.id}/profile`, { method: 'PUT', body: { capacity: s.capacity, areaType: row!.areaType ?? null, purpose: c.purpose } }).catch(() => {});
     }
-    await audit(req, 'space_updated', { id });
+    await audit(req, 'space_updated', { id, name: row!.name, ...changedFields(before, row!, ['buildingId', 'name', 'nameAr', 'kind', 'areaType', 'floor', 'capacity', 'departmentId', 'restricted', 'status', 'unavailableReason']) });
     return { space: row };
   });
 
@@ -370,7 +378,7 @@ function internal(ctx: ServiceContext, spaceSelect: () => unknown) {
     const purpose = req.query.purpose ?? null;
     return {
       items: await sql`
-        select c.id, c.label, c.purpose, c.active, c.space_id, s.name as space_name, s.kind as space_kind, s.capacity, s.area_type, s.building_id
+        select c.id, c.label, c.purpose, c.active, c.space_id, s.name as space_name, s.name_ar as space_name_ar, s.kind as space_kind, s.capacity, s.area_type, s.building_id
         from cameras c join spaces s on s.id = c.space_id
         where (${purpose}::text is null or c.purpose = ${purpose})`,
     };

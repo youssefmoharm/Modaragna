@@ -12,7 +12,7 @@ import { insightRoutes } from './insights.js';
 import { campusToday, requestRoutes } from './requests.js';
 import { addDays, datesBetween, weekdayOf } from './forecast.js';
 import { recommend, type CandidateRoom } from './recommend.js';
-import { createSchedule, sessionFilters, type CourseInfo, type Session } from './schedule.js';
+import { buildingOpen, createSchedule, sessionFilters, type CourseInfo, type Session } from './schedule.js';
 import { timetableReportRoutes } from './report.js';
 
 const isoDate = (d: Date | string) => (d instanceof Date ? d.toISOString().slice(0, 10) : d.slice(0, 10));
@@ -34,9 +34,12 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
   const schedule = createSchedule(ctx, outbox);
   const { spaces, tellClass, emitMoved } = schedule;
 
-  /** What stands against holding this instructor's class in this room, apart from the hour. */
-  const roomProblem = async (room: Awaited<ReturnType<typeof spaces>>[number], instructorId: string): Promise<'room_unavailable' | 'room_not_permitted' | null> => {
+  type At = { weekday: string; startMin: number; endMin: number };
+  const atOf = (b: { weekday: string; startTime: string; endTime: string }): At => ({ weekday: b.weekday, startMin: toMin(b.startTime), endMin: toMin(b.endTime) });
+  /** What stands against holding this instructor's class in this room, apart from other classes. */
+  const roomProblem = async (room: Awaited<ReturnType<typeof spaces>>[number], instructorId: string, at?: At): Promise<'room_unavailable' | 'building_closed' | 'room_not_permitted' | null> => {
     if (room.status === 'unavailable') return 'room_unavailable';
+    if (at && !buildingOpen(room, at)) return 'building_closed';
     if (room.kind === 'laboratory' && room.restricted) {
       const { allowed } = await call<{ allowed: boolean }>('campus', '/internal/lab-access/may-use', { body: { userId: instructorId, spaceId: room.id } });
       if (!allowed) return 'room_not_permitted';
@@ -44,10 +47,12 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     return null;
   };
   /** `keeps`: the class is already in this room, so changing only its time or instructor stays possible while the room is out of use. */
-  const teachingRoom = async (roomId: string, check?: { instructorId: string; keeps?: Session }) => {
+  const teachingRoom = async (roomId: string, check?: { instructorId: string; at: At; keeps?: Session }) => {
     const s = (await spaces()).find((x) => x.id === roomId);
     if (!s) throw badRequest('unknown_room', 'Choose an existing room.');
     if (s.kind === 'shared_area') throw badRequest('not_teaching_room', 'Sessions can only be held in classrooms or laboratories.');
+    const same = !!check?.keeps && check.keeps.roomId === roomId && check.keeps.weekday === check.at.weekday && check.keeps.startMin === check.at.startMin && check.keeps.endMin === check.at.endMin;
+    if (check && !same && !buildingOpen(s, check.at)) throw conflict('building_closed', `${s.buildingName} is not open at that time. Choose another time or room.`);
     if (check && !(check.keeps?.roomId === roomId && check.keeps.instructorId === check.instructorId)) {
       const why = await roomProblem(s, check.instructorId);
       if (why === 'room_unavailable') throw conflict(why, `${s.buildingCode} ${s.name} is out of use at the moment. Choose another room.`, { reason: s.unavailableReason ?? null });
@@ -217,7 +222,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
   app.post('/sessions', manage, async (req, reply) => {
     const me = ctx.user(req);
     const b = ctx.parse(sessionInput, req.body);
-    await teachingRoom(b.roomId, { instructorId: b.instructorId });
+    await teachingRoom(b.roomId, { instructorId: b.instructorId, at: atOf(b) });
     const course = await call<CourseInfo>('user', `/internal/courses/${b.courseId}`).catch(() => null);
     if (!course) throw badRequest('unknown_course', 'Choose an existing course.');
     if (!course.instructorIds.includes(b.instructorId)) throw badRequest('instructor_not_assigned', 'This instructor is not assigned to the course. Assign them first.');
@@ -250,7 +255,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     const b = ctx.parse(sessionInput, req.body);
     const [before] = (await sql`select * from sessions where id = ${id}`) as unknown as Session[];
     if (!before) throw notFound('session');
-    await teachingRoom(b.roomId, { instructorId: b.instructorId, keeps: before });
+    await teachingRoom(b.roomId, { instructorId: b.instructorId, at: atOf(b), keeps: before });
     // The same rule as for a new class.
     if (b.courseId !== before.courseId || b.instructorId !== before.instructorId) {
       const course = await schedule.courseInfo(b.courseId);
@@ -291,7 +296,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
             and int4range(b.start_min, b.end_min) && int4range(${to.startMin}, ${to.endMin})
             and not exists (select 1 from session_cancellations c where c.session_id = ${session.id} and c.on_date = b.on_date and c.restored_at is null) order by b.on_date`,
       sql`select * from sessions where weekday = ${to.weekday} and id <> ${session.id} and (room_id = ${to.roomId} or instructor_id = ${to.instructorId}) order by start_min` as unknown as Promise<Session[]>,
-      roomProblem(room, to.instructorId),
+      roomProblem(room, to.instructorId, to),
     ]);
     // Students of this course who would have two classes at once.
     const students = new Set(course.students.map((x) => x.id));
@@ -302,7 +307,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
         const n = c?.students.filter((x) => students.has(x.id)).length ?? 0;
         if (n) studentClashes.push({ course: c!.course.code, students: n });
       }
-    const rooms = sp.filter((r) => r.buildingId && r.equipment) as unknown as CandidateRoom[];
+    const rooms = sp.filter((r) => r.buildingId && r.equipment && buildingOpen(r, to)) as unknown as CandidateRoom[];
     const present = sp.find((r) => r.id === session.roomId);
     const who = await call<{ user: { departmentId: string | null } }>('user', `/internal/users/${to.instructorId}/profile`).catch(() => null);
     const alternatives = recommend(rooms, {
@@ -374,7 +379,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     if (!before) throw notFound('session');
     const to = { courseId: before.courseId, roomId: String(sim.roomId), instructorId: before.instructorId, weekday: String(sim.weekday), startMin: Number(sim.startMin), endMin: Number(sim.endMin) };
     // The timetable and the room may have changed since the simulation ran.
-    await teachingRoom(to.roomId, { instructorId: to.instructorId, keeps: before });
+    await teachingRoom(to.roomId, { instructorId: to.instructorId, at: to, keeps: before });
     const clashes = await findClashes(sql, to, before.id);
     if (clashes.length) throw await describeClash(clashes);
     const row = await moveSession(before, to, me.userId, 'simulation', async (tx) => {
