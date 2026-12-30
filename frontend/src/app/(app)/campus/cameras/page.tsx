@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { CircleCheck, CircleSlash, WifiOff } from 'lucide-react';
+import { CircleCheck, CircleSlash, Video, VideoOff, WifiOff } from 'lucide-react';
 import { OFFLINE_ALERT_MINUTES, OFFLINE_UNAVAILABLE_MINUTES } from '@modaragna/contracts';
 import { getI18n } from '@/i18n/server';
 import { getPlatform, requireRole } from '@/lib/session';
@@ -7,7 +7,7 @@ import { serverFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import { AutoRefresh } from '@/components/auto-refresh';
-import { Empty, Notice, PageHeader, Panel, Stat, Tag, ui } from '@/components/ui';
+import { Empty, Notice, PageHeader, Panel, Stat, StatGrid, Tag, ui } from '@/components/ui';
 import { CounterAddress, CounterKey } from '@/components/admin/counter-key';
 import { CameraActions, RegisterCamera } from '@/components/admin/cameras';
 import s from '../../pages.module.css';
@@ -44,11 +44,11 @@ export default async function CamerasPage() {
       <PageHeader title={m.cameras.title} lead={m.cameras.lead} actions={<RegisterCamera spaces={simulated ? spaces.items : spaces.items.filter((x) => x.kind === 'shared_area')} live={!simulated} />} />
       <div className={s.stack}>
         {!cams.healthAvailable ? <Notice tone="warn">{m.cameras.healthUnavailable}</Notice> : null}
-        <div className={s.kpis}>
-          <Stat label={m.cameras.total} value={f.number(cams.items.length)} />
-          <Stat label={m.cameras.online} value={f.number(online)} />
-          <Stat label={m.cameras.offline} value={f.number(watched.length - online)} />
-        </div>
+        <StatGrid>
+          <Stat label={m.cameras.total} icon={<Video size={17} />} value={f.number(cams.items.length)} />
+          <Stat label={m.cameras.online} icon={<CircleCheck size={17} />} tone="ok" value={f.number(online)} />
+          <Stat label={m.cameras.offline} icon={<VideoOff size={17} />} tone="bad" value={f.number(watched.length - online)} />
+        </StatGrid>
         {sim ? <Notice tone="info">{fill(m.cameras.simLead, { minutes: OFFLINE_ALERT_MINUTES })}</Notice> : null}
         {!simulated ? (
           <Panel title={m.live.counters} description={m.live.countersLead} id="counters">

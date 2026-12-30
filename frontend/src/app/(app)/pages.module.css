@@ -1,7 +1,7 @@
 .stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 .stackSm {
   display: grid;
@@ -10,13 +10,13 @@
 }
 .cols {
   display: grid;
-  gap: 1.5rem;
+  gap: 1.25rem;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   align-items: start;
 }
 .colsEven {
   display: grid;
-  gap: 1.5rem;
+  gap: 1.25rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
 }
@@ -54,7 +54,7 @@
   padding: 0;
 }
 .list > li {
-  padding: 1rem 1.5rem;
+  padding: 0.75rem 1.25rem;
   border-block-end: 1px solid var(--line);
 }
 .list > li:last-child {
@@ -74,8 +74,8 @@
   display: block;
   text-decoration: none;
   color: inherit;
-  margin: -1rem -1.5rem;
-  padding: 1rem 1.5rem;
+  margin: -0.75rem -1.25rem;
+  padding: 0.75rem 1.25rem;
 }
 .itemLink:hover {
   background: var(--surface-2);
@@ -163,18 +163,6 @@
   margin-block-start: 0.75rem;
 }
 
-/* Key figures: large, side by side on one sheet */
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 1.25rem 2rem;
-  padding: 1.25rem 1.5rem;
-  background: var(--paper);
-  border-radius: var(--radius);
-}
-.kpis > * {
-  align-content: start;
-}
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -200,15 +188,17 @@
 .courseCards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 .courseCard {
   display: grid;
   gap: 1.25rem;
   align-content: space-between;
-  padding: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--paper);
+  box-shadow: var(--shadow-1);
 }
 .courseCardHead {
   display: flex;
@@ -243,15 +233,18 @@
   grid-template-columns: 7rem minmax(0, 1fr) auto;
   gap: 0.5rem 1.5rem;
   align-items: start;
-  padding: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--paper);
+  box-shadow: var(--shadow-1);
   color: var(--text);
   text-decoration: none;
 }
 .lecture:hover {
   color: var(--text);
-  box-shadow: 0 0 0 2px var(--course);
+  border-color: var(--course);
+  box-shadow: var(--shadow-2);
 }
 .lecture h2 {
   font-size: var(--step-2);
@@ -289,14 +282,38 @@
   .itemLink {
     margin-inline: -1rem;
   }
-  .kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 1.25rem 1rem;
-  }
   .slot {
     grid-template-columns: 4rem minmax(0, 1fr);
   }
   .slot > :last-child:nth-child(3) {
     grid-column: 2;
+  }
+}
+
+/* Filters above a table, inside its panel */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  padding: 0.25rem 1.25rem 1rem;
+  border-block-end: 1px solid var(--line);
+}
+.filters > div {
+  min-width: 0;
+}
+.filterNote {
+  padding: 0.5rem 1.25rem;
+  border-block-end: 1px solid var(--line);
+  color: var(--text-3);
+  font-size: var(--step--1);
+}
+@media (max-width: 700px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 1rem;
+  }
+  .filters > :first-child {
+    grid-column: 1 / -1;
   }
 }

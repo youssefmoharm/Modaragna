@@ -3,7 +3,9 @@
   display: grid;
   grid-template-columns: 3.5rem repeat(var(--days), minmax(0, 1fr));
   background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
   overflow: hidden;
 }
 .head {
@@ -55,7 +57,8 @@
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--course) 14%, var(--paper));
   border: 0;
-  padding: 0.5rem 0.625rem;
+  border-inline-start: 3px solid var(--course);
+  padding: 0.4375rem 0.625rem;
   overflow: hidden;
   font-size: 0.8125rem;
   line-height: 1.35;
@@ -132,6 +135,134 @@ button.block:hover {
   font-size: var(--step--1);
   color: var(--text-3);
   margin-block-start: 0.75rem;
+}
+/* One day: a strip of days, then a card per class */
+.dayTabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(8.5rem, 1fr);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+}
+.dayTabs a {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.75rem 1rem;
+  border-block-end: 3px solid transparent;
+  color: var(--text);
+  text-decoration: none;
+}
+.dayTabs a + a {
+  border-inline-start: 1px solid var(--line);
+}
+.dayTabs a:hover {
+  background: var(--surface-2);
+}
+.dayTabs a:focus-visible {
+  outline-offset: -3px;
+}
+.dayTabs strong {
+  font-weight: 600;
+}
+.dayTabs span {
+  color: var(--text-3);
+  font-size: 0.8125rem;
+}
+.dayTabs a[aria-current] {
+  border-block-end-color: var(--steel);
+  background: var(--steel-soft);
+}
+.dayTabs a[aria-current] :is(strong, span) {
+  color: var(--ink-2);
+}
+.cards {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cards > li {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--course);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+}
+.cardTime {
+  display: grid;
+  align-content: start;
+  gap: 0.125rem;
+  padding: 1.125rem 1.125rem;
+  border-inline-end: 1px solid var(--line);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.cardTime strong {
+  color: var(--ink);
+  font-size: var(--step-1);
+  font-weight: 600;
+}
+.cardBody {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  padding: 1.125rem 1.25rem;
+}
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  inline-size: 100%;
+}
+.cardHead h2 {
+  font-size: var(--step-1);
+}
+.cardCode {
+  color: var(--course);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+.cardFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+}
+.cardFacts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.cardFacts svg {
+  color: var(--text-3);
+}
+.mapLink {
+  font-size: var(--step--1);
+}
+@media (max-width: 600px) {
+  .cards > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cardTime {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--line);
+  }
+  .cardBody {
+    padding: 0.875rem 1rem;
+  }
 }
 .impact {
   display: grid;

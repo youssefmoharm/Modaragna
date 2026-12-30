@@ -9,11 +9,14 @@ import { insight } from './ns/insight';
 import { instructor } from './ns/instructor';
 import { labs } from './ns/labs';
 import { live } from './ns/live';
+import { map } from './ns/map';
 import { ops } from './ns/ops';
 import { org } from './ns/org';
 import { requests } from './ns/requests';
+import { roles } from './ns/roles';
 import { student } from './ns/student';
 import { ux } from './ns/ux';
+import { views } from './ns/views';
 
 export const en = {
   ...account.en,
@@ -26,10 +29,13 @@ export const en = {
   ...instructor.en,
   ...labs.en,
   ...live.en,
+  ...map.en,
   ...ops.en,
   ...org.en,
   ...requests.en,
+  ...roles.en,
   ...student.en,
   ...ux.en,
+  ...views.en,
 };
 export type Messages = typeof en;

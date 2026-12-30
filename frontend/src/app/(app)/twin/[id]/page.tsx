@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Gauge, TrendingUp, Users } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch, ServiceError } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import type { TwinArea, TwinBuilding } from '@/lib/types';
-import { PageHeader, Panel, Stat, ui } from '@/components/ui';
+import { PageHeader, Panel, Stat, StatGrid, ui } from '@/components/ui';
 import { StatusTag } from '@/components/twin/status';
 import { HistoryChart } from '@/components/twin/history-chart';
 import { AutoRefresh } from '@/components/auto-refresh';
@@ -58,15 +58,15 @@ export default async function BuildingPage({ params, searchParams }: { params: P
       </Link>
       <PageHeader title={pick(locale, b.name, b.nameAr)} lead={`${b.code} · ${fill(m.twin.refreshed, { time: f.time(data.generatedAt) })}`} actions={<StatusTag status={b.status} />} />
       <div className={s.stack}>
-        <div className={s.kpis}>
-          <Stat label={m.twin.now} value={b.count ?? '—'} note={fill(m.twin.ofCapacity, { capacity: b.capacity })} />
-          <Stat label={m.common.capacity} value={b.percent === null ? '—' : `${b.percent}%`} />
+        <StatGrid>
+          <Stat label={m.twin.now} icon={<Users size={17} />} value={b.count ?? '—'} note={fill(m.twin.ofCapacity, { capacity: b.capacity })} />
+          <Stat label={m.common.capacity} icon={<Gauge size={17} />} value={b.percent === null ? '—' : `${b.percent}%`} />
           <Stat
-            label={m.twin.forecast}
+            label={m.twin.forecast} icon={<TrendingUp size={17} />} tone="neutral"
             value={b.prediction ? b.prediction.predicted : '—'}
             note={b.prediction ? `${b.prediction.percent}%${b.prediction.lowConfidence ? ` · ${m.status.lowConfidence}` : ''}` : undefined}
           />
-        </div>
+        </StatGrid>
         <Panel
           title={`${m.twin.history}${area ? ` · ${pick(locale, area.name, area.nameAr)}` : ''}`}
           actions={

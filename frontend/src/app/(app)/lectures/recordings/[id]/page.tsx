@@ -39,7 +39,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         <ArrowLeft size={14} aria-hidden className="flip-rtl" />
         {m.review.back}
       </Link>
-      <PageHeader title={rec.title} lead={`${c?.code ?? ''} · ${f.date(rec.lectureDate)}`} />
+      <PageHeader title={rec.title} lead={`\u2068${c?.code ?? ''}\u2069 · ${f.date(rec.lectureDate)}`} />
       <MinutesReview data={{ recording: rec, minutes: mins.minutes, transcript: mins.transcript }} />
     </>
   );

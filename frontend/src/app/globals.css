@@ -1,6 +1,6 @@
 /*
  * Modaragna design tokens.
- * Navy and sky come from the logo; the page ground is the warm grey of the logo's building.
+ * Navy and sky come from the logo; white cards with a hairline border sit on a cool, quiet ground.
  * Amber and red are reserved for alerts and occupancy status, never decoration.
  * Type: Alexandria (the logo's own geometric shapes, Latin and Arabic) for headings and figures,
  * IBM Plex Sans Arabic for everything else.
@@ -11,18 +11,18 @@
   --ink: #06224a;
   --ink-2: #123a73;
   --steel: #1757b8;
-  --steel-soft: #e1ecfa;
-  --mist: #f4f4f1;
+  --steel-soft: #e8f0fa;
+  --mist: #f4f6f8;
   --paper: #ffffff;
-  --line: #e3e3dd;
-  --line-strong: #c6c8c6;
+  --line: #e3e8ee;
+  --line-strong: #c9d1db;
   --text: #0c1a30;
   --text-2: #435067;
   --text-3: #5a6476;
 
   /* the filled action colour, and the fixed navy used behind the navigation, heroes and the campus model */
-  --accent: #1757b8;
-  --accent-2: #0f469c;
+  --accent: #123a73;
+  --accent-2: #0a2850;
   --on-accent: #ffffff;
   --brand: #06224a;
   --brand-2: #0e3368;
@@ -52,6 +52,7 @@
   --series-1: #2e6bb8;
   --series-2: #d0681a;
   --series-3: #0f8f80;
+  --series-4: #8a5bb5;
 
   /* courses: one hue each, the same on every screen */
   --course-1: #1757b8;
@@ -61,7 +62,7 @@
   --course-5: #56700f;
   --course-6: #0a746e;
 
-  --radius: 12px;
+  --radius: 10px;
   --radius-sm: 7px;
   --focus: 0 0 0 3px rgb(23 87 184 / 0.4);
 
@@ -69,22 +70,24 @@
   --display: 'Alexandria', 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-  --step--1: 0.875rem;
-  --step-0: 1rem;
-  --step-1: 1.125rem;
-  --step-2: 1.375rem;
-  --step-3: 1.875rem;
-  --step-4: 2.75rem;
+  --step--1: 0.8125rem;
+  --step-0: 0.9375rem;
+  --step-1: 1rem;
+  --step-2: 1.1875rem;
+  --step-3: 1.5rem;
+  --step-4: 2rem;
 
-  --nav-w: 256px;
+  --nav-w: 252px;
+  --nav-rail: 68px;
+  --topbar-h: 60px;
 
   /* surfaces and lines used by components (dark values below) */
   --on-ink: #ffffff;
-  --surface-2: #f8f8f6;
-  --surface-3: #eef4fc;
-  --surface-4: #f3f7fd;
-  --surface-5: #f3f7fd;
-  --surface-6: #fafaf8;
+  --surface-2: #f8fafb;
+  --surface-3: #eff5fc;
+  --surface-4: #f4f8fd;
+  --surface-5: #f6f9fd;
+  --surface-6: #fafbfc;
   --ok-line: #bfe0cf;
   --warn-line: #efd6a4;
   --bad-line: #f0c2be;
@@ -100,7 +103,34 @@
   --slot-line: #b6cdeb;
   --scrim: rgb(6 20 44 / 0.5);
   --scrim-nav: rgb(6 20 44 / 0.5);
-  --shadow: 0 16px 48px rgb(6 24 54 / 0.18);
+  --shadow: 0 18px 48px rgb(6 24 54 / 0.18);
+  --shadow-1: 0 1px 2px rgb(16 32 60 / 0.05);
+  --shadow-2: 0 6px 18px rgb(16 32 60 / 0.1);
+
+  /* spacing scale: 4 8 12 16 20 24 32 */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.25rem;
+  --s-6: 1.5rem;
+  --s-8: 2rem;
+
+  /* the illustrated campus map */
+  --map-ground: #f3ecdc;
+  --map-lawn: #d3ddb6;
+  --map-road: #c3c8cd;
+  --map-road-line: #f6f7f8;
+  --map-path: #fffaf0;
+  --map-tree: #4c7a56;
+  --map-tree-2: #6b9a68;
+  --map-wall: #c9785a;
+  --map-wall-2: #ad5f44;
+  --map-roof: #e7ab90;
+  --map-roof-2: #f1c4ae;
+  --map-window: #7d3f2b;
+  --map-shadow: rgb(90 70 40 / 0.18);
+  --map-water: #a9cfe0;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -136,6 +166,23 @@
   --series-1: #5b97e0;
   --series-2: #dd803c;
   --series-3: #2cb19f;
+  --series-4: #a47fd6;
+  --shadow-1: none;
+  --shadow-2: 0 6px 18px rgb(0 0 0 / 0.4);
+  --map-ground: #1b2531;
+  --map-lawn: #213629;
+  --map-road: #33414f;
+  --map-road-line: #52616f;
+  --map-path: #2a3643;
+  --map-tree: #2f5c40;
+  --map-tree-2: #3f7350;
+  --map-wall: #9c5a43;
+  --map-wall-2: #7c4532;
+  --map-roof: #b97a62;
+  --map-roof-2: #c98d76;
+  --map-window: #f0c987;
+  --map-shadow: rgb(0 0 0 / 0.35);
+  --map-water: #27506a;
   --course-1: #86b6f5;
   --course-2: #a5bad3;
   --course-3: #b9a0f5;
@@ -196,6 +243,23 @@
     --series-1: #5b97e0;
     --series-2: #dd803c;
     --series-3: #2cb19f;
+    --series-4: #a47fd6;
+    --shadow-1: none;
+    --shadow-2: 0 6px 18px rgb(0 0 0 / 0.4);
+    --map-ground: #1b2531;
+    --map-lawn: #213629;
+    --map-road: #33414f;
+    --map-road-line: #52616f;
+    --map-path: #2a3643;
+    --map-tree: #2f5c40;
+    --map-tree-2: #3f7350;
+    --map-wall: #9c5a43;
+    --map-wall-2: #7c4532;
+    --map-roof: #b97a62;
+    --map-roof-2: #c98d76;
+    --map-window: #f0c987;
+    --map-shadow: rgb(0 0 0 / 0.35);
+  --map-water: #27506a;
     --course-1: #86b6f5;
     --course-2: #a5bad3;
     --course-3: #b9a0f5;

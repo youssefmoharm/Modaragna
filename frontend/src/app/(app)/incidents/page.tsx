@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { DoorClosed, Hourglass, ShieldAlert, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { getI18n } from '@/i18n/server';
 import { getPlatform, requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
-import { PageHeader, Panel, Stat, ui } from '@/components/ui';
+import { PageHeader, Panel, Stat, StatGrid, ui } from '@/components/ui';
 import { IncidentList } from '@/components/labs/incidents';
 import type { Incident } from '@/components/labs/types';
 import s from '../pages.module.css';
@@ -25,12 +26,12 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title={m.labs.incidentsTitle} lead={(await getPlatform()).simulated ? m.labs.incidentsLead : m.live.incidentsLead} />
       <div className={s.stack}>
-        <div className={s.kpis}>
-          <Stat label={m.labs.statOpen} value={f.number(sum.openIncidents)} />
-          <Stat label={m.labs.statHigh} value={f.number(sum.highIncidents)} />
-          <Stat label={m.labs.statDenied7} value={f.number(sum.denied7d)} />
-          <Stat label={m.labs.statPending} value={f.number(sum.pendingGrants)} />
-        </div>
+        <StatGrid>
+          <Stat label={m.labs.statOpen} icon={<ShieldAlert size={17} />} value={f.number(sum.openIncidents)} />
+          <Stat label={m.labs.statHigh} icon={<TriangleAlert size={17} />} tone="bad" value={f.number(sum.highIncidents)} />
+          <Stat label={m.labs.statDenied7} icon={<DoorClosed size={17} />} tone="warn" value={f.number(sum.denied7d)} />
+          <Stat label={m.labs.statPending} icon={<Hourglass size={17} />} tone="neutral" value={f.number(sum.pendingGrants)} />
+        </StatGrid>
         <nav className={ui.segmented} aria-label={m.labs.incidentsTitle} style={{ justifySelf: 'start' }}>
           {FILTERS.map((x) => (
             <Link key={x} href={`/incidents?status=${x}`} aria-current={x === status ? 'page' : undefined}>

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { CircleCheck, CircleX, Inbox, TriangleAlert } from 'lucide-react';
 import Link from "next/link";
 import { getI18n } from "@/i18n/server";
 import { requireRole } from "@/lib/session";
 import { serverFetch } from "@/lib/api-server";
 import type { TimetableSession } from "@/lib/types";
-import { Notice, PageHeader, Panel, Stat, ui } from "@/components/ui";
+import { Notice, PageHeader, Panel, Stat, StatGrid, ui } from "@/components/ui";
 import { NewRequest } from "@/components/requests/new-request";
 import { RequestList } from "@/components/requests/request-list";
 import type { RoomRequest } from "@/components/requests/types";
@@ -49,21 +50,21 @@ export default async function RequestsPage({
       <>
         <PageHeader title={m.requests.title} lead={m.requests.leadAdmin} />
         <div className={s.stack}>
-          <div className={s.kpis}>
-            <Stat label={m.requests.statOpen} value={count(open)} />
+          <StatGrid>
+            <Stat label={m.requests.statOpen} icon={<Inbox size={17} />} value={count(open)} />
             <Stat
-              label={m.requests.statUrgent}
+              label={m.requests.statUrgent} icon={<TriangleAlert size={17} />} tone="warn"
               value={count((r) => open(r) && r.priority >= 60)}
             />
             <Stat
-              label={m.requests.statApproved}
+              label={m.requests.statApproved} icon={<CircleCheck size={17} />} tone="ok"
               value={count((r) => r.status === "approved")}
             />
             <Stat
-              label={m.requests.statRejected}
+              label={m.requests.statRejected} icon={<CircleX size={17} />} tone="neutral"
               value={count((r) => r.status === "rejected")}
             />
-          </div>
+          </StatGrid>
           <nav
             className={ui.segmented}
             aria-label={m.requests.title}

@@ -5,6 +5,8 @@
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
 }
 .stage {
   display: flex;

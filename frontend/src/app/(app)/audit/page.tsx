@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { CircleCheck, CircleX, ShieldX } from 'lucide-react';
+import { CircleCheck, CircleX, History, LogIn, ShieldX } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
-import { Button, ButtonLink, Empty, Input, PageHeader, Panel, Select, Stat, Tag, ui } from '@/components/ui';
+import { Button, ButtonLink, Empty, Input, PageHeader, Panel, Select, Stat, StatGrid, Tag, ui } from '@/components/ui';
 import s from '../pages.module.css';
 
 export const metadata: Metadata = { title: 'Audit log' };
@@ -57,12 +57,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title={m.audit.title} lead={m.audit.lead} />
       <div className={s.stack}>
-        <div className={s.kpis}>
-          <Stat label={m.audit.signIns} value={f.number(summary.signIns24h)} />
-          <Stat label={m.audit.failedSignIns} value={f.number(summary.failedSignIns24h)} />
-          <Stat label={m.audit.denied} value={f.number(summary.denied24h)} />
-          <Stat label={m.audit.oldest} value={summary.oldest ? f.date(summary.oldest) : '—'} />
-        </div>
+        <StatGrid>
+          <Stat label={m.audit.signIns} icon={<LogIn size={17} />} value={f.number(summary.signIns24h)} />
+          <Stat label={m.audit.failedSignIns} icon={<CircleX size={17} />} tone="warn" value={f.number(summary.failedSignIns24h)} />
+          <Stat label={m.audit.denied} icon={<ShieldX size={17} />} tone="bad" value={f.number(summary.denied24h)} />
+          <Stat label={m.audit.oldest} icon={<History size={17} />} tone="neutral" value={summary.oldest ? f.date(summary.oldest) : '—'} />
+        </StatGrid>
         <form className={s.toolbar} method="get" role="search" style={{ marginBlockEnd: 0 }}>
           <div style={{ flex: '2 1 220px' }}>
             <label className={ui.label} htmlFor="a-user">{m.audit.user}</label>

@@ -7,7 +7,7 @@ import { Wrench } from 'lucide-react';
 import { useI18n } from '@/i18n/client';
 import { api } from '@/lib/api-client';
 import { fill } from '@/lib/format';
-import { Button, Empty, Field, Input, Notice, Select, Tag, Textarea, ui, type Tone } from '@/components/ui';
+import { Button, Empty, Field, Input, Notice, SearchField, Select, Tag, Textarea, ui, type Tone } from '@/components/ui';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { useSubmit } from '@/components/ui/use-submit';
 import s from '../labs/labs.module.css';
@@ -123,10 +123,26 @@ export function TicketList({ items, canManage, repeat }: { items: Ticket[]; canM
   const { m, f } = useI18n();
   const n = useNames();
   const [resolving, setResolving] = useState<Ticket | null>(null);
+  const [q, setQ] = useState('');
+  const [priority, setPriority] = useState('');
+  const needle = q.trim().toLowerCase();
+  const shown = items.filter((t) => (!priority || t.priority === priority) && (!needle || `${t.title} ${t.description} ${t.buildingCode} ${t.spaceName} ${t.spaceNameAr ?? ''} ${t.equipmentName ?? ''} ${t.equipmentNameAr ?? ''}`.toLowerCase().includes(needle)));
   if (!items.length) return <Empty icon={<Wrench aria-hidden />} title={m.maint.empty}>{m.maint.emptyLead}</Empty>;
   return (
     <>
-      <div className={ui.tableWrap} tabIndex={0}>
+      <div className={s.tools}>
+        <SearchField aria-label={m.views.searchFaults} placeholder={m.views.searchFaults} value={q} onChange={(e) => setQ(e.target.value)} />
+        <Select aria-label={m.maint.priority} value={priority} onChange={(e) => setPriority(e.target.value)}>
+          <option value="">{m.views.anyPriority}</option>
+          {(['high', 'medium', 'low'] as const).map((p) => (
+            <option key={p} value={p}>
+              {m.maint[`priority_${p}`]}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {shown.length === 0 ? <Empty icon={<Wrench aria-hidden />} title={m.views.noMatch} /> : null}
+      <div className={ui.tableWrap} tabIndex={0} hidden={shown.length === 0}>
         <table className={ui.table}>
           <thead>
             <tr>
@@ -143,7 +159,7 @@ export function TicketList({ items, canManage, repeat }: { items: Ticket[]; canM
             </tr>
           </thead>
           <tbody>
-            {items.map((t) => (
+            {shown.map((t) => (
               <tr key={t.id}>
                 <td>
                   <Tag tone={PRIORITY_TONE[t.priority]}>{m.maint[`priority_${t.priority}`]}</Tag>

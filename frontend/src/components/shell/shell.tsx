@@ -3,17 +3,20 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import * as Dropdown from '@radix-ui/react-dropdown-menu';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
-  Activity, BarChart3, Bell, BookOpen, Building2, CalendarDays, Camera, Check, FileText, FlaskConical, Gauge, Hammer, House, Inbox, Info, Languages,
+  Activity, BarChart3, Bell, BookOpen, Building2, CalendarDays, Camera, Check, ChevronDown, ChevronRight, FileText, FlaskConical, Gauge, Hammer, House, Inbox, Info, Languages,
   Layers, LogOut, Map, Menu, MessageSquareText,
-  Mic, Moon, QrCode, Search, Settings, ShieldCheck, Siren, SlidersHorizontal, Sun, Users, Wrench, X, Zap,
+  Mic, Moon, PanelLeft, QrCode, Search, Settings, ShieldCheck, Siren, SlidersHorizontal, Sun, Users, Wrench, X, Zap,
 } from 'lucide-react';
 import type { Role } from '@modaragna/contracts';
 import { useI18n } from '@/i18n/client';
 import { fill } from '@/lib/format';
-import { Avatar } from '@/components/ui';
-import { navFor } from './nav-items';
+import { Avatar, cx, ui } from '@/components/ui';
+import { Tooltip } from '@/components/ui/tooltip';
+import { NAV_COOKIE } from '@/lib/nav-state';
+import { DETAIL_CRUMB, navFor, tabsFor } from './nav-items';
 import { IdleGuard } from './idle-guard';
 import { useLocaleSwitch } from './use-locale';
 import { CommandPalette } from './palette';
@@ -31,10 +34,11 @@ const ICONS: Record<string, typeof Bell> = {
 
 export type ShellUser = { fullName: string; fullNameAr: string | null; role: Role; email: string };
 
-export function Shell({ user, unread: initialUnread, simulated, children }: { user: ShellUser; unread: number; simulated: boolean; children: ReactNode }) {
+export function Shell({ user, unread: initialUnread, simulated, rail: initialRail, children }: { user: ShellUser; unread: number; simulated: boolean; rail: boolean; children: ReactNode }) {
   const { m, locale } = useI18n();
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const [rail, setRail] = useState(initialRail);
   const [unread, setUnread] = useState(initialUnread);
   const switchLocale = useLocaleSwitch();
   const name = locale === 'ar' && user.fullNameAr ? user.fullNameAr : user.fullName;
@@ -42,6 +46,16 @@ export function Shell({ user, unread: initialUnread, simulated, children }: { us
   // The longest matching href wins, so /campus/cameras does not also light up /campus.
   const allHrefs = groups.flatMap((g) => g.items.map((i) => i.href));
   const active = allHrefs.filter((h) => path === h || path.startsWith(`${h}/`)).sort((a, b) => b.length - a.length)[0];
+
+  const activeGroup = groups.find((g) => g.items.some((i) => i.href === active));
+  const activeItem = activeGroup?.items.find((i) => i.href === active);
+  const detail = DETAIL_CRUMB.find(([re]) => re.test(path))?.[1];
+
+  // The server reads this cookie, so the sidebar is already the right width on the next load.
+  const toggleRail = () => {
+    setRail(!rail);
+    document.cookie = `${NAV_COOKIE}=${rail ? 'full' : 'rail'}; path=/; max-age=31536000; samesite=lax`;
+  };
 
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
@@ -83,11 +97,11 @@ export function Shell({ user, unread: initialUnread, simulated, children }: { us
       {m.nav.language}
     </button>
   );
-  // Phones get the role's main screens within thumb reach; the menu still holds everything.
-  const tabs = groups.filter((g) => g.label !== 'groupAccount').flatMap((g) => g.items).slice(0, 5);
+  // Phones get the role's main screens within thumb reach.
+  const tabs = tabsFor(user.role);
 
   return (
-    <div className={s.root}>
+    <div className={s.root} data-rail={rail}>
       <a href="#main" className="skip-link">
         {m.nav.skip}
       </a>
@@ -97,7 +111,9 @@ export function Shell({ user, unread: initialUnread, simulated, children }: { us
         <div className={s.groups}>
           {groups.map((g) => (
             <div className={s.group} key={g.label}>
-              <div className={s.groupLabel}>{m.nav[g.label]}</div>
+              <div className={s.groupLabel}>
+                <span>{m.nav[g.label]}</span>
+              </div>
               <ul className={s.list}>
                 {g.items
                   .filter((item) => item.href !== '/notifications') // the bell in the top bar
@@ -105,10 +121,12 @@ export function Shell({ user, unread: initialUnread, simulated, children }: { us
                     const Icon = ICONS[item.icon] ?? FileText;
                     return (
                       <li key={item.href}>
-                        <Link href={item.href} className={s.link} aria-current={active === item.href ? 'page' : undefined}>
-                          <Icon size={19} strokeWidth={1.75} aria-hidden />
-                          {m.nav[item.label]}
-                        </Link>
+                        <Tooltip label={m.nav[item.label]} on={rail} side={locale === 'ar' ? 'left' : 'right'}>
+                          <Link href={item.href} className={s.link} aria-current={active === item.href ? 'page' : undefined}>
+                            <Icon size={18} strokeWidth={1.75} aria-hidden />
+                            <span>{m.nav[item.label]}</span>
+                          </Link>
+                        </Tooltip>
                       </li>
                     );
                   })}
@@ -121,14 +139,12 @@ export function Shell({ user, unread: initialUnread, simulated, children }: { us
           {themeButton}
         </div>
         <div className={s.foot}>
-          <Avatar name={name} />
-          <div className={s.who}>
-            <strong>{name}</strong>
-            <span>{m.roles[user.role]}</span>
-          </div>
-          <button type="button" className={s.signOut} onClick={signOut} aria-label={m.common.signOut} title={m.common.signOut}>
-            <LogOut size={18} aria-hidden className="flip-rtl" />
-          </button>
+          <Tooltip label={m.common.signOut} on={rail} side={locale === 'ar' ? 'left' : 'right'}>
+            <button type="button" className={s.link} onClick={signOut}>
+              <LogOut size={18} strokeWidth={1.75} aria-hidden className="flip-rtl" />
+              <span>{m.common.signOut}</span>
+            </button>
+          </Tooltip>
         </div>
       </nav>
       <div className={s.main}>
@@ -137,6 +153,28 @@ export function Shell({ user, unread: initialUnread, simulated, children }: { us
             {open ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
           </button>
           <div className={s.topBrand}>{brand}</div>
+          <button type="button" className={cx(s.tool, s.railToggle)} onClick={toggleRail} aria-expanded={!rail} aria-controls="app-nav" aria-label={rail ? m.nav.expand : m.nav.collapse} title={rail ? m.nav.expand : m.nav.collapse}>
+            <PanelLeft size={18} aria-hidden className="flip-rtl" />
+          </button>
+          <nav className={cx(ui.crumbs, s.crumbs)} aria-label={m.nav.crumbs}>
+            <ol>
+              {activeGroup && activeItem ? (
+                <Fragment>
+                  <li>
+                    <span>{m.nav[activeGroup.label]}</span>
+                    <ChevronRight size={14} aria-hidden className="flip-rtl" />
+                  </li>
+                  <li>{detail ? <Link href={activeItem.href}>{m.nav[activeItem.label]}</Link> : <span aria-current="page">{m.nav[activeItem.label]}</span>}</li>
+                  {detail ? (
+                    <li>
+                      <ChevronRight size={14} aria-hidden className="flip-rtl" />
+                      <span aria-current="page">{m.nav[detail]}</span>
+                    </li>
+                  ) : null}
+                </Fragment>
+              ) : null}
+            </ol>
+          </nav>
           <button type="button" className={p.trigger} onClick={() => setSearchOpen(true)} aria-label={m.palette.open} aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}>
             <Search size={18} aria-hidden />
             <span>{m.palette.placeholder}</span>
@@ -151,6 +189,45 @@ export function Shell({ user, unread: initialUnread, simulated, children }: { us
               <Bell size={19} aria-hidden />
               {unread > 0 ? <span className={s.count}>{unread > 99 ? '99+' : unread}</span> : null}
             </Link>
+            <Dropdown.Root modal={false} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+              <Dropdown.Trigger className={s.account} aria-label={m.nav.accountMenu}>
+                <Avatar name={name} />
+                <span className={s.who}>
+                  <strong>{name}</strong>
+                  <span>{m.roles[user.role]}</span>
+                </span>
+                <ChevronDown size={15} aria-hidden />
+              </Dropdown.Trigger>
+              <Dropdown.Portal>
+                <Dropdown.Content className={ui.menu} align="end" sideOffset={8}>
+                  <div className={ui.menuHead}>
+                    <Avatar name={name} />
+                    <span>
+                      <strong>{name}</strong>
+                      <span>{user.email}</span>
+                    </span>
+                  </div>
+                  <Dropdown.Separator className={ui.menuSep} />
+                  <Dropdown.Item asChild className={ui.menuItem}>
+                    <Link href="/settings">
+                      <Settings size={16} aria-hidden />
+                      {m.nav.settings}
+                    </Link>
+                  </Dropdown.Item>
+                  <Dropdown.Item asChild className={ui.menuItem}>
+                    <Link href="/notifications">
+                      <Bell size={16} aria-hidden />
+                      {m.nav.notifications}
+                    </Link>
+                  </Dropdown.Item>
+                  <Dropdown.Separator className={ui.menuSep} />
+                  <Dropdown.Item className={ui.menuItem} onSelect={() => void signOut()}>
+                    <LogOut size={16} aria-hidden className="flip-rtl" />
+                    {m.common.signOut}
+                  </Dropdown.Item>
+                </Dropdown.Content>
+              </Dropdown.Portal>
+            </Dropdown.Root>
           </div>
         </header>
         <main id="main" className={s.content} tabIndex={-1} aria-label={fill(m.nav.signedInAs, { name })}>
@@ -162,7 +239,7 @@ export function Shell({ user, unread: initialUnread, simulated, children }: { us
             </p>
           ) : null}
         </main>
-        {tabs.length > 2 ? (
+        {tabs.length > 0 ? (
           <nav className={s.tabs} aria-label={m.nav.shortcuts}>
             {tabs.map((item) => {
               const Icon = ICONS[item.icon] ?? FileText;

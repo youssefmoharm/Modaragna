@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </div>
       {sp.expired ? <Notice tone="warn">{m.auth.expired}</Notice> : null}
       {sp.signedOut ? <Notice tone="ok">{m.auth.signedOut}</Notice> : null}
-      <LoginForm next={sp.next} demo={showDemo ? DEMO.map(([email, role]) => ({ email, role: m.roles[role] })) : []} />
+      <LoginForm next={sp.next} demo={showDemo ? DEMO.map(([email, role]) => ({ email, role })) : []} />
     </AuthFrame>
   );
 }

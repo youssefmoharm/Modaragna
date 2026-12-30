@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, CalendarDays, FlaskConical, Gauge, ListChecks, TriangleAlert } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
-import { Empty, Notice, PageHeader, Panel, Stat, Tag, ui } from '@/components/ui';
+import { Empty, Notice, PageHeader, Panel, Stat, StatGrid, Tag, ui } from '@/components/ui';
 import s from '../pages.module.css';
 
 export const metadata: Metadata = { title: 'Room use and forecast' };
@@ -134,13 +134,13 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
       <PageHeader title={t.title} lead={t.lead} />
       <div className={s.stack}>
         {tabs}
-        <div className={s.kpis}>
-          <Stat label={t.statClasses} value={f.number(fc.summary.classes)} note={`${f.date(fc.from)} – ${f.date(fc.to)}`} />
-          <Stat label={t.statOver} value={f.number(fc.summary.over)} />
-          <Stat label={t.statTight} value={f.number(fc.summary.tight)} />
-          <Stat label={t.statEnrolment} value={f.number(fc.summary.fromEnrolment)} />
-          <Stat label={t.statLabRequests} value={f.number(fc.summary.pendingLabRequests)} />
-        </div>
+        <StatGrid>
+          <Stat label={t.statClasses} icon={<CalendarDays size={17} />} value={f.number(fc.summary.classes)} note={`${f.date(fc.from)} – ${f.date(fc.to)}`} />
+          <Stat label={t.statOver} icon={<TriangleAlert size={17} />} tone="bad" value={f.number(fc.summary.over)} />
+          <Stat label={t.statTight} icon={<Gauge size={17} />} tone="warn" value={f.number(fc.summary.tight)} />
+          <Stat label={t.statEnrolment} icon={<ListChecks size={17} />} tone="neutral" value={f.number(fc.summary.fromEnrolment)} />
+          <Stat label={t.statLabRequests} icon={<FlaskConical size={17} />} tone="neutral" value={f.number(fc.summary.pendingLabRequests)} />
+        </StatGrid>
         <Notice tone="info">
           {fill(t.method, { n: fc.method.historyMeetings, min: fc.method.minHistory })}{' '}
           {bt.mae === null ? t.backtestNone : fill(t.backtest, { classes: bt.classes, mae: f.number(bt.mae) })}

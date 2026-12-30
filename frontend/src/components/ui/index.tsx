@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, Info, Loader2, OctagonAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Loader2, OctagonAlert, Search } from 'lucide-react';
 import s from './ui.module.css';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -155,13 +155,58 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
   );
 }
 
-export function Stat({ label, value, note }: { label: ReactNode; value: ReactNode; note?: ReactNode }) {
-  return (
-    <div className={s.stat}>
+type StatProps = { label: ReactNode; value: ReactNode; note?: ReactNode; icon?: ReactNode; tone?: Tone; href?: string; percent?: number | null };
+/** One key figure. With href the whole card opens the screen the number comes from. */
+export function Stat({ label, value, note, icon, tone = 'info', href, percent }: StatProps) {
+  const body = (
+    <>
       <span className={s.statLabel}>{label}</span>
+      {icon ? (
+        <span className={s.statIcon} data-tone={tone} aria-hidden>
+          {icon}
+        </span>
+      ) : null}
       <span className={s.statValue}>{value}</span>
+      {percent !== undefined ? (
+        <span className={s.statBar}>
+          <Progress percent={percent ?? 0} />
+        </span>
+      ) : null}
       {note ? <span className={s.statNote}>{note}</span> : null}
+    </>
+  );
+  return href ? (
+    <Link href={href} className={s.stat}>
+      {body}
+    </Link>
+  ) : (
+    <div className={s.stat}>{body}</div>
+  );
+}
+
+export function StatGrid({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <div className={s.statGrid} role={label ? 'group' : undefined} aria-label={label}>
+      {children}
     </div>
+  );
+}
+
+/** A share as a bar. Decorative: write the value next to it. */
+export function Progress({ percent, tone, color }: { percent: number; tone?: 'ok' | 'warn' | 'bad'; color?: string }) {
+  return (
+    <span className={s.progress} data-tone={tone} aria-hidden>
+      <span style={{ width: `${Math.min(100, Math.max(0, percent))}%`, background: color }} />
+    </span>
+  );
+}
+
+export function SearchField(props: ComponentProps<'input'>) {
+  return (
+    <span className={s.searchField}>
+      <Search size={16} aria-hidden />
+      <Input type="search" {...props} />
+    </span>
   );
 }
 
