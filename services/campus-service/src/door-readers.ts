@@ -81,6 +81,6 @@ export function doorReaderRoutes(ctx: ServiceContext, { attempt, audit, loadLab 
     const [r] = await sql`select count(*)::int as n, max(last_seen_at) as seen, count(*) filter (where last_seen_at > now() - interval '7 days')::int as recent from lab_door_readers where active`;
     const n = r!.n as number;
     // A reader speaks only when a card is read, so a quiet week is the first sign that something is wrong.
-    return { items: [{ key: 'door_readers', state: !n ? 'unconfigured' : r!.recent ? 'real' : 'unavailable', detail: r!.seen ? (r!.seen as Date).toISOString() : undefined }] };
+    return { items: [{ key: 'door_readers', state: !n ? 'not_configured' : r!.recent ? 'connected' : 'unavailable', detail: r!.seen ? { devices: n, lastSeen: (r!.seen as Date).toISOString() } : { devices: n } }] };
   });
 }

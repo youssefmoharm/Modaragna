@@ -50,3 +50,13 @@ describe('transcribe', () => {
     await expect(run()).rejects.toThrow(/could not be reached/);
   });
 });
+
+describe('integration states', () => {
+  it('says simulated or not set up without asking anyone, and unavailable when nothing answers', async () => {
+    const { integrationStates } = await import('../src/adapters.js');
+    const state = async (env: Record<string, string>) => Object.fromEntries((await integrationStates(env)).map((i) => [i.key, i.state]));
+    expect(await state({ SIMULATE_EXTERNALS: 'true' })).toEqual({ transcription: 'simulated', lecture_ai: 'not_configured' });
+    expect(await state({ SIMULATE_EXTERNALS: 'false' })).toEqual({ transcription: 'not_configured', lecture_ai: 'not_configured' });
+    expect(await state({ ASR_URL: 'http://127.0.0.1:9/v1' })).toMatchObject({ transcription: 'unavailable' });
+  });
+});

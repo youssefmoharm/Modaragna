@@ -2,8 +2,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { minutesContent } from '@modaragna/contracts';
-import { badRequest, conflict, createService, every, forbidden, loadConfig, notFound, notify, start } from '@modaragna/service-kit';
-import { generateMinutes, transcribe } from './adapters.js';
+import { badRequest, conflict, createOutbox, createService, every, forbidden, loadConfig, notFound, notify, start } from '@modaragna/service-kit';
+import { generateMinutes, integrationStates, transcribe } from './adapters.js';
 import { sampleTranscriptFor } from './samples.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -21,6 +21,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     bodyLimit: 2 * 1024 * 1024,
   });
   const { app, sql, call } = ctx;
+  const outbox = createOutbox(ctx, opts);
   const audit = (req: Parameters<typeof ctx.user>[0], action: string, detail: Record<string, unknown>) =>
     call('user', '/internal/audit', { body: { userId: ctx.user(req).userId, action, result: 'success', detail, ip: req.ip } }).catch(() => {});
   const setStatus = (id: string, status: string, reason: string | null = null) =>
@@ -55,7 +56,12 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
         insert into minutes (recording_id, course_id, instructor_id, lecture_title, lecture_date, content, generator)
         values (${id}, ${rec.courseId}, ${rec.instructorId}, ${rec.title}, ${rec.lectureDate}, ${sql.json(content as never)}, ${generator})
         on conflict (recording_id) do update set content = excluded.content, generator = excluded.generator, status = 'draft', published_at = null, edited_at = null`;
-      await sql`update jobs set state = 'done', finished_at = now(), last_error = null where recording_id = ${id}`;
+      await sql.begin(async (tx) => {
+        const [again] = await tx`update jobs set state = 'done', finished_at = now(), last_error = null where recording_id = ${id} returning attempts`;
+        // Working on a second try ends the alarm of the first.
+        if ((again?.attempts as number) > 1) await outbox.emit(tx, { type: 'system.processing_failed', phase: 'cleared', key: id });
+      });
+      outbox.kick();
       await setStatus(id, 'ready');
       await notify(call, {
         userIds: [rec.instructorId],
@@ -69,7 +75,11 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     } catch (err) {
       const reason = (err as Error).message.slice(0, 280);
       app.log.error({ err, recordingId: id }, 'minutes job failed');
-      await sql`update jobs set state = 'failed', finished_at = now(), last_error = ${reason} where recording_id = ${id}`;
+      await sql.begin(async (tx) => {
+        await tx`update jobs set state = 'failed', finished_at = now(), last_error = ${reason} where recording_id = ${id}`;
+        await outbox.emit(tx, { type: 'system.processing_failed', key: id, params: { lecture: rec?.title ?? id, error: reason }, link: '/integrations' });
+      });
+      outbox.kick();
       await setStatus(id, 'failed', reason).catch(() => {});
       if (rec)
         await notify(call, {
@@ -88,6 +98,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
   }
 
   const svc = { preHandler: ctx.requireService };
+  app.get('/internal/integrations', svc, async () => ({ items: await integrationStates() }));
   app.post('/internal/jobs', svc, async (req) => {
     const { recordingId } = ctx.parse(z.object({ recordingId: z.uuid() }), req.body);
     await sql`
@@ -239,7 +250,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
       await drain();
     }, app.log);
   }
-  return Object.assign(ctx, { processNext, drain });
+  return Object.assign(ctx, { processNext, drain, outbox });
 }
 
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) await start(await buildApp());

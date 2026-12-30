@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { notFound, type ServiceContext } from '@modaragna/service-kit';
-import { cardNumber, ROLES } from '@modaragna/contracts';
+import { cardNumber, ROLES, simulateExternals } from '@modaragna/contracts';
 import { recordAudit } from '../audit.js';
 import type { UserConfig } from '../config.js';
 
@@ -98,4 +98,11 @@ export function internalRoutes(ctx: ServiceContext<UserConfig>) {
              (select array_agg(instructor_id) from course_instructors ci where ci.course_id = c.id) as instructor_ids
       from courses c order by code`,
   }));
+
+  /* The student information system: the demo reads a simulated one; a live installation imports files instead. */
+  app.get('/internal/integrations', guard, async () => {
+    if (!simulateExternals()) return { items: [{ key: 'sis', state: 'not_configured' }] };
+    const [last] = await sql`select finished_at, error from sis_sync_runs order by id desc limit 1`;
+    return { items: [{ key: 'sis', state: last?.error ? 'unavailable' : 'simulated', detail: last?.finishedAt ? { lastSync: (last.finishedAt as Date).toISOString() } : undefined }] };
+  });
 }

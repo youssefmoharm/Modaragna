@@ -2,8 +2,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { simulateExternals, areaStatus, COUNT_INTERVAL_SECONDS, OFFLINE_ALERT_MINUTES, OFFLINE_UNAVAILABLE_MINUTES } from '@modaragna/contracts';
-import { conflict, createService, every, HttpError, loadConfig, notify, start, type ServiceContext } from '@modaragna/service-kit';
+import { conflict, createOutbox, createService, every, HttpError, loadConfig, notify, start, type ServiceContext } from '@modaragna/service-kit';
 import { countPeople, type Frame } from './counter.js';
+import { createWatch } from './watch.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -19,6 +20,8 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     migrationsDir: process.env.MIGRATIONS_DIR ?? path.resolve(here, '../migrations'),
   });
   const { app, sql, call } = ctx;
+  const outbox = createOutbox(ctx, opts);
+  const watch = createWatch(ctx, outbox);
 
   /* ---------- FR 4.1, 4.3, 4.7: count every 60 s, discard frames, never in teaching rooms ---------- */
   async function countCycle(now = new Date()) {
@@ -110,8 +113,15 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
       update camera_health set alerted_at = now()
       where not online and alerted_at is null and offline_since < now() - make_interval(mins => ${OFFLINE_ALERT_MINUTES})
       returning camera_id, area_id, purpose, offline_since`;
-    if (!due.length) return;
+    // Every camera that is past the limit now, and through what is missing here, those that came back.
+    const off = await sql`select camera_id, offline_since from camera_health where not online and alerted_at is not null`;
+    const [open] = await sql`select 1 from watch_state where type = 'occupancy.sensor_offline' limit 1`;
+    if (!due.length && !off.length && !open) return;
     const { items: cameras } = await call<{ items: Camera[] }>('campus', '/internal/cameras');
+    await watch.cameras(off.map((o) => {
+      const cam = cameras.find((c) => c.id === o.cameraId);
+      return { cameraId: String(o.cameraId), label: cam?.label ?? String(o.cameraId), area: cam?.spaceName ?? '', spaceId: cam?.spaceId ?? null, buildingId: cam?.buildingId ?? null, minutes: OFFLINE_ALERT_MINUTES };
+    }));
     for (const d of due) {
       const cam = cameras.find((c) => c.id === d.cameraId);
       await notify(call, {
@@ -176,6 +186,8 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     });
   }
 
+  const watchAreas = async () => watch.areas(await currentAreas());
+
   const readGuard = { preHandler: ctx.requirePermission('occupancy.read') };
   const range = z.object({
     from: z.iso.datetime({ offset: true }).or(z.iso.date()),
@@ -237,8 +249,9 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
   if (opts.jobs !== false) {
     every(sql, 'occupancy.count', COUNT_INTERVAL_SECONDS, () => countCycle(), app.log);
     every(sql, 'occupancy.offline-alerts', 60, offlineAlerts, app.log, false);
+    every(sql, 'occupancy.watch', 60, watchAreas, app.log, false);
   }
-  return Object.assign(ctx, { countCycle, offlineAlerts, currentAreas });
+  return Object.assign(ctx, { countCycle, offlineAlerts, currentAreas, watchAreas, outbox });
 }
 
 function internal(
@@ -261,6 +274,13 @@ function internal(
     return {
       items: await sql`select area_id, extract(epoch from (now() - min(counted_at))) / 86400 as days from counts where area_id in ${sql(areaIds)} group by area_id`,
     };
+  });
+  /* People counters: simulated, connected and reporting, connected but silent, or not set up. */
+  app.get('/internal/integrations', svc, async () => {
+    if (simulateExternals()) return { items: [{ key: 'people_counters', state: 'simulated' }] };
+    const [c] = await sql`select count(*)::int as n, count(*) filter (where online)::int as online from camera_health where purpose = 'occupancy'`;
+    const n = c!.n as number;
+    return { items: [{ key: 'people_counters', state: !n ? 'not_configured' : (c!.online as number) ? 'connected' : 'unavailable', detail: { devices: n, online: c!.online as number } }] };
   });
   app.get('/internal/camera-health', svc, async () => ({
     items: await sql`select camera_id, area_id, purpose, online, last_seen_at, offline_since, last_error, alerted_at from camera_health`,

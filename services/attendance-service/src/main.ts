@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { z } from 'zod';
-import { simulateExternals, correctionRequest, submitQrRequest, type Role } from '@modaragna/contracts';
+import { LATE_AFTER_MINUTES, simulateExternals, correctionRequest, submitQrRequest, type Role } from '@modaragna/contracts';
 import { badRequest, conflict, createService, every, forbidden, loadConfig, notFound, start, type ServiceContext } from '@modaragna/service-kit';
 import { checkCode, codeFor, newSecret } from './qr.js';
 import { matchFace } from './faces.js';
@@ -10,6 +10,12 @@ import { instant, local } from './clock.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OPEN_BEFORE_MIN = 10;
+/** Minutes after the start from which a check-in is late. ATTENDANCE_LATE_MINUTES changes it for the installation. */
+export function lateAfterMinutes(): number {
+  const n = Number(process.env.ATTENDANCE_LATE_MINUTES || LATE_AFTER_MINUTES);
+  return Number.isInteger(n) && n >= 1 && n <= 240 ? n : LATE_AFTER_MINUTES;
+}
+export const statusAt = (startsAt: Date, now = new Date()): 'present' | 'late' => (now.getTime() - startsAt.getTime() > lateAfterMinutes() * 60_000 ? 'late' : 'present');
 
 type Session = { id: string; courseId: string; instructorId: string; roomId: string; weekday: string; startMin: number; endMin: number; deleted: boolean };
 type Space = { id: string; name: string; nameAr: string | null; buildingCode: string; kind: string; capacity: number; hasAttendanceCamera: boolean };
@@ -54,7 +60,8 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     const l = local(now);
     const due = (await sql`
       select * from sessions where not deleted and weekday = ${l.weekday}
-        and start_min - ${OPEN_BEFORE_MIN} <= ${l.minutes} and end_min > ${l.minutes}`) as unknown as Session[];
+        and start_min - ${OPEN_BEFORE_MIN} <= ${l.minutes} and end_min > ${l.minutes}
+        and not exists (select 1 from cancelled_dates c where c.session_id = sessions.id and c.on_date = ${l.date}::date)`) as unknown as Session[];
     for (const s of due) {
       const [exists] = await sql`select 1 from occurrences where session_id = ${s.id} and held_on = ${l.date}`;
       if (!exists) await openOccurrence(s, l.date, false, now);
@@ -97,8 +104,8 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
           frame = null; // NFR19: the frame is discarded after matching and never stored.
           for (const studentId of matched)
             await sql`
-              insert into records (occurrence_id, session_id, course_id, student_id, method)
-              values (${o.id}, ${o.sessionId}, ${o.courseId}, ${studentId}, 'face_recognition')
+              insert into records (occurrence_id, session_id, course_id, student_id, method, status)
+              values (${o.id}, ${o.sessionId}, ${o.courseId}, ${studentId}, 'face_recognition', ${statusAt(o.startsAt)})
               on conflict (occurrence_id, student_id) do nothing`;
           await sql`update occurrences set peak_detected = greatest(peak_detected, ${matched.size}) where id = ${o.id}`;
         } catch (err) {
@@ -126,7 +133,8 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     const sessions = await sql`select * from sessions where instructor_id = ${me.userId} and not deleted`;
     const occ = await sql`
       select o.id, o.session_id, o.held_on, o.starts_at, o.ends_at, o.method, o.closed_at, o.ad_hoc, o.peak_detected,
-             (select count(*)::int from records r where r.occurrence_id = o.id and r.status = 'present') as present
+             (select count(*)::int from records r where r.occurrence_id = o.id and r.status <> 'absent') as present,
+             (select count(*)::int from records r where r.occurrence_id = o.id and r.status = 'late') as late
       from occurrences o join sessions s on s.id = o.session_id
       where s.instructor_id = ${me.userId} order by o.starts_at desc limit 60`;
     return { today: l, sessions, occurrences: occ };
@@ -141,6 +149,8 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
       ctx.auditDenied(req, 'attendance.open');
       throw forbidden();
     }
+    const [off] = await sql`select 1 from cancelled_dates where session_id = ${s.id} and on_date = ${local().date}::date`;
+    if (off) throw conflict('class_cancelled', 'This class is cancelled today. Bring it back in the timetable first.');
     const o = await openOccurrence(s, local().date, true);
     await audit(req, 'attendance_opened', { occurrenceId: o.id, sessionId: s.id, method: o.method });
     return { occurrence: { id: o.id, method: o.method, endsAt: o.endsAt } };
@@ -181,7 +191,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
       })
       .sort((a, b) => a.fullName.localeCompare(b.fullName));
     const { qrSecret: _s, ...safe } = o;
-    return { occurrence: safe, course: course.course, enrolled: course.students.length, present: students.filter((s) => s.status === 'present').length, students };
+    return { occurrence: safe, course: course.course, enrolled: course.students.length, present: students.filter((s) => s.status !== 'absent').length, late: students.filter((s) => s.status === 'late').length, lateAfterMinutes: lateAfterMinutes(), students };
   });
 
   app.post<{ Params: { id: string; studentId: string } }>('/occurrences/:id/students/:studentId/correction', teacher, async (req) => {
@@ -205,7 +215,7 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
       return c;
     });
     if (!result) throw conflict('no_change', `The student is already marked ${body.status}.`);
-    await audit(req, 'attendance_corrected', { occurrenceId: o.id, studentId, to: body.status });
+    await audit(req, 'attendance_corrected', { occurrenceId: o.id, studentId, from: result.previousStatus, to: body.status, reason: body.reason });
     return { correction: result };
   });
 
@@ -232,12 +242,12 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     const course = await call<CourseInfo>('user', `/internal/courses/${o.courseId}`); // FR 15.1: SIS enrolment
     if (!course.students.some((s) => s.id === me.userId)) return fail('not_enrolled');
     const [rec] = await sql`
-      insert into records (occurrence_id, session_id, course_id, student_id, method)
-      values (${o.id}, ${o.sessionId}, ${o.courseId}, ${me.userId}, 'qr_code')
-      on conflict (occurrence_id, student_id) do nothing returning recorded_at`;
+      insert into records (occurrence_id, session_id, course_id, student_id, method, status)
+      values (${o.id}, ${o.sessionId}, ${o.courseId}, ${me.userId}, 'qr_code', ${statusAt(o.startsAt)})
+      on conflict (occurrence_id, student_id) do nothing returning recorded_at, status`;
     if (!rec) return fail('duplicate');
     await sql`insert into attempts (occurrence_id, student_id, method, accepted) values (${o.id}, ${me.userId}, 'qr_code', true)`;
-    return { accepted: true, recordedAt: rec.recordedAt, course: course.course };
+    return { accepted: true, status: rec.status, recordedAt: rec.recordedAt, course: course.course };
   });
 
   /* The student's sessions happening now, and whether they are already marked present */
@@ -266,6 +276,75 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
       : [];
     const attempts = await sql`select attempted_at, accepted, reason, method from attempts where student_id = ${me.userId} order by attempted_at desc limit 10`;
     return { records: await ownRecords(me.userId), heldPerCourse: held, attempts };
+  });
+
+  /* The student's whole history, absences included, a page at a time. */
+  app.get('/mine/history', { preHandler: ctx.requirePermission('attendance.own') }, async (req) => {
+    const me = ctx.user(req);
+    const q = ctx.parse(
+      z.object({
+        courseId: z.uuid().optional(), from: z.iso.date().optional(), to: z.iso.date().optional(), status: z.enum(['present', 'late', 'absent']).optional(),
+        page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20),
+      }),
+      req.query,
+    );
+    const { studying } = await call<{ studying: string[] }>('user', `/internal/users/${me.userId}/courses`);
+    const ids = q.courseId ? studying.filter((c) => c === q.courseId) : studying;
+    const none = { present: 0, late: 0, absent: 0 };
+    if (!ids.length) return { total: 0, page: q.page, pageSize: q.pageSize, items: [], counts: none, perCourse: [] };
+    // A class counts once it is over, or as soon as the student has a mark in it.
+    const base = sql`
+      select o.id, o.course_id, o.held_on::text as held_on, o.starts_at, o.ends_at, coalesce(r.status, 'absent') as status, r.recorded_at, r.method,
+        (select json_build_object('from', c.previous_status, 'to', c.updated_status, 'reason', c.reason) from corrections c
+          where c.occurrence_id = o.id and c.student_id = ${me.userId} order by c.id desc limit 1) as correction
+      from occurrences o left join records r on r.occurrence_id = o.id and r.student_id = ${me.userId}
+      where o.course_id in ${sql(ids)} and (r.id is not null or o.closed_at is not null or o.ends_at < now())
+        and (${q.from ?? null}::date is null or o.held_on >= ${q.from ?? null}::date) and (${q.to ?? null}::date is null or o.held_on <= ${q.to ?? null}::date)`;
+    const [items, counts] = await Promise.all([
+      sql`select * from (${base}) x where (${q.status ?? null}::text is null or status = ${q.status ?? null}) order by starts_at desc limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`,
+      sql`select course_id, status, count(*)::int as n from (${base}) x group by 1, 2`,
+    ]);
+    const of = (rows: Record<string, unknown>[]) => ({ ...none, ...Object.fromEntries((['present', 'late', 'absent'] as const).map((k) => [k, rows.filter((r) => r.status === k).reduce((a, r) => a + (r.n as number), 0)])) });
+    const all = of(counts);
+    return {
+      total: q.status ? all[q.status] : all.present + all.late + all.absent,
+      page: q.page, pageSize: q.pageSize, items, counts: all,
+      perCourse: ids.map((id) => ({ courseId: id, ...of(counts.filter((r) => r.courseId === id)) })),
+    };
+  });
+
+  /* One course over a period, for its instructors: every class, and every student with their share. */
+  app.get<{ Params: { id: string } }>('/courses/:id/report', teacher, async (req) => {
+    const me = ctx.user(req);
+    const id = ctx.parse(z.uuid(), req.params.id);
+    const q = ctx.parse(z.object({ from: z.iso.date().optional(), to: z.iso.date().optional() }), req.query);
+    const course = await call<CourseInfo>('user', `/internal/courses/${id}`);
+    if (!course.instructorIds.includes(me.userId)) {
+      ctx.auditDenied(req, 'attendance.course_report');
+      throw forbidden('You can only see the attendance of courses you teach.');
+    }
+    const held = sql`o.course_id = ${id} and o.starts_at < now() and (${q.from ?? null}::date is null or o.held_on >= ${q.from ?? null}::date) and (${q.to ?? null}::date is null or o.held_on <= ${q.to ?? null}::date)`;
+    const ids = course.students.map((s) => s.id);
+    const [classes, marks, names] = await Promise.all([
+      sql`select o.id, o.held_on::text as held_on, o.starts_at, o.method,
+            count(r.id) filter (where r.status = 'present')::int as present, count(r.id) filter (where r.status = 'late')::int as late
+          from occurrences o left join records r on r.occurrence_id = o.id where ${held} group by o.id order by o.starts_at desc limit 200`,
+      sql`select r.student_id, count(*) filter (where r.status = 'present')::int as present, count(*) filter (where r.status = 'late')::int as late
+          from records r join occurrences o on o.id = r.occurrence_id where ${held} group by 1`,
+      ids.length ? call<{ items: { id: string; fullName: string; fullNameAr: string | null; studentNumber: string | null }[] }>('user', '/internal/users/lookup', { body: { ids } }).then((r) => r.items) : [],
+    ]);
+    const n = classes.length;
+    return {
+      course: course.course, enrolled: ids.length, held: n, lateAfterMinutes: lateAfterMinutes(),
+      classes: classes.map((c) => ({ ...c, absent: Math.max(0, ids.length - (c.present as number) - (c.late as number)) })),
+      students: course.students.map((s) => {
+        const p = names.find((x) => x.id === s.id);
+        const m = marks.find((x) => x.studentId === s.id);
+        const present = (m?.present as number) ?? 0;
+        const late = (m?.late as number) ?? 0;
+        return { id: s.id, fullName: p?.fullName ?? '', fullNameAr: p?.fullNameAr ?? null, studentNumber: s.studentNumber, present, late, absent: Math.max(0, n - present - late), percent: n ? Math.round(((present + late) / n) * 1000) / 10 : null };
+      }).sort((a, b) => (a.percent ?? 101) - (b.percent ?? 101) || a.fullName.localeCompare(b.fullName)),
+    };
   });
 
   /* A direct request for someone else's records is refused and audited (FR 15.17, NFR20). */
@@ -315,12 +394,43 @@ function internal(ctx: ServiceContext, sql: ServiceContext['sql']) {
     return { ok: true };
   });
 
+  /* The coming dates on which a class is called off: the whole list each time, so a lost message repairs itself. */
+  app.put<{ Params: { id: string } }>('/internal/sessions/:id/cancellations', svc, async (req) => {
+    const id = ctx.parse(z.uuid(), req.params.id);
+    const { dates } = ctx.parse(z.object({ dates: z.array(z.iso.date()).max(400) }), req.body);
+    const today = local().date;
+    await sql.begin(async (tx) => {
+      await tx`delete from cancelled_dates where session_id = ${id} and on_date >= ${today}::date`;
+      for (const d of dates) await tx`insert into cancelled_dates (session_id, on_date) values (${id}, ${d}::date) on conflict do nothing`;
+      // Attendance opens 10 minutes early. If nobody has checked in yet, the opened class goes away with the cancellation.
+      if (dates.includes(today))
+        await tx`delete from occurrences o where o.session_id = ${id} and o.held_on = ${today}::date and not exists (select 1 from records r where r.occurrence_id = o.id)`;
+    });
+    return { ok: true };
+  });
+
+  /* Totals per course, week and room over a period. Counts only; no student is named. */
+  app.post('/internal/attendance/report', svc, async (req) => {
+    const b = ctx.parse(z.object({ from: z.iso.date(), to: z.iso.date() }).refine((x) => x.from <= x.to), req.body);
+    const rows = await sql`
+      select o.course_id, o.room_id, o.held_on::text as held_on, o.method,
+        count(r.id) filter (where r.status = 'present')::int as present, count(r.id) filter (where r.status = 'late')::int as late,
+        count(r.id) filter (where r.method = 'instructor_correction')::int as corrected
+      from occurrences o left join records r on r.occurrence_id = o.id
+      where o.held_on between ${b.from}::date and ${b.to}::date and o.starts_at < now() group by o.id`;
+    const [c] = await sql`select count(*)::int as n from corrections c join occurrences o on o.id = c.occurrence_id where o.held_on between ${b.from}::date and ${b.to}::date`;
+    return { classes: rows, corrections: c!.n as number };
+  });
+
+  /* There is no real face matching in this system: it is either simulated or switched off. */
+  app.get('/internal/integrations', svc, () => ({ items: [{ key: 'face_recognition', state: simulateExternals() ? 'simulated' : 'not_configured' }] }));
+
   /* getAverageAttendance(roomId, day, time) — FR 14.7 */
   app.post('/internal/average-attendance', svc, async (req) => {
     const b = ctx.parse(z.object({ roomId: z.uuid(), weekday: z.string(), startMin: z.number().int(), endMin: z.number().int() }), req.body);
     const [r] = await sql`
       select avg(present)::float as average, count(*)::int as sessions from (
-        select o.id, (select count(*) from records r where r.occurrence_id = o.id and r.status = 'present') as present
+        select o.id, (select count(*) from records r where r.occurrence_id = o.id and r.status <> 'absent') as present
         from occurrences o join sessions s on s.id = o.session_id
         where o.room_id = ${b.roomId} and s.weekday = ${b.weekday}
           and int4range(s.start_min, s.end_min) && int4range(${b.startMin}, ${b.endMin})
@@ -335,7 +445,7 @@ function internal(ctx: ServiceContext, sql: ServiceContext['sql']) {
     return {
       items: await sql`
         select o.session_id, o.room_id, o.held_on::text as held_on, o.ad_hoc,
-               (select count(*)::int from records r where r.occurrence_id = o.id and r.status = 'present') as present
+               (select count(*)::int from records r where r.occurrence_id = o.id and r.status <> 'absent') as present
         from occurrences o
         where o.held_on between ${b.from}::date and ${b.to}::date and o.starts_at < now()
         order by o.held_on desc`,
@@ -346,7 +456,7 @@ function internal(ctx: ServiceContext, sql: ServiceContext['sql']) {
   app.get<{ Params: { id: string } }>('/internal/sessions/:id/peaks', svc, async (req) => ({
     items: await sql`
       select o.held_on::text as date, o.method, o.peak_detected,
-             (select count(*)::int from records r where r.occurrence_id = o.id and r.status = 'present') as present
+             (select count(*)::int from records r where r.occurrence_id = o.id and r.status <> 'absent') as present
       from occurrences o where o.session_id = ${ctx.parse(z.uuid(), req.params.id)} and o.starts_at < now()
       order by o.held_on desc limit 30`,
   }));
