@@ -41,6 +41,8 @@ administrator), each with its own home screen and menu, in English or Arabic wit
   fault reports from report to repair. Card readers at the doors can ask whether to open; the demo simulates them.
 - **Operations.** A filterable dashboard, 7-day room forecasts, unusual-pattern checks with their rules shown,
   and an assistant that answers a fixed set of questions from the records.
+- **A dashboard for each role and a campus map.** Six different home screens, and a drawn map to find buildings,
+  rooms and your own classes.
 - **Timetable, reports and administration.** Room and instructor clash checks, "what if" simulations,
   CSV and PDF reports, user and role management, and an append-only audit log.
 
@@ -73,7 +75,7 @@ Open <http://localhost:8080>. Emails (password resets, alerts) are caught by Mai
 | Instructor | `hana.mostafa@modaragna.edu` | Overview |
 | Teaching assistant | `mohamed.reda@modaragna.edu` | Overview |
 | Administrator | `admin@modaragna.edu` | Dashboard |
-| Facility manager | `facility@modaragna.edu` | Campus twin, Energy |
+| Facility manager | `facility@modaragna.edu` | Overview |
 | IT administrator | `it@modaragna.edu` | Dashboard |
 
 The demo password for every account is `Modaragna-2026`. The login page lists these accounts unless

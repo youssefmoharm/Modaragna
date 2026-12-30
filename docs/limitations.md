@@ -21,6 +21,14 @@ inventing data for it.
   told whether to open. No reader is included, and none has been tried yet. "Allowed" in the log means the
   door was told to open, not that someone walked in.
 
+## Screens
+
+- **Attendance is present or absent.** The records hold no late arrivals, so no screen shows them.
+- **The campus map is a drawing** made from the building plan in the system, not a satellite map. It has no
+  walking or accessible routes, because the system stores none.
+- **Administrators see seats filled from headcounts, not attendance per student.** Attendance belongs to the
+  student and their instructor.
+
 ## AI
 
 - Without `ANTHROPIC_API_KEY`, minutes, summaries and quizzes come from a built-in extractive generator,
