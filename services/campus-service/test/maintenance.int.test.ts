@@ -89,6 +89,11 @@ describe.skipIf(!hasDb)('Maintenance with a real database', () => {
   const report = (token: string, extra: object = {}) =>
     post('/maintenance', token, { spaceId: room, equipmentId: projector, title: 'Projector flickers', description: 'The image flickers every few seconds.', category: 'classroom_equipment', disruption: 'partial', affectedPeople: 40, ...extra });
 
+  it('holds the technician rule for every ticket, also those from before technicians existed', async () => {
+    const [c] = await ctx.sql`select convalidated from pg_constraint where conname = 'maintenance_has_technician' and connamespace = current_schema()::regnamespace`;
+    expect(c).toEqual({ convalidated: true });
+  });
+
   it('lets staff report a fault, works out the priority, and tells the team', async () => {
     const res = await report(t.ins!);
     expect(res.statusCode).toBe(201);
