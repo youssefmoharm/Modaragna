@@ -23,11 +23,24 @@ inventing data for it.
 
 ## Screens
 
-- **Attendance is present or absent.** The records hold no late arrivals, so no screen shows them.
+- **The timetable has no term dates.** An academic period is the term written on the course, and a weekly class
+  repeats every week until it is removed.
+- **The department filter of the timetable** uses the department of the instructor.
+- **Maintenance priority** weighs the kind of place (laboratory, classroom, shared area). Buildings have no
+  importance of their own in the data.
+- **Late arrivals** exist from this version on. Records made before it say present or absent.
 - **The campus map is a drawing** made from the building plan in the system, not a satellite map. It has no
   walking or accessible routes, because the system stores none.
-- **Administrators see seats filled from headcounts, not attendance per student.** Attendance belongs to the
-  student and their instructor.
+- **Administrators see attendance as totals per course and week, not per student.** A student's attendance belongs to
+  the student and their instructor.
+
+## Alarms and notifications
+
+- Alerts reach a person in the app and by email. There is no push, SMS or phone call, so an emergency on campus still
+  needs the usual phone numbers.
+- An open page learns of a new alert within about 15 seconds, because it asks for it.
+- The service that raises alarms cannot report that it is down itself. Watch it from outside with `/health`.
+- What people type (fault titles, comments, reasons) is shown in the language it was written in.
 
 ## AI
 

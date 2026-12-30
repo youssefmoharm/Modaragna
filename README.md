@@ -37,13 +37,15 @@ administrator), each with its own home screen and menu, in English or Arabic wit
   30 seconds everywhere else, with instructor corrections and a full audit trail.
 - **Room requests.** Teaching staff ask for a room and see which ones fit. Each request gets an explained
   priority score, an administrator decides, and the database refuses double bookings.
-- **Lab access and maintenance.** Rules by role, department and hours, temporary grants, incidents for IT, and
-  fault reports from report to repair. Card readers at the doors can ask whether to open; the demo simulates them.
+- **Smart alarms.** Crowded areas, urgent repairs, silent counters and failing services become alarms that go to the
+  right team and move up when nobody answers.
+- **Maintenance.** Fault reports with photos, a priority explained in points, technicians, target times and analysis.
+- **Lab access.** Rules by role, department and hours, temporary grants and incidents for IT. Card readers at the doors can ask whether to open; the demo simulates them.
 - **Operations.** A filterable dashboard, 7-day room forecasts, unusual-pattern checks with their rules shown,
   and an assistant that answers a fixed set of questions from the records.
 - **A dashboard for each role and a campus map.** Six different home screens, and a drawn map to find buildings,
   rooms and your own classes.
-- **Timetable, reports and administration.** Room and instructor clash checks, "what if" simulations,
+- **Timetable, reports and administration.** Day, week and month views, room and instructor clash checks, "what if" simulations,
   CSV and PDF reports, user and role management, and an append-only audit log.
 
 > **Demo or live.** The demo simulates the student information system, the photo portal and the camera
@@ -175,6 +177,7 @@ Diagrams are in [`diagrams/`](diagrams/), requirements and Scrum documents in [`
 - [Environment variables](docs/environment.md)
 - [Deployment](docs/deployment.md)
 - [Features and requirement coverage](docs/features.md)
+- [API](docs/api.md)
 - [Known limitations](docs/limitations.md)
 - [Contributing](CONTRIBUTING.md)
 

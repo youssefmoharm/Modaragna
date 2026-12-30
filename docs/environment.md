@@ -75,6 +75,12 @@ output as such. See [`ai/README.md`](../ai/README.md).
 | `ASR_API_KEY` | empty | Key for the endpoint in `ASR_URL`, if it needs one. `OPENAI_API_KEY` is never sent there. |
 | `ASR_TIMEOUT_MINUTES` | `14` | How long to wait for one transcript. `setup-env.mjs --speech` sets 360. |
 
+## Attendance
+
+| Variable | Default | What it does |
+|---|---|---|
+| `ATTENDANCE_LATE_MINUTES` | `15` | A check-in more than this many minutes after the class starts is recorded as late (1–240). Late still counts as attended. |
+
 ## Forecasts
 
 | Variable | Default | What it does |
