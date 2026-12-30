@@ -29,7 +29,7 @@ describe.skipIf(!hasDb)('Smart alarms', () => {
   let t: Awaited<ReturnType<typeof setup>>;
   let lookupDown = false;
   const setup = () =>
-    testService(async () => (await import('../src/main.js')).buildApp({ jobs: false }), {
+    testService(async () => (await import('../src/main.js')).buildApp({ jobs: false, pushSend: async () => ({ status: 201, text: '' }) }), {
       '/internal/users/lookup': (_p: string, b: unknown) => {
         if (lookupDown) return undefined;
         const { ids, roles } = b as { ids?: string[]; roles?: string[] };

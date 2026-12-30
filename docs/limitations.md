@@ -36,9 +36,16 @@ inventing data for it.
 
 ## Alarms and notifications
 
-- Alerts reach a person in the app and by email. There is no push, SMS or phone call, so an emergency on campus still
-  needs the usual phone numbers.
-- An open page learns of a new alert within about 15 seconds, because it asks for it.
+- Alerts reach a person in the app, by email and as push notifications. There is no SMS or phone call, and none of the
+  three is guaranteed to arrive in time, so an emergency on campus still needs the usual phone numbers.
+- Push is off until a person turns it on, once in each browser, under Settings. It needs a secure (`https`) address and a
+  current Chrome, Edge, Firefox or Safari. On iPhone and iPad, the site must be added to the Home Screen first.
+- Push goes through the services of Google, Mozilla, Apple and Microsoft, so the server needs outgoing internet access.
+  They cannot read the messages, which are encrypted for one browser, but they can see that one was sent and when.
+- Delivery to a real phone has not been tested yet. The tests cover the messages, the settings, and showing a
+  notification in Chromium; the push service itself is replaced in them.
+- Push runs only while the server runs. On the hosted demo, which sleeps between visits, it can be late.
+- An open page learns of a new alert within about 15 seconds, because it asks for it, or at once where push is on.
 - The service that raises alarms cannot report that it is down itself. Watch it from outside with `/health`.
 - What people type (fault titles, comments, reasons) is shown in the language it was written in.
 

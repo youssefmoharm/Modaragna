@@ -143,6 +143,11 @@ Every endpoint the web app and other clients can call, under `/api`. Generated f
 | PUT | `/api/notifications/preferences` | every role |
 | GET | `/api/notifications/integrations` | administrator, it administrator |
 | POST | `/api/notifications/integrations/:service/retry` | it administrator |
+| GET | `/api/notifications/push` | every role |
+| POST | `/api/notifications/push/devices` | every role |
+| POST | `/api/notifications/push/devices/current` | every role |
+| DELETE | `/api/notifications/push/devices/:id` | every role |
+| POST | `/api/notifications/push/devices/:id/test` | every role |
 
 ## Occupancy service
 

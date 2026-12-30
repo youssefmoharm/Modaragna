@@ -1,5 +1,5 @@
 /**
- * Delivery: who gets a notification, whether it may pop up now, and its email copy.
+ * Delivery: who gets a notification, whether it may pop up now, and its copies by email and push.
  *
  * Emails wait in the notification row until the mail server has taken them, so a mail server that is
  * away for a while loses nothing. Personal settings are applied here, once, for every kind of message;
@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { ALARM_CATEGORIES, ALARM_SEVERITIES, NOTIFICATION_TYPES, quietMinutesLeft, ROLES, severityRank, type AlarmCategory, type AlarmSeverity, type Role } from '@modaragna/contracts';
 import { emailLayout, escapeHtml, type Mailer, type ServiceContext } from '@modaragna/service-kit';
 import { render } from './messages.js';
+import { pushEnabled, type Push } from './push.js';
 
 export const notifyBody = z.object({
   userIds: z.array(z.uuid()).max(5000).optional(),
@@ -35,7 +36,7 @@ export function campusMinutes(at = new Date()): number {
 
 type Settings = { userId: string; minSeverity: AlarmSeverity; mutedCategories: AlarmCategory[]; quietFrom: string | null; quietTo: string | null };
 
-export function createDelivery(ctx: ServiceContext, mailer: Mailer) {
+export function createDelivery(ctx: ServiceContext, mailer: Mailer, push: Push) {
   const { app, sql, call } = ctx;
 
   /** INotification.notify: FR 12.1, 12.3, 12.4. Returns how many people it reached. */
@@ -44,7 +45,7 @@ export function createDelivery(ctx: ServiceContext, mailer: Mailer) {
     if (!items.length) return 0;
     const ids = items.map((i) => i.id);
     const [prefRows, settingRows] = await Promise.all([
-      sql`select user_id, enabled, email from preferences where type = ${n.type} and user_id in ${sql(ids)}`,
+      sql`select user_id, enabled, email, push from preferences where type = ${n.type} and user_id in ${sql(ids)}`,
       sql`select * from alert_settings where user_id in ${sql(ids)}` as unknown as Promise<Settings[]>,
     ]);
     const pref = new Map(prefRows.map((p) => [String(p.userId), p]));
@@ -61,15 +62,23 @@ export function createDelivery(ctx: ServiceContext, mailer: Mailer) {
       }
       const wait = critical || !s ? 0 : quietMinutesLeft(campusMinutes(now), s.quietFrom, s.quietTo);
       const email = critical || !!p?.email;
+      const toDevices = pushEnabled() && (critical || (p?.push ?? true));
+      const due = new Date(now.getTime() + wait * 60_000);
       const [row] = await sql`
-        insert into notifications (user_id, type, title_key, body_key, params, link, dedupe_key, severity, quiet, email_state, email_to, email_locale, email_due_at)
+        with added as (insert into notifications (user_id, type, title_key, body_key, params, link, dedupe_key, severity, quiet, email_state, email_to, email_locale, email_due_at)
         values (${u.id}, ${n.type}, ${n.titleKey}, ${n.bodyKey}, ${sql.json((n.params ?? {}) as never)}, ${n.link ?? null}, ${n.dedupeKey ?? null}, ${n.severity ?? null},
-          ${wait > 0}, ${email ? 'waiting' : 'none'}, ${email ? u.email : null}, ${email ? u.locale : null}, ${email ? new Date(now.getTime() + wait * 60_000) : null})
+          ${wait > 0}, ${email ? 'waiting' : 'none'}, ${email ? u.email : null}, ${email ? u.locale : null}, ${email ? due : null})
         on conflict (user_id, dedupe_key) do nothing
-        returning id`;
+        returning id),
+        pushed as (insert into push_deliveries (notification_id, device_id, locale, due_at)
+          select added.id, d.id, ${u.locale}, ${due} from added, push_devices d where d.user_id = ${u.id} and ${toDevices})
+        select id from added`;
       if (row) delivered++;
     }
-    if (delivered) void sendEmails().catch((err) => app.log.error({ err }, 'sending emails failed'));
+    if (delivered) {
+      void sendEmails().catch((err) => app.log.error({ err }, 'sending emails failed'));
+      void push.sendPushes().catch((err) => app.log.error({ err }, 'sending push notifications failed'));
+    }
     return delivered;
   }
 

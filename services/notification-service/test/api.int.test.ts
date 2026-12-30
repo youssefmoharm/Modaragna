@@ -48,10 +48,10 @@ describe.skipIf(!hasDb)('Notifications', () => {
 
   it('respects a type that a user turned off, and ignores types their role never gets', async () => {
     const before = (await omar()('GET', '/preferences')).body.items;
-    expect(before).toContainEqual({ type: 'energy_recommendation', enabled: true, email: false });
+    expect(before).toContainEqual({ type: 'energy_recommendation', enabled: true, email: false, push: true });
     await omar()('PUT', '/preferences', { items: [{ type: 'energy_recommendation', enabled: false, email: true }, { type: 'minutes_ready', enabled: true, email: true }] });
     const after = (await omar()('GET', '/preferences')).body.items;
-    expect(after).toContainEqual({ type: 'energy_recommendation', enabled: false, email: false });
+    expect(after).toContainEqual({ type: 'energy_recommendation', enabled: false, email: false, push: true });
     expect(await t.ctx.sql`select 1 from preferences where user_id = ${OMAR} and type = 'minutes_ready'`).toHaveLength(0);
     expect((await t.service('POST', '/internal/notify', note({ dedupeKey: 'e2' }))).body.delivered).toBe(1);
   });

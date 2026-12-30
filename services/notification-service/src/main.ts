@@ -7,10 +7,11 @@ import { createAlarms } from './alarms.js';
 import { announcementRoutes } from './announcements.js';
 import { createDelivery, notifyBody } from './delivery.js';
 import { createMonitor } from './monitor.js';
+import { createPush, type PushSend } from './push.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-export async function buildApp(opts: { jobs?: boolean } = {}) {
+export async function buildApp(opts: { jobs?: boolean; pushSend?: PushSend } = {}) {
   const config = loadConfig(4010);
   const ctx = await createService({
     name: 'notification',
@@ -21,9 +22,10 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
   const { app, sql } = ctx;
   const mailer = createMailer();
 
-  const delivery = createDelivery(ctx, mailer);
+  const push = createPush(ctx, opts.pushSend);
+  const delivery = createDelivery(ctx, mailer, push);
   const alarms = createAlarms(ctx, delivery);
-  const monitor = createMonitor(ctx, alarms, mailer);
+  const monitor = createMonitor(ctx, alarms, mailer, push);
   announcementRoutes(ctx, delivery);
 
   /* INotification.notify: FR 12.1, 12.3, 12.4 */
@@ -63,23 +65,23 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
     return { ok: true };
   });
 
-  /* FR 12.3: per-type on/off, FR 12.4: email copy */
+  /* FR 12.3: per-type on/off, FR 12.4: copies by email and push */
   app.get('/preferences', own, async (req) => {
     const me = ctx.user(req);
     const types = NOTIFICATION_TYPES_BY_ROLE[me.role];
-    const rows = await sql`select type, enabled, email from preferences where user_id = ${me.userId}`;
+    const rows = await sql`select type, enabled, email, push from preferences where user_id = ${me.userId}`;
     const byType = new Map(rows.map((r) => [String(r.type), r]));
-    return { items: types.map((t) => ({ type: t, enabled: byType.get(t)?.enabled ?? true, email: byType.get(t)?.email ?? false })) };
+    return { items: types.map((t) => ({ type: t, enabled: byType.get(t)?.enabled ?? true, email: byType.get(t)?.email ?? false, push: byType.get(t)?.push ?? true })) };
   });
 
   app.put('/preferences', own, async (req) => {
     const me = ctx.user(req);
-    const { items } = ctx.parse(z.object({ items: z.array(z.object({ type: z.enum(NOTIFICATION_TYPES), enabled: z.boolean(), email: z.boolean() })).max(NOTIFICATION_TYPES.length) }), req.body);
+    const { items } = ctx.parse(z.object({ items: z.array(z.object({ type: z.enum(NOTIFICATION_TYPES), enabled: z.boolean(), email: z.boolean(), push: z.boolean().optional() })).max(NOTIFICATION_TYPES.length) }), req.body);
     const allowed = new Set(NOTIFICATION_TYPES_BY_ROLE[me.role]);
     for (const it of items.filter((i) => allowed.has(i.type)))
       await sql`
-        insert into preferences (user_id, type, enabled, email) values (${me.userId}, ${it.type}, ${it.enabled}, ${it.enabled && it.email})
-        on conflict (user_id, type) do update set enabled = excluded.enabled, email = excluded.email, updated_at = now()`;
+        insert into preferences (user_id, type, enabled, email, push) values (${me.userId}, ${it.type}, ${it.enabled}, ${it.enabled && it.email}, ${it.push ?? true})
+        on conflict (user_id, type) do update set enabled = excluded.enabled, email = excluded.email, push = coalesce(${it.push ?? null}::boolean, preferences.push), updated_at = now()`;
     return { ok: true };
   });
 
@@ -93,11 +95,12 @@ export async function buildApp(opts: { jobs?: boolean } = {}) {
       await alarms.removeOldEvents();
     }, app.log);
     every(sql, 'notification.emails', 30, async () => void (await delivery.sendEmails()), app.log);
+    every(sql, 'notification.push', 30, async () => void (await push.sendPushes()), app.log);
     every(sql, 'alarms.tick', 20, alarms.tick, app.log);
     every(sql, 'system.watch', 60, monitor.checkServices, app.log, false);
   }
 
-  return Object.assign(ctx, { removeOld, alarms, delivery, monitor });
+  return Object.assign(ctx, { removeOld, alarms, delivery, monitor, push });
 }
 
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) await start(await buildApp());

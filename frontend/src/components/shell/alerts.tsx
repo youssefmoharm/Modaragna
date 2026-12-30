@@ -15,7 +15,8 @@ const SHOW_MS = 9_000;
 /**
  * Checks for new alerts every 15 seconds while the tab is visible and pops each new one up
  * in the corner. It also keeps the unread badge in step. Only alerts that arrive after the
- * page opened pop up; older ones stay in Notifications. This is polling, so an alert shows within about 15 seconds.
+ * page opened pop up; older ones stay in Notifications. This is polling, so an alert shows within about 15 seconds,
+ * or at once in a browser with push notifications on.
  */
 export function LiveAlerts({ onUnread }: { onUnread: (n: number) => void }) {
   const { m, locale } = useI18n();
@@ -49,11 +50,14 @@ export function LiveAlerts({ onUnread }: { onUnread: (n: number) => void }) {
     const id = setInterval(tick, POLL_MS);
     const onVis = () => document.visibilityState === 'visible' && void tick();
     document.addEventListener('visibilitychange', onVis);
+    const onPush = (e: MessageEvent) => e.data?.type === 'alert' && void tick();
+    navigator.serviceWorker?.addEventListener('message', onPush);
     return () => {
       stopped = true;
       clearTimeout(firstLook);
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVis);
+      navigator.serviceWorker?.removeEventListener('message', onPush);
     };
   }, [onUnread]);
 

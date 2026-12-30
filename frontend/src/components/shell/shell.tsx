@@ -23,6 +23,7 @@ import { CommandPalette } from './palette';
 import { LiveAlerts } from './alerts';
 import { useTheme } from '@/components/theme/theme';
 import { api } from '@/lib/api-client';
+import { checkPush, turnOffPush } from '@/lib/push';
 import p from './palette.module.css';
 import s from './shell.module.css';
 
@@ -90,7 +91,15 @@ export function Shell({ user, unread: initialUnread, simulated, rail: initialRai
   const { resolved, setChoice } = useTheme();
   const toggleTheme = () => setChoice(resolved === 'dark' ? 'light' : 'dark');
 
+  // Another person may have used this browser since push was turned on here.
+  useEffect(() => void checkPush().catch(() => undefined), []);
+
+  /** Leaving on purpose also stops push here. A session that ran out does not, or a phone would lose its alerts every day. */
   const signOut = async () => {
+    await Promise.race([turnOffPush().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
+    await endSession();
+  };
+  const endSession = async () => {
     await api('/users/auth/logout', { method: 'POST' }).catch(() => undefined);
     window.location.assign('/login?signedOut=1');
   };
@@ -286,7 +295,7 @@ export function Shell({ user, unread: initialUnread, simulated, rail: initialRai
           </nav>
         ) : null}
       </div>
-      <IdleGuard onSignOut={signOut} />
+      <IdleGuard onSignOut={signOut} onTimeout={endSession} />
       <CommandPalette role={user.role} open={searchOpen} onOpenChange={setSearchOpen} />
       <LiveAlerts onUnread={onUnread} />
     </div>

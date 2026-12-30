@@ -6,13 +6,14 @@ import { randomUUID } from 'node:crypto';
 import { SERVICES, serviceUrl, simulateExternals, type DomainEventInput, type Integration, type ServiceName } from '@modaragna/contracts';
 import type { Mailer, ServiceContext } from '@modaragna/service-kit';
 import type { Alarms } from './alarms.js';
+import { pushEnabled, type Push } from './push.js';
 
 export const FAILURES_BEFORE_ALARM = 3;
 export const EMAIL_FAILURES_PER_HOUR = 3;
 /** Services with an outbox (they report events). */
 const SENDERS: ServiceName[] = ['campus', 'occupancy', 'timetable', 'minutes'];
 
-export function createMonitor(ctx: ServiceContext, alarms: Alarms, mailer: Mailer) {
+export function createMonitor(ctx: ServiceContext, alarms: Alarms, mailer: Mailer, push: Push) {
   const { app, sql, call } = ctx;
   const report = (e: DomainEventInput) =>
     alarms.ingest({ phase: 'raised', params: {}, simulated: false, informed: [], ...e, id: randomUUID(), occurredAt: new Date().toISOString() }, 'notification');
@@ -79,6 +80,8 @@ export function createMonitor(ctx: ServiceContext, alarms: Alarms, mailer: Maile
       // Mailpit, the demo's mail server, catches every message instead of sending it.
       return [{ key: 'email', state: !ok ? 'unavailable' : simulateExternals() ? 'simulated' : 'connected', detail: { host } }];
     };
+    const pushState = async (): Promise<Omit<Integration, 'checkedAt'>[]> =>
+      !pushEnabled() ? [{ key: 'push', state: 'not_configured' }] : [{ key: 'push', state: (await push.reachable()) ? 'connected' : 'unavailable', detail: { devices: (await push.stats()).devices } }];
     const lists = await Promise.all([
       from('user', ['sis']),
       from('occupancy', ['people_counters']),
@@ -86,6 +89,7 @@ export function createMonitor(ctx: ServiceContext, alarms: Alarms, mailer: Maile
       from('attendance', ['face_recognition']),
       from('minutes', ['transcription', 'lecture_ai']),
       email(),
+      pushState(),
     ]);
     return lists.flat().map((i) => ({ ...i, checkedAt }));
   }
@@ -101,7 +105,7 @@ export function createMonitor(ctx: ServiceContext, alarms: Alarms, mailer: Maile
       select count(*) filter (where email_state = 'waiting')::int as waiting, count(*) filter (where email_state = 'failed')::int as failed,
         count(*) filter (where email_state = 'sent' and emailed_at > now() - interval '24 hours')::int as sent_today
       from notifications`;
-    return { items, services, events: boxes, mail };
+    return { items, services, events: boxes, mail, push: await push.stats() };
   });
   /* Dead letters are sent again after the cause is fixed. IT only: it changes what other services do. */
   app.post<{ Params: { service: string } }>('/integrations/:service/retry', { preHandler: ctx.requirePermission('cameras.manage') }, async (req) => {

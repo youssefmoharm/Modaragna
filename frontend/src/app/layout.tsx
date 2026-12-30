@@ -15,7 +15,8 @@ import { ThemeProvider } from '@/components/theme/theme';
 export const metadata: Metadata = {
   title: { default: 'Modaragna · مدرجنا', template: '%s · Modaragna' },
   description: 'Campus intelligence platform',
-  icons: { icon: '/mark.png' },
+  icons: { icon: '/mark.png', apple: '/icons/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'مدرجنا', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {

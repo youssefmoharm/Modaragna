@@ -83,7 +83,7 @@ export function PasswordForm() {
   );
 }
 
-type Pref = { type: NotificationType; enabled: boolean; email: boolean };
+type Pref = { type: NotificationType; enabled: boolean; email: boolean; push: boolean };
 
 export function AlertsForm({ initial }: { initial: Pref[] }) {
   const { m } = useI18n();
@@ -108,6 +108,7 @@ export function AlertsForm({ initial }: { initial: Pref[] }) {
             <th scope="col"><span className="visually-hidden">{m.settings.alerts}</span></th>
             <th scope="col">{m.settings.inApp}</th>
             <th scope="col">{m.settings.byEmail}</th>
+            <th scope="col">{m.settings.byPush}</th>
           </tr>
         </thead>
         <tbody>
@@ -121,6 +122,9 @@ export function AlertsForm({ initial }: { initial: Pref[] }) {
                 </td>
                 <td>
                   <input type="checkbox" checked={p.email} disabled={!p.enabled} onChange={(e) => set(p.type, { email: e.target.checked })} aria-label={`${label}: ${m.settings.byEmail}`} />
+                </td>
+                <td>
+                  <input type="checkbox" checked={p.enabled && p.push} disabled={!p.enabled} onChange={(e) => set(p.type, { push: e.target.checked })} aria-label={`${label}: ${m.settings.byPush}`} />
                 </td>
               </tr>
             );

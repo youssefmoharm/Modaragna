@@ -18,6 +18,7 @@ type Data = {
   services: { service: string; ok: boolean; failures: number; latencyMs: number | null; lastOkAt: string | null; checkedAt: string; error: string | null }[];
   events: { service: string; waiting: number | null; dead: number | null; lastError: string | null }[];
   mail: { waiting: number; failed: number; sentToday: number };
+  push: { waiting: number; failed: number; sentToday: number };
 };
 const TONE: Record<IntegrationState, Tone> = { connected: 'ok', simulated: 'info', not_configured: 'neutral', unavailable: 'bad' };
 const ICON = { connected: CircleCheck, simulated: FlaskConical, not_configured: CircleDashed, unavailable: CircleX } as const;
@@ -53,7 +54,7 @@ export default async function IntegrationsPage() {
                   </header>
                   <p>{words[`does_${i.key}`]}</p>
                   <small>
-                    {t[`why_${i.state}`]}
+                    {words[`why_${i.state}_${i.key}`] ?? t[`why_${i.state}`]}
                     {i.detail?.lastSync ? ` ${fill(t.lastSync, { when: f.relative(i.detail.lastSync) })}` : ''}
                   </small>
                 </li>
@@ -105,6 +106,11 @@ export default async function IntegrationsPage() {
               <Stat label={t.mailSent} value={f.number(d.mail.sentToday)} note={t.mail} />
               <Stat label={t.mailWaiting} value={f.number(d.mail.waiting)} note={t.mail} />
               <Stat label={t.mailFailed} tone="bad" value={f.number(d.mail.failed)} note={t.mail} />
+            </StatGrid>
+            <StatGrid label={t.push}>
+              <Stat label={t.mailSent} value={f.number(d.push.sentToday)} note={t.push} />
+              <Stat label={t.mailWaiting} value={f.number(d.push.waiting)} note={t.push} />
+              <Stat label={t.mailFailed} tone="bad" value={f.number(d.push.failed)} note={t.push} />
             </StatGrid>
           </div>
         </div>
