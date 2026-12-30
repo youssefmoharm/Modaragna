@@ -43,9 +43,10 @@ test('push is turned on, shown by the browser, and turned off again', async ({ p
   const cdp = await context.newCDPSession(page);
   const registration = new Promise<string>((found) => cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => e.registrations[0] && found(e.registrations[0].registrationId)));
   await cdp.send('ServiceWorker.enable');
-  const heard = page.evaluate(() => new Promise((r) => navigator.serviceWorker.addEventListener('message', (e) => r(e.data), { once: true })));
+  // The page must be listening before the push is handed over: a message that nobody listens for is lost.
+  const heard = await page.evaluateHandle(() => ({ message: new Promise((r) => navigator.serviceWorker.addEventListener('message', (e) => r(e.data), { once: true })) }));
   await cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId: await registration, data: JSON.stringify({ id: 'n1', title: 'مبنى المكتبة مزدحم', body: 'نص', link: '/alarms', locale: 'ar', critical: true }) });
-  expect(await heard).toEqual({ type: 'alert' }); // an open page looks at once
+  expect(await heard.evaluate((h) => h.message)).toEqual({ type: 'alert' }); // an open page looks at once
 
   await list.getByRole('button', { name: /^Turn off/ }).click();
   await expect(page.getByText('Push notifications are off for this device.')).toBeVisible();
