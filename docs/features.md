@@ -4,7 +4,7 @@ Each functional requirement from Section 2 (`docs/requirements/`) with where it 
 checked. "Automated" means a test in this repository runs it on every CI build; "checked by hand" means
 it was exercised in the running app (English and Arabic screenshots) but has no automated test yet.
 
-**Test totals at the time of writing:** 399 unit and integration tests across 17 packages, and 84
+**Test totals at the time of writing:** 400 unit and integration tests across 17 packages, and 84
 browser tests in Chromium (functional, WCAG 2.1 AA scans of every role's screens in both languages, and a phone-size
 check), all passing.
 
