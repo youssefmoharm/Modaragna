@@ -8,3 +8,4 @@ export * from './notify.js';
 export * from './server.js';
 export * from './mailer.js';
 export * from './events.js';
+export { changedFields } from './changes.js';
