@@ -64,6 +64,9 @@ jobs:
         run: node scripts/setup-env.mjs
       - name: Build and start the stack
         run: docker compose up -d --build --wait
+        env:
+          # The tests use port 8080. Port 443 is sometimes taken on GitHub's machines, and then the gateway cannot start.
+          GATEWAY_TLS_PORT: "8443"
       - name: Load demo data
         run: docker compose run --rm seed
       - run: pnpm install --frozen-lockfile --filter @modaragna/e2e
