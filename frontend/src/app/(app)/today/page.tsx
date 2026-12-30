@@ -1,17 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BookOpen, CalendarCheck, CalendarDays, CheckCircle2, CircleSlash, Layers, MapPin, MessageSquareText, QrCode, UserRound, Video } from 'lucide-react';
+import { BookOpen, CalendarCheck, CalendarDays, CheckCircle2, CircleSlash, Layers, MapPin, MessageSquareText, QrCode, Video } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch, tryServerFetch } from '@/lib/api-server';
-import { campusNow, toMinutes } from '@/lib/clock';
 import { courseColor } from '@/lib/course-color';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import type { AttendanceRecord, Course, NotificationItem, OpenOccurrence, PublishedMinutesItem, TimetableSession } from '@/lib/types';
 import { ButtonLink, Empty, PageHeader, Panel, Stat, StatGrid, Tag } from '@/components/ui';
-import { AttendanceDots } from '@/components/attendance/dots';
-import { Announcements, classesToday, DayList, Feed, QuickLinks, upcomingClasses, WeekStrip } from '@/components/home/parts';
+import { AttendanceDots, seatsHeld } from '@/components/attendance/dots';
+import { Hall } from '@/components/plan/hall';
+import { Announcements, classesToday, DayList, Feed, NextClass, QuickLinks, WeekStrip } from '@/components/home/parts';
 import h from '@/components/home/home.module.css';
 import s from '../pages.module.css';
 
@@ -30,10 +30,6 @@ export default async function TodayPage() {
     tryServerFetch<{ items: NotificationItem[]; unread: number }>('notification', '/?filter=all&limit=4'),
   ]);
   const courseById = new Map(courses.items.map((c) => [c.id, c]));
-  const now = campusNow();
-  const next = upcomingClasses(sessions.items)[0];
-  const onNow = next?.days === 0 && toMinutes(next.x.startTime) <= now.minutes;
-  const startsAt = next ? Date.now() + (next.days * 1440 + toMinutes(next.x.startTime) - now.minutes) * 60_000 : 0;
   const { today, running } = classesToday(sessions.items);
   const firstName = pick(locale, me.fullName, me.fullNameAr).split(' ')[0];
 
@@ -45,7 +41,26 @@ export default async function TodayPage() {
 
   return (
     <>
-      <PageHeader title={fill(m.home.hello, { name: firstName ?? '' })} lead={f.weekdayDate(new Date())} />
+      <PageHeader
+        title={fill(m.home.hello, { name: firstName ?? '' })}
+        lead={f.weekdayDate(new Date())}
+        hall={
+          held ? (
+            <Hall
+              label={t.attendance}
+              figure={f.percent(present / held)}
+              figureLabel={m.hall.attended}
+              caption={m.hall.student}
+              tiers={mine.heldPerCourse.map((x) => {
+                const c = courseById.get(x.courseId);
+                return { key: x.courseId, label: c?.code ?? '', value: `${f.number(presentBy.get(x.courseId) ?? 0)} / ${f.number(x.held)}`, color: courseColor(c?.code), seats: seatsHeld(mine.records.filter((r) => r.courseId === x.courseId), x.held).map((here) => (here ? 'on' : 'off')) };
+              })}
+            />
+          ) : undefined
+        }
+      >
+        <NextClass sessions={sessions.items} showInstructor />
+      </PageHeader>
       <div className={s.stack}>
         {open.items.length ? (
           <Panel title={m.today.openNow} flush>
@@ -80,33 +95,6 @@ export default async function TodayPage() {
               })}
             </ul>
           </Panel>
-        ) : null}
-
-        {next ? (
-          <section className={h.next}>
-            <div>
-              <p className={h.nextLabel}>{onNow ? m.home.nowOn : m.home.nextClass}</p>
-              <p className={h.nextTitle}>{pick(locale, next.x.course.title, next.x.course.titleAr)}</p>
-              <ul className={h.nextMeta}>
-                <li>{next.x.course.code}</li>
-                <li>
-                  <MapPin size={15} aria-hidden />
-                  {next.x.room.building} {pick(locale, next.x.room.name, next.x.room.nameAr)}
-                </li>
-                <li>
-                  <UserRound size={15} aria-hidden />
-                  {pick(locale, next.x.instructor.fullName, next.x.instructor.fullNameAr)}
-                </li>
-              </ul>
-            </div>
-            <p className={h.nextWhen}>
-              <span>{next.days === 0 ? m.home.today : next.days === 1 ? m.home.tomorrow : m.days[next.x.weekday]}</span>
-              <strong>
-                {next.x.startTime}–{next.x.endTime}
-              </strong>
-              {next.days === 0 ? <span>{onNow ? fill(m.home.until, { time: next.x.endTime }) : f.relative(startsAt)}</span> : null}
-            </p>
-          </section>
         ) : null}
 
         <StatGrid>

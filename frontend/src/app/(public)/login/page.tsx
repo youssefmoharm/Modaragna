@@ -1,20 +1,21 @@
 import type { Metadata } from 'next';
 import { getI18n } from '@/i18n/server';
 import { Notice } from '@/components/ui';
+import { DEMO_ROLES } from '../demo-roles';
 import { AuthFrame } from '../auth-frame';
 import { LoginForm } from './login-form';
 import s from '../auth.module.css';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
-const DEMO = [
-  ['ahmed.ali@modaragna.edu', 'student'],
-  ['hana.mostafa@modaragna.edu', 'instructor'],
-  ['mohamed.reda@modaragna.edu', 'teaching_assistant'],
-  ['admin@modaragna.edu', 'administrator'],
-  ['facility@modaragna.edu', 'facility_manager'],
-  ['it@modaragna.edu', 'it_administrator'],
-] as const;
+const DEMO_EMAIL: Record<(typeof DEMO_ROLES)[number], string> = {
+  student: 'ahmed.ali@modaragna.edu',
+  instructor: 'hana.mostafa@modaragna.edu',
+  teaching_assistant: 'mohamed.reda@modaragna.edu',
+  administrator: 'admin@modaragna.edu',
+  facility_manager: 'facility@modaragna.edu',
+  it_administrator: 'it@modaragna.edu',
+};
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -28,7 +29,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </div>
       {sp.expired ? <Notice tone="warn">{m.auth.expired}</Notice> : null}
       {sp.signedOut ? <Notice tone="ok">{m.auth.signedOut}</Notice> : null}
-      <LoginForm next={sp.next} demo={showDemo ? DEMO.map(([email, role]) => ({ email, role })) : []} />
+      <LoginForm next={sp.next} demo={showDemo ? DEMO_ROLES.map((role) => ({ email: DEMO_EMAIL[role], role })) : []} />
     </AuthFrame>
   );
 }

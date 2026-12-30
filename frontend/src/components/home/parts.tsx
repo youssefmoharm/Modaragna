@@ -29,6 +29,44 @@ export function classesToday(items: TimetableSession[]) {
   return { today, running: today.filter((x) => toMinutes(x.startTime) <= now.minutes && now.minutes < toMinutes(x.endTime)).length };
 }
 
+/** The class that is on now or comes next, for the hall at the top of a teaching or student start page. */
+export async function NextClass({ sessions, showInstructor }: { sessions: TimetableSession[]; showInstructor?: boolean }) {
+  const { m, f, locale } = await getI18n();
+  const now = campusNow();
+  const next = upcomingClasses(sessions)[0];
+  if (!next) return null;
+  const onNow = next.days === 0 && toMinutes(next.x.startTime) <= now.minutes;
+  const startsAt = Date.now() + (next.days * 1440 + toMinutes(next.x.startTime) - now.minutes) * 60_000;
+  return (
+    <section className={h.next} aria-label={onNow ? m.home.nowOn : m.home.nextClass}>
+        <div>
+          <p className={h.nextLabel}>{onNow ? m.home.nowOn : m.home.nextClass}</p>
+          <p className={h.nextTitle}>{pick(locale, next.x.course.title, next.x.course.titleAr)}</p>
+          <ul className={h.nextMeta}>
+            <li>{next.x.course.code}</li>
+            <li>
+              <MapPin size={15} aria-hidden />
+              {next.x.room.building} {pick(locale, next.x.room.name, next.x.room.nameAr)}
+            </li>
+            {showInstructor ? (
+    <li>
+              <UserRound size={15} aria-hidden />
+              {pick(locale, next.x.instructor.fullName, next.x.instructor.fullNameAr)}
+            </li>
+    ) : null}
+          </ul>
+        </div>
+        <p className={h.nextWhen}>
+          <span>{next.days === 0 ? m.home.today : next.days === 1 ? m.home.tomorrow : m.days[next.x.weekday]}</span>
+          <strong>
+            {next.x.startTime}–{next.x.endTime}
+          </strong>
+          {next.days === 0 ? <span>{onNow ? fill(m.home.until, { time: next.x.endTime }) : f.relative(startsAt)}</span> : null}
+        </p>
+      </section>
+  );
+}
+
 export function QuickLinks({ items }: { items: { href: string; label: string; icon: ReactNode }[] }) {
   return (
     <ul className={h.links}>

@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, Info, Loader2, OctagonAlert, Search } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Info, Loader2, OctagonAlert, Search } from 'lucide-react';
+import { EmptyRow, HallRows } from '@/components/plan/hall';
 import s from './ui.module.css';
+import st from './stage.module.css';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -111,14 +113,45 @@ export function Panel({
   );
 }
 
-export function PageHeader({ title, lead, actions }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode }) {
+/**
+ * The top of every screen. `hall` puts a hall with live figures beside the title (start pages),
+ * `children` stand under the title, and `back` leads to the list this page was opened from.
+ */
+export function PageHeader({ title, lead, actions, back, hall, children }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode; back?: { href: string; label: string }; hall?: ReactNode; children?: ReactNode }) {
+  const text = (
+    <div className={st.text}>
+      {back ? (
+        <Link href={back.href} className={st.back}>
+          <ArrowLeft size={14} aria-hidden className="flip-rtl" />
+          {back.label}
+        </Link>
+      ) : null}
+      <h1>{title}</h1>
+      {lead ? <p>{lead}</p> : null}
+    </div>
+  );
+  const buttons = actions ? <div className={st.actions}>{actions}</div> : null;
   return (
-    <div className={s.pageHead}>
-      <div>
-        <h1>{title}</h1>
-        {lead ? <p>{lead}</p> : null}
+    <div className={cx('stage on-navy', st.stage)} data-hall={hall ? true : undefined}>
+      {hall ? null : <HallRows className={st.rows} />}
+      <div className={cx('gutter', st.inner)}>
+        {hall ? (
+          <>
+            <div className={st.lead}>
+              {text}
+              {buttons}
+              {children ? <div className={st.extra}>{children}</div> : null}
+            </div>
+            {hall}
+          </>
+        ) : (
+          <>
+            {text}
+            {buttons}
+            {children}
+          </>
+        )}
       </div>
-      {actions ? <div className={s.pageActions}>{actions}</div> : null}
     </div>
   );
 }
@@ -147,7 +180,10 @@ export function Notice({ tone = 'info', children, live }: { tone?: keyof typeof 
 export function Empty({ icon, title, children, action }: { icon?: ReactNode; title: ReactNode; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className={s.empty}>
-      {icon}
+      <span className={s.emptyHall} aria-hidden>
+        <EmptyRow />
+        {icon}
+      </span>
       <h3>{title}</h3>
       {children ? <p>{children}</p> : null}
       {action}
@@ -155,18 +191,22 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
   );
 }
 
+/** Keeps figures such as "11 / 14" in their written order inside Arabic text. */
+export function Figure({ children }: { children: ReactNode }) {
+  return typeof children === 'string' && /^[\d.,%/\s]+$/.test(children) ? <bdi dir="ltr">{children}</bdi> : <>{children}</>;
+}
+
 type StatProps = { label: ReactNode; value: ReactNode; note?: ReactNode; icon?: ReactNode; tone?: Tone; href?: string; percent?: number | null };
-/** One key figure. With href the whole card opens the screen the number comes from. */
-export function Stat({ label, value, note, icon, tone = 'info', href, percent }: StatProps) {
+/** One key figure. A figure that needs a look (tone warn or bad) carries a coloured seat by its name. With href the whole card opens the screen the number comes from. */
+export function Stat({ label, value, note, tone = 'info', href, percent }: StatProps) {
+  // Nothing to look at when the count is zero, whatever it counts.
+  const none = /^[0٠]$/.test(String(value));
   const body = (
     <>
-      <span className={s.statLabel}>{label}</span>
-      {icon ? (
-        <span className={s.statIcon} data-tone={tone} aria-hidden>
-          {icon}
-        </span>
-      ) : null}
-      <span className={s.statValue}>{value}</span>
+      <span className={s.statLabel} data-tone={none ? undefined : tone}>{label}</span>
+      <span className={s.statValue}>
+        <Figure>{value}</Figure>
+      </span>
       {percent !== undefined ? (
         <span className={s.statBar}>
           <Progress percent={percent ?? 0} />
@@ -192,7 +232,7 @@ export function StatGrid({ children, label }: { children: ReactNode; label?: str
   );
 }
 
-/** A share as a bar. Decorative: write the value next to it. */
+/** A share as a row of seats. Decorative: write the value next to it. */
 export function Progress({ percent, tone, color }: { percent: number; tone?: 'ok' | 'warn' | 'bad'; color?: string }) {
   return (
     <span className={s.progress} data-tone={tone} aria-hidden>
@@ -210,7 +250,7 @@ export function SearchField(props: ComponentProps<'input'>) {
   );
 }
 
-/** Initials in a circle beside a person's name. Titles such as "Dr." are left out. */
+/** Initials in a seat beside a person's name. Titles such as "Dr." are left out. */
 export function Avatar({ name }: { name: string }) {
   const parts = name.split(/\s+/).filter((x) => x && !x.endsWith('.'));
   const initials = [parts[0], parts.length > 1 ? parts[parts.length - 1] : undefined].map((x) => (x ? [...x][0] : '')).join('\u200c');

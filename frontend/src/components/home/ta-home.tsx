@@ -9,8 +9,11 @@ import { ButtonLink, Empty, PageHeader, Panel, Stat, StatGrid, Tag, type Tone } 
 import type { Lab } from '@/components/labs/types';
 import type { RoomRequest } from '@/components/requests/types';
 import type { Ticket } from '@/components/maintenance/tickets';
-import { Announcements, classesToday, DayList, Feed, QuickLinks, WeekStrip } from './parts';
+import { Announcements, classesToday, DayList, Feed, NextClass, QuickLinks, WeekStrip } from './parts';
 import type { CourseWithStaff } from './instructor-home';
+import { Hall } from '@/components/plan/hall';
+import { campusNow, toMinutes, WEEK } from '@/lib/clock';
+import { courseColor } from '@/lib/course-color';
 import h from './home.module.css';
 import s from '@/app/(app)/pages.module.css';
 
@@ -33,9 +36,35 @@ export async function TaHome() {
   const approved = requests.items.filter((r) => r.status === 'approved').length;
   const allowed = labs.items.filter((l) => l.now?.decision === 'allowed').length;
 
+  // The campus week starts on Saturday; a class counts as held once its end time has passed.
+  const now = campusNow();
+  const isOver = (x: TimetableSession) => {
+    const ahead = WEEK.indexOf(x.weekday) - WEEK.indexOf(now.weekday);
+    return ahead < 0 || (ahead === 0 && toMinutes(x.endTime) <= now.minutes);
+  };
+  const week = [...new Set(sessions.items.map((x) => x.course.code))].map((code) => {
+    const list = sessions.items.filter((x) => x.course.code === code);
+    return { code, total: list.length, over: list.filter(isOver).length };
+  });
+
   return (
     <>
-      <PageHeader title={m.overview.title} lead={f.weekdayDate(new Date())} actions={<ButtonLink href="/requests" variant="primary">{m.overview.newRequest}</ButtonLink>} />
+      <PageHeader title={m.overview.title} lead={f.weekdayDate(new Date())}
+        hall={
+          week.length ? (
+            <Hall
+              label={m.overview.week}
+              figure={`${f.number(week.reduce((n, x) => n + x.over, 0))}/${f.number(sessions.items.length)}`}
+              figureLabel={m.hall.held}
+              caption={m.hall.ta}
+              tiers={week.map((x) => ({ key: x.code, label: x.code, value: `${f.number(x.over)} / ${f.number(x.total)}`, color: courseColor(x.code), seats: Array.from({ length: x.total }, (_, i) => (i < x.over ? 'on' : 'off')) }))}
+            />
+          ) : undefined
+        }
+        actions={<ButtonLink href="/requests" variant="primary">{m.overview.newRequest}</ButtonLink>}
+      >
+        <NextClass sessions={sessions.items} showInstructor />
+      </PageHeader>
       <div className={s.stack}>
         <StatGrid>
           <Stat label={t.classesToday} icon={<CalendarDays size={17} />} value={f.number(today.length)} note={running ? fill(t.classesNow, { n: running }) : fill(t.classesWeek, { n: sessions.items.length })} href="/timetable" />

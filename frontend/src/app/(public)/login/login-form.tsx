@@ -75,7 +75,7 @@ export function LoginForm({ next, demo }: { next?: string; demo: { email: string
             <p>{m.auth.demoBody}</p>
           </div>
           <ul className={s.roles}>
-            {demo.map((d) => {
+            {demo.map((d, i) => {
               const Icon = ROLE_ICON[d.role];
               const on = email === d.email;
               return (
@@ -83,6 +83,7 @@ export function LoginForm({ next, demo }: { next?: string; demo: { email: string
                   <button
                     type="button"
                     className={s.role}
+                    data-role={i}
                     aria-pressed={on}
                     aria-labelledby={`role-${d.role}`}
                     aria-describedby={`lead-${d.role}`}

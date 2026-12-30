@@ -7,10 +7,11 @@ import { pick } from '@/lib/pick';
 import type { TwinArea, TwinBuilding } from '@/lib/types';
 import { ButtonLink, Empty, PageHeader, Panel, Progress, Stat, StatGrid, ui } from '@/components/ui';
 import { AutoRefresh } from '@/components/auto-refresh';
-import { Donut } from '@/components/charts/donut';
+import { HallChart } from '@/components/charts/hall-chart';
 import { RankBars } from '@/components/charts/rank-bars';
 import { StatusTag } from '@/components/twin/status';
 import type { Ticket } from '@/components/maintenance/tickets';
+import { CampusHall } from './campus-hall';
 import { Feed, QuickLinks, type FeedItem } from './parts';
 import h from './home.module.css';
 import s from '@/app/(app)/pages.module.css';
@@ -52,7 +53,7 @@ export async function FacilityHome() {
   return (
     <>
       <AutoRefresh seconds={60} />
-      <PageHeader title={t.facTitle} lead={t.facLead} actions={<ButtonLink href="/twin" variant="primary"><Gauge size={16} aria-hidden />{m.nav.twin}</ButtonLink>} />
+      <PageHeader title={t.facTitle} lead={t.facLead} hall={<CampusHall buildings={map.buildings.map((b) => ({ ...b, people: b.count }))} />} actions={<ButtonLink href="/twin" variant="primary"><Gauge size={16} aria-hidden />{m.nav.twin}</ButtonLink>} />
       <div className={s.stack}>
         <StatGrid>
           <Stat label={t.onCampus} icon={<Users size={17} />} value={f.number(people)} percent={capacity ? (people / capacity) * 100 : 0} note={fill(m.twin.ofCapacity, { capacity: f.number(capacity) })} href="/twin" />
@@ -110,7 +111,7 @@ export async function FacilityHome() {
               {alerts.length ? <Feed items={alerts.slice(0, 6)} /> : <Empty icon={<CircleCheck size={22} aria-hidden />} title={t.noAlerts} />}
             </Panel>
             <Panel title={t.roomStatus}>
-              <Donut
+              <HallChart
                 ariaLabel={t.roomStatus}
                 centre={f.number(spaces.items.length)}
                 centreLabel={t.roomsTotal}

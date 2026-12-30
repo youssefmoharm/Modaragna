@@ -132,74 +132,66 @@
   }
 }
 
-/* Donut */
-.donut {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 1.25rem 1.75rem;
+/* Hall of seats */
+.hall {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
 }
-.donutRing {
-  position: relative;
-  flex: none;
-}
-.donutRing svg {
+.hall svg {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+  overflow: visible;
 }
-.arc {
-  transition: stroke-width 140ms var(--ease), opacity 140ms;
+.seat {
+  transition: opacity 140ms;
 }
-.donutCentre {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  pointer-events: none;
+.hallFigure,
+.hallLabel {
+  text-anchor: middle;
 }
-.donutCentre strong {
+.hallFigure {
   font-family: var(--display);
-  font-size: 1.375rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
+  font-size: 30px;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  fill: var(--ink);
 }
-.donutCentre span {
-  max-width: 5.5rem;
+.hallLabel {
+  font-size: 11px;
+  fill: var(--text-3);
+}
+.hallNote {
   font-size: 0.75rem;
-  line-height: 1.3;
   color: var(--text-3);
 }
-.donutLegend {
-  flex: 1 1 11rem;
+.hallLegend {
   display: grid;
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: var(--step--1);
 }
-.donutLegend li {
+.hallLegend li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto 2.75rem;
   align-items: center;
   gap: 0.5rem;
   padding: 0.375rem 0;
 }
-.donutLegend li + li {
+.hallLegend li + li {
   border-block-start: 1px solid var(--line);
 }
-.donutLegend strong {
+.hallLegend strong {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .dot {
-  width: 10px;
+  width: 11px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: 4px 4px 2px 2px;
 }
 .share {
   text-align: end;

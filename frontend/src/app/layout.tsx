@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import '@fontsource/alexandria/300.css';
 import '@fontsource/alexandria/500.css';
 import '@fontsource/alexandria/600.css';
 import '@fontsource/ibm-plex-sans-arabic/400.css';

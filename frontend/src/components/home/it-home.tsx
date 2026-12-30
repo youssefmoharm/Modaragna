@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Camera, CircleCheck, CircleX, FlaskConical, Hammer, LogIn, ScrollText, ServerCog, ShieldX, UserPlus, Wrench } from 'lucide-react';
 import { ROLES } from '@modaragna/contracts';
@@ -6,10 +7,11 @@ import { serverFetch, tryServerFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { servicesHealth } from '@/lib/health';
 import { pick } from '@/lib/pick';
-import { Empty, Panel, Stat, StatGrid, Tag } from '@/components/ui';
-import { Donut } from '@/components/charts/donut';
+import { Empty, PageHeader, Panel, Stat, StatGrid, Tag } from '@/components/ui';
+import { HallChart } from '@/components/charts/hall-chart';
 import type { Ticket } from '@/components/maintenance/tickets';
 import type { NotificationItem } from '@/lib/types';
+import { Hall, type SeatState } from '@/components/plan/hall';
 import { Announcements, Feed, QuickLinks } from './parts';
 import h from './home.module.css';
 import s from '@/app/(app)/pages.module.css';
@@ -24,7 +26,7 @@ type Summary = {
 const RANK = { high: 0, medium: 1, low: 2 } as const;
 
 /** What IT looks after: services, cameras, sign-ins, refused actions and open faults. Every figure is measured or counted when the page opens. */
-export async function ItHome() {
+export async function ItHome({ tabs }: { tabs: ReactNode }) {
   const { m, f, locale } = await getI18n();
   const t = m.homes;
   const [health, cameras, audit, faults, news, ...counts] = await Promise.all([
@@ -46,6 +48,24 @@ export async function ItHome() {
   const [students = 0, instructors = 0, tas = 0, ...managers] = (['student', 'instructor', 'teaching_assistant', 'administrator', 'facility_manager', 'it_administrator'] as const).map((r) => counts[ROLES.indexOf(r)] ?? 0);
 
   return (
+    <>
+      <PageHeader
+        title={t.itTitle}
+        lead={t.itLead}
+        actions={tabs}
+        hall={
+          <Hall
+            label={t.health}
+            figure={`${f.number(up + cam.online)}/${f.number(health.length + cams.length)}`}
+            figureLabel={m.hall.working}
+            caption={m.hall.systems}
+            tiers={[
+              { key: 'services', label: m.hall.services, value: `${f.number(up)} / ${f.number(health.length)}`, seats: health.map((x) => (x.ok ? 'on' : 'bad')) },
+              { key: 'cameras', label: m.hall.cameras, value: `${f.number(cam.online)} / ${f.number(cams.length)}`, seats: cams.map((c) => ({ online: 'on', offline: 'bad', silent: 'warn', off: 'off' })[state(c)] as SeatState) },
+            ]}
+          />
+        }
+      />
     <div className={s.stack}>
       <StatGrid>
         <Stat label={t.servicesUp} icon={<ServerCog size={17} />} tone={up === health.length ? 'ok' : 'bad'} value={`${f.number(up)} / ${f.number(health.length)}`} note={t.servicesNote} />
@@ -118,7 +138,7 @@ export async function ItHome() {
             />
           </Panel>
           <Panel title={t.cameraHealth}>
-            <Donut
+            <HallChart
               ariaLabel={t.cameraHealth}
               centre={f.number(cams.length)}
               centreLabel={t.camerasTotal}
@@ -131,7 +151,7 @@ export async function ItHome() {
             />
           </Panel>
           <Panel title={t.accounts} actions={<Link href="/users" className={s.small}>{t.seeAll}</Link>}>
-            <Donut
+            <HallChart
               ariaLabel={t.accounts}
               centre={f.number(people)}
               centreLabel={t.accountsTotal}
@@ -149,5 +169,6 @@ export async function ItHome() {
         </div>
       </div>
     </div>
+    </>
   );
 }

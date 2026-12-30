@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Building2, CalendarDays, ChevronDown, FileText, GraduationCap, Hammer, Inbox, Layers, MapPin, ScrollText, SlidersHorizontal, Siren, ShieldX, Timer, Users } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
@@ -6,11 +7,12 @@ import { SetupSteps } from '@/components/admin/setup-steps';
 import { serverFetch, tryServerFetch } from '@/lib/api-server';
 import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
-import { Button, ButtonLink, Empty, Field, Input, Panel, Select, Stat, StatGrid, Tag, ui, type Tone } from '@/components/ui';
+import { Button, ButtonLink, Empty, Field, Input, PageHeader, Panel, Select, Stat, StatGrid, Tag, ui, type Tone } from '@/components/ui';
 import { BuildingBars, DailyBars } from '@/components/dashboard/charts';
-import { Donut } from '@/components/charts/donut';
+import { HallChart } from '@/components/charts/hall-chart';
 import { RankBars } from '@/components/charts/rank-bars';
 import type { Course, TimetableSession } from '@/lib/types';
+import { CampusHall } from './campus-hall';
 import { classesToday, Feed, QuickLinks } from './parts';
 import h from './home.module.css';
 import c from './ops.module.css';
@@ -40,7 +42,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 type Event = { id: string; occurredAt: string; userEmail: string | null; fullName: string | null; action: string; result: 'success' | 'failure' | 'denied' };
 
 /** Campus operations, for the administrator's start page and as a second view for IT. */
-export async function CampusOps({ sp, forIt }: { sp: Record<string, string | undefined>; forIt: boolean }) {
+export async function CampusOps({ sp, forIt, tabs }: { sp: Record<string, string | undefined>; forIt: boolean; tabs?: ReactNode }) {
   const { m, f, locale } = await getI18n();
   const t = m.dash;
   const x = m.homes;
@@ -76,6 +78,12 @@ export async function CampusOps({ sp, forIt }: { sp: Record<string, string | und
 
   return (
     <>
+      <PageHeader
+        title={t.title}
+        lead={t.lead}
+        actions={forIt ? tabs : <><ButtonLink href="/rooms" variant="primary">{t.more}</ButtonLink><ButtonLink href="/reports">{m.nav.reports}</ButtonLink></>}
+        hall={shared.length ? <CampusHall buildings={shared.map((b) => ({ id: b.buildingId, name: b.name, nameAr: b.nameAr, people: b.sharedPeopleNow, capacity: b.sharedCapacity ?? 0 }))} /> : undefined}
+      />
       <div className={s.stack}>
         {!simulated && !forIt ? <SetupSteps /> : null}
         <StatGrid label={x.summary}>
@@ -166,7 +174,7 @@ export async function CampusOps({ sp, forIt }: { sp: Record<string, string | und
 
         <div className={h.third}>
           <Panel title={t.roomsNow} id="now">
-            <Donut
+            <HallChart
               ariaLabel={t.roomsNow}
               centre={f.number(d.campus.classrooms + d.campus.laboratories)}
               centreLabel={x.roomsTotal}

@@ -142,8 +142,10 @@ export function Roster({ initial }: { initial: RosterData }) {
         <div className={s.summary}>
           <div className={s.count}>
             <div>
-              <span className={s.big}>{data.present}</span>
-              <span className={s.of}> / {data.enrolled}</span>
+              <bdi dir="ltr">
+                <span className={s.big}>{data.present}</span>
+                <span className={s.of}> / {data.enrolled}</span>
+              </bdi>
             </div>
           <div className={s.summaryMeta}>
             {open ? (

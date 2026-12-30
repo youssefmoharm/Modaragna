@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Gauge, TrendingUp, Users } from 'lucide-react';
+import { Gauge, TrendingUp, Users } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch, ServiceError } from '@/lib/api-server';
@@ -52,11 +52,7 @@ export default async function BuildingPage({ params, searchParams }: { params: P
   return (
     <>
       <AutoRefresh seconds={60} />
-      <Link href={`/twin?building=${b.id}`} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginBlockEnd: '0.75rem', fontSize: 'var(--step--1)' }}>
-        <ArrowLeft size={14} aria-hidden className="flip-rtl" />
-        {m.twin.title}
-      </Link>
-      <PageHeader title={pick(locale, b.name, b.nameAr)} lead={`${b.code} · ${fill(m.twin.refreshed, { time: f.time(data.generatedAt) })}`} actions={<StatusTag status={b.status} />} />
+      <PageHeader back={{ href: `/twin?building=${b.id}`, label: m.twin.title }} title={pick(locale, b.name, b.nameAr)} lead={`${b.code} · ${fill(m.twin.refreshed, { time: f.time(data.generatedAt) })}`} actions={<StatusTag status={b.status} />} />
       <div className={s.stack}>
         <StatGrid>
           <Stat label={m.twin.now} icon={<Users size={17} />} value={b.count ?? '—'} note={fill(m.twin.ofCapacity, { capacity: b.capacity })} />

@@ -124,14 +124,12 @@
   gap: 0.75rem;
 }
 .meterTrack {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--mist);
-  overflow: hidden;
+  height: 10px;
+  background: color-mix(in srgb, var(--line-strong) 62%, var(--paper));
+  mask: var(--seat-row);
 }
 .meterFill {
   height: 100%;
-  border-radius: 3px;
   background: var(--series-1);
 }
 .meterValue {
@@ -214,8 +212,9 @@
 }
 .courseCardHead strong {
   font-family: var(--display);
-  font-size: var(--step-4);
-  font-weight: 600;
+  font-size: 2.375rem;
+  font-weight: 300;
+  letter-spacing: -0.035em;
   line-height: 1;
   color: var(--course);
 }

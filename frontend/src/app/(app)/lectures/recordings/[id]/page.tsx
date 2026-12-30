@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { getI18n } from '@/i18n/server';
 import { requireRole } from '@/lib/session';
 import { serverFetch, ServiceError } from '@/lib/api-server';
@@ -35,11 +33,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const c = courses.items.find((x) => x.id === rec.courseId);
   return (
     <>
-      <Link href="/lectures" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginBlockEnd: '0.75rem', fontSize: 'var(--step--1)' }}>
-        <ArrowLeft size={14} aria-hidden className="flip-rtl" />
-        {m.review.back}
-      </Link>
-      <PageHeader title={rec.title} lead={`\u2068${c?.code ?? ''}\u2069 · ${f.date(rec.lectureDate)}`} />
+      <PageHeader back={{ href: '/lectures', label: m.review.back }} title={rec.title} lead={`\u2068${c?.code ?? ''}\u2069 · ${f.date(rec.lectureDate)}`} />
       <MinutesReview data={{ recording: rec, minutes: mins.minutes, transcript: mins.transcript }} />
     </>
   );

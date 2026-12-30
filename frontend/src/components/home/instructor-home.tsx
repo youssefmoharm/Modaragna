@@ -7,8 +7,10 @@ import { pick } from '@/lib/pick';
 import type { Course, NotificationItem, TimetableSession } from '@/lib/types';
 import { ButtonLink, Empty, PageHeader, Panel, Progress, Stat, StatGrid } from '@/components/ui';
 import type { RoomRequest } from '@/components/requests/types';
-import { Announcements, classesToday, DayList, QuickLinks, WeekStrip } from './parts';
+import { Announcements, classesToday, DayList, NextClass, QuickLinks, WeekStrip } from './parts';
 import { AttendanceTrend } from './trend';
+import { Hall } from '@/components/plan/hall';
+import { courseColor } from '@/lib/course-color';
 import h from './home.module.css';
 import s from '@/app/(app)/pages.module.css';
 
@@ -34,16 +36,34 @@ export async function InstructorHome() {
   const perCourse = courses.items.map((c) => {
     const held = over.filter((o) => courseOf.get(o.sessionId) === c.id).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
     const rates = c.enrolled ? held.map((o) => ({ t: new Date(o.startsAt).getTime(), v: Math.min(100, (o.present / c.enrolled) * 100) })) : [];
-    return { c, rates, avg: rates.length ? rates.reduce((n, r) => n + r.v, 0) / rates.length : null };
+    return { c, rates, latest: held[held.length - 1], avg: rates.length ? rates.reduce((n, r) => n + r.v, 0) / rates.length : null };
   });
   const allRates = perCourse.flatMap((x) => x.rates);
   const avg = allRates.length ? allRates.reduce((n, r) => n + r.v, 0) / allRates.length : null;
   const open = requests.items.filter((r) => r.status === 'pending' || r.status === 'alternative_offered').length;
   const approved = requests.items.filter((r) => r.status === 'approved').length;
 
+  // The hall shows the newest finished class of every course that has met.
+  const latest = perCourse.flatMap(({ c, latest: o }) => (o && c.enrolled ? [{ c, here: Math.min(o.present, c.enrolled) }] : []));
+
   return (
     <>
-      <PageHeader title={m.overview.title} lead={f.weekdayDate(new Date())} actions={<><ButtonLink href="/requests">{m.overview.newRequest}</ButtonLink><ButtonLink href="/teaching" variant="primary"><QrCode size={16} aria-hidden />{m.nav.teaching}</ButtonLink></>} />
+      <PageHeader title={m.overview.title} lead={f.weekdayDate(new Date())}
+        hall={
+          latest.length ? (
+            <Hall
+              label={m.hall.latest}
+              figure={f.percent(latest.reduce((n, x) => n + x.here, 0) / latest.reduce((n, x) => n + x.c.enrolled, 0))}
+              figureLabel={m.hall.present}
+              caption={m.hall.instructor}
+              tiers={latest.map(({ c, here }) => ({ key: c.id, label: c.code, value: `${f.number(here)} / ${f.number(c.enrolled)}`, color: courseColor(c.code), seats: Array.from({ length: c.enrolled }, (_, i) => (i < here ? 'on' : 'off')) }))}
+            />
+          ) : undefined
+        }
+        actions={<><ButtonLink href="/requests">{m.overview.newRequest}</ButtonLink><ButtonLink href="/teaching" variant="primary"><QrCode size={16} aria-hidden />{m.nav.teaching}</ButtonLink></>}
+      >
+        <NextClass sessions={sessions.items} />
+      </PageHeader>
       <div className={s.stack}>
         <StatGrid>
           <Stat label={t.classesToday} icon={<CalendarDays size={17} />} value={f.number(today.length)} note={running ? fill(t.classesNow, { n: running }) : fill(t.classesWeek, { n: sessions.items.length })} href="/timetable" />

@@ -106,7 +106,7 @@ export function Shell({ user, unread: initialUnread, simulated, rail: initialRai
         {m.nav.skip}
       </a>
       <div className={s.scrim} data-open={open} onClick={() => setOpen(false)} aria-hidden />
-      <nav className={s.nav} data-open={open} aria-label={m.nav.main} id="app-nav">
+      <nav className={cx('on-navy', s.nav)} data-open={open} aria-label={m.nav.main} id="app-nav">
         {brand}
         <div className={s.groups}>
           {groups.map((g) => (
@@ -123,7 +123,9 @@ export function Shell({ user, unread: initialUnread, simulated, rail: initialRai
                       <li key={item.href}>
                         <Tooltip label={m.nav[item.label]} on={rail} side={locale === 'ar' ? 'left' : 'right'}>
                           <Link href={item.href} className={s.link} aria-current={active === item.href ? 'page' : undefined}>
-                            <Icon size={18} strokeWidth={1.75} aria-hidden />
+                            <i className={s.seat}>
+                              <Icon size={17} strokeWidth={1.75} aria-hidden />
+                            </i>
                             <span>{m.nav[item.label]}</span>
                           </Link>
                         </Tooltip>
@@ -141,14 +143,16 @@ export function Shell({ user, unread: initialUnread, simulated, rail: initialRai
         <div className={s.foot}>
           <Tooltip label={m.common.signOut} on={rail} side={locale === 'ar' ? 'left' : 'right'}>
             <button type="button" className={s.link} onClick={signOut}>
-              <LogOut size={18} strokeWidth={1.75} aria-hidden className="flip-rtl" />
+              <i className={s.seat}>
+                <LogOut size={17} strokeWidth={1.75} aria-hidden className="flip-rtl" />
+              </i>
               <span>{m.common.signOut}</span>
             </button>
           </Tooltip>
         </div>
       </nav>
       <div className={s.main}>
-        <header className={s.topbar}>
+        <header className={cx('on-navy', s.topbar)}>
           <button type="button" className={s.menu} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="app-nav" aria-label={m.nav.menu}>
             {open ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
           </button>
@@ -233,7 +237,7 @@ export function Shell({ user, unread: initialUnread, simulated, rail: initialRai
         <main id="main" className={s.content} tabIndex={-1} aria-label={fill(m.nav.signedInAs, { name })}>
           {children}
           {simulated ? (
-            <p className={s.demo}>
+            <p className={cx('gutter', s.demo)}>
               <Info size={15} aria-hidden />
               {m.nav.simulated}
             </p>
@@ -245,7 +249,9 @@ export function Shell({ user, unread: initialUnread, simulated, rail: initialRai
               const Icon = ICONS[item.icon] ?? FileText;
               return (
                 <Link key={item.href} href={item.href} aria-current={active === item.href ? 'page' : undefined}>
-                  <Icon size={21} strokeWidth={1.75} aria-hidden />
+                  <i className={s.seat}>
+                    <Icon size={20} strokeWidth={1.75} aria-hidden />
+                  </i>
                   <span>{m.nav[item.label]}</span>
                 </Link>
               );

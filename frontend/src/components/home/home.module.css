@@ -14,21 +14,28 @@
   height: 100%;
   min-height: 48px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
+  background: var(--surface-2);
   color: var(--text);
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.3;
   text-decoration: none;
-  transition: border-color 140ms, background-color 140ms;
+  transition: background-color 140ms;
+}
+.links a:hover svg {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .links a:hover {
-  border-color: var(--steel);
-  background: var(--surface-4);
+  background: var(--steel-soft);
 }
 .links svg {
   flex: none;
+  box-sizing: content-box;
+  padding: 7px 8px;
+  border-radius: var(--seat);
+  background: var(--steel-soft);
   color: var(--steel);
 }
 
@@ -98,15 +105,15 @@
   color: var(--text-2);
 }
 
-/* The next class, for a student */
+/* The next class, for a student: under the greeting, on the hall's navy */
 .next {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.75rem 1.5rem;
-  align-items: center;
-  padding: 1.25rem 1.5rem;
-  border-radius: var(--radius);
-  background: var(--brand);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.5rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-block-start: 1.125rem;
+  border-block-start: 1px solid var(--brand-line);
   color: var(--on-brand);
 }
 .nextLabel {
@@ -117,9 +124,9 @@
 .nextTitle {
   margin-block: 0.125rem 0.375rem;
   font-family: var(--display);
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 .nextMeta {
   display: flex;
@@ -138,18 +145,16 @@
 }
 .nextWhen {
   display: grid;
-  justify-items: end;
-  text-align: end;
   font-size: var(--step--1);
   color: var(--on-brand-2);
 }
 .nextWhen strong {
   font-family: var(--display);
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: 1.875rem;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
   color: var(--on-brand);
-  font-variant-numeric: tabular-nums;
 }
 
 /* The week at a glance */
@@ -230,9 +235,9 @@
 .feedIcon {
   display: grid;
   place-items: center;
-  width: 28px;
+  width: 30px;
   height: 28px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--seat);
   background: var(--mist);
   color: var(--text-2);
 }
@@ -325,10 +330,10 @@
 }
 .courseLine .rate {
   font-family: var(--display);
-  font-weight: 600;
-  font-size: 1.125rem;
+  font-weight: 300;
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
 }
 .gapRows {
   display: grid;
@@ -358,14 +363,6 @@
   .day > li > :nth-child(4) {
     grid-column: 3;
     justify-self: start;
-  }
-  .next {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 1rem;
-  }
-  .nextWhen {
-    justify-items: start;
-    text-align: start;
   }
   .week {
     grid-auto-flow: row;

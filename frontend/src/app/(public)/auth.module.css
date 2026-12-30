@@ -49,7 +49,7 @@
   padding-block: 1.25rem;
 }
 .formWrap h1 {
-  font-size: var(--step-3);
+  font-size: 2.25rem;
 }
 .lead {
   color: var(--text-2);
@@ -80,53 +80,101 @@
   font-size: 0.8125rem;
   color: var(--text-3);
 }
+/* The hall, with one block of seats for each role */
 .art {
   position: relative;
+  display: flex;
+  flex-direction: column;
   background: var(--brand);
+  color: var(--text);
   overflow: hidden;
-}
-.hall {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 62%;
-  mask-image: linear-gradient(transparent, #000 38%);
 }
 .artText {
   position: relative;
   z-index: 1;
   display: grid;
   gap: 0.75rem;
-  padding: clamp(2rem, 4vw, 4rem);
-  color: var(--on-brand);
+  padding: clamp(2rem, 4vw, 4rem) clamp(2rem, 4vw, 4rem) 0;
 }
 .artLine {
-  max-width: 14ch;
+  max-width: 13ch;
   font-family: var(--display);
-  font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+  font-size: clamp(2rem, 3.6vw, 3.5rem);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
   text-wrap: balance;
+}
+:global(:root:lang(ar)) .artLine {
+  letter-spacing: 0;
+  line-height: 1.3;
 }
 .artLead {
   max-width: 44ch;
   color: var(--on-brand-2);
 }
-.artText ul {
-  display: grid;
-  gap: 0.625rem;
-  margin: 0.75rem 0 0;
-  padding: 0;
-  list-style: none;
+.hall {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  margin-block-start: 1rem;
+  mask-image: linear-gradient(transparent, #000 30%);
 }
-.artText li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+.hall [data-block] > g {
+  fill: var(--brand-2);
+  stroke: var(--brand-2);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  transition: fill 260ms var(--ease), stroke 260ms var(--ease);
 }
-.artText li svg {
-  flex: none;
-  color: var(--sky);
+.hall [data-block] > g:nth-child(-n + 7) {
+  fill: #1b4a8a;
+  stroke: #1b4a8a;
+}
+.hall [data-block] > g:nth-child(-n + 4) {
+  fill: #3a71b9;
+  stroke: #3a71b9;
+}
+.hall [data-block] > g:nth-child(-n + 2) {
+  fill: var(--sky);
+  stroke: var(--sky);
+}
+.hall circle {
+  fill: #fff;
+}
+.hall text {
+  text-anchor: middle;
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: 600;
+  fill: #06224a;
+  opacity: 0;
+  transition: opacity 200ms;
+}
+.page:not(:has(.role[aria-pressed='true'])) .hall [data-name='none'] {
+  opacity: 1;
+}
+/* A role is chosen: the house goes dark and only its block is lit. */
+.page:has(.role[aria-pressed='true']) .hall [data-block] > g {
+  fill: var(--brand-2);
+  stroke: var(--brand-2);
+}
+.page:has(.role[data-role='0'][aria-pressed='true']) .hall [data-block='0'] > g,
+.page:has(.role[data-role='1'][aria-pressed='true']) .hall [data-block='1'] > g,
+.page:has(.role[data-role='2'][aria-pressed='true']) .hall [data-block='2'] > g,
+.page:has(.role[data-role='3'][aria-pressed='true']) .hall [data-block='3'] > g,
+.page:has(.role[data-role='4'][aria-pressed='true']) .hall [data-block='4'] > g,
+.page:has(.role[data-role='5'][aria-pressed='true']) .hall [data-block='5'] > g {
+  fill: var(--sky);
+  stroke: var(--sky);
+}
+.page:has(.role[data-role='0'][aria-pressed='true']) .hall [data-name='0'],
+.page:has(.role[data-role='1'][aria-pressed='true']) .hall [data-name='1'],
+.page:has(.role[data-role='2'][aria-pressed='true']) .hall [data-name='2'],
+.page:has(.role[data-role='3'][aria-pressed='true']) .hall [data-name='3'],
+.page:has(.role[data-role='4'][aria-pressed='true']) .hall [data-name='4'],
+.page:has(.role[data-role='5'][aria-pressed='true']) .hall [data-name='5'] {
+  opacity: 1;
 }
 
 .demo {
@@ -173,11 +221,11 @@
 .roleIcon {
   display: grid;
   place-items: center;
-  width: 36px;
+  width: 38px;
   height: 36px;
-  border-radius: var(--radius-sm);
-  background: var(--mist);
-  color: var(--text-2);
+  border-radius: var(--seat);
+  background: var(--steel-soft);
+  color: var(--steel);
   transition: background-color 140ms, color 140ms;
 }
 .roleText {
@@ -229,8 +277,20 @@
   .page {
     grid-template-columns: 1fr;
   }
+  .page {
+    grid-template-rows: auto 1fr;
+  }
   .art {
+    order: -1;
+    height: 168px;
+  }
+  .artText {
     display: none;
+  }
+  .hall {
+    margin: 0;
+    height: 100%;
+    mask-image: none;
   }
 }
 @media (max-width: 480px) {

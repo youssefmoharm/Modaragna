@@ -1,6 +1,8 @@
 /*
  * Modaragna design tokens.
- * Navy and sky come from the logo; white cards with a hairline border sit on a cool, quiet ground.
+ * The product is named after the tiered lecture hall, and every screen is laid out as one: the
+ * navigation and the title are the navy hall, the content is the lit stage in front of it, and
+ * figures are counted in seats. Navy and sky come from the logo.
  * Amber and red are reserved for alerts and occupancy status, never decoration.
  * Type: Alexandria (the logo's own geometric shapes, Latin and Arabic) for headings and figures,
  * IBM Plex Sans Arabic for everything else.
@@ -12,10 +14,11 @@
   --ink-2: #123a73;
   --steel: #1757b8;
   --steel-soft: #e8f0fa;
-  --mist: #f4f6f8;
+  --mist: #edf2f8;
+  --ground: #e9eff7;
   --paper: #ffffff;
-  --line: #e3e8ee;
-  --line-strong: #c9d1db;
+  --line: #dce4ee;
+  --line-strong: #bfcbda;
   --text: #0c1a30;
   --text-2: #435067;
   --text-3: #5a6476;
@@ -64,6 +67,12 @@
 
   --radius: 10px;
   --radius-sm: 7px;
+  /* the outline of a seat: round at the back, square at the front */
+  --seat: 10px 10px 4px 4px;
+  --sheet: 16px 16px 6px 6px;
+  --seat-off: #4a6da3;
+  /* a row of seats, as a mask over any bar */
+  --seat-row: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='10' viewBox='0 0 13 10'%3E%3Cpath d='M1.5 10V4a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v6z'/%3E%3C/svg%3E") 0 0 / 13px 10px round no-repeat;
   --focus: 0 0 0 3px rgb(23 87 184 / 0.4);
 
   --font: 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
@@ -80,6 +89,7 @@
   --nav-w: 252px;
   --nav-rail: 68px;
   --topbar-h: 60px;
+  --gutter: 1.5rem;
 
   /* surfaces and lines used by components (dark values below) */
   --on-ink: #ffffff;
@@ -137,13 +147,15 @@
 /*
  * Dark theme: chosen in Settings (cookie mod_theme) or following the device. Keep the two blocks the same.
  */
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+.on-navy {
   color-scheme: dark;
   --ink: #e9f0fa;
   --ink-2: #c6d6ec;
   --steel: #8ebcf7;
   --steel-soft: #17335a;
   --mist: #0b1220;
+  --ground: #0b1220;
   --paper: #131c2c;
   --line: #263349;
   --line-strong: #3d4d67;
@@ -221,6 +233,7 @@
     --steel: #8ebcf7;
     --steel-soft: #17335a;
     --mist: #0b1220;
+    --ground: #0b1220;
     --paper: #131c2c;
     --line: #263349;
     --line-strong: #3d4d67;
@@ -292,6 +305,39 @@
   }
 }
 
+/* Anything standing on the navy hall, in either theme: the dark palette, with navy as its paper. */
+.on-navy {
+  --ink: #ffffff;
+  --text: #ffffff;
+  --text-2: #d5e2f3;
+  --text-3: #b3c7e3;
+  --paper: var(--brand);
+  --mist: var(--brand-2);
+  --line: var(--brand-line);
+  --line-strong: #3d649c;
+  --input-border: #5d80b3;
+  --steel: var(--sky);
+  --steel-soft: #143f7a;
+  --accent: var(--sky);
+  --accent-2: #cfe4fa;
+  --on-accent: #06224a;
+  --surface-2: var(--brand-2);
+}
+:root:not([data-theme='dark']) .on-navy {
+  --ground: #e9eff7;
+  --brand: #06224a;
+  --brand-2: #0e3368;
+  --brand-line: #22487f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .on-navy {
+    --ground: #0b1220;
+    --brand: #0a1c38;
+    --brand-2: #12305c;
+    --brand-line: #25446f;
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -308,7 +354,7 @@ body {
   font-size: var(--step-0);
   line-height: 1.55;
   color: var(--text);
-  background: var(--mist);
+  background: var(--ground);
 }
 
 h1,
@@ -321,7 +367,7 @@ h4 {
   line-height: 1.25;
 }
 :root:lang(en) :is(h1, h2, h3) {
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 h1 {
   font-size: var(--step-3);
@@ -404,8 +450,27 @@ th.num {
   from { background-position: 100% 0; }
   to { background-position: 0 0; }
 }
+/* A screen: the stage runs edge to edge and everything after it keeps to the reading width. */
+.gutter {
+  width: 100%;
+  max-width: calc(1512px + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
 .page-enter {
-  animation: rise-in 220ms var(--ease) both;
+  display: grid;
+  grid-template-columns: minmax(var(--gutter), 1fr) minmax(0, 1512px) minmax(var(--gutter), 1fr);
+  align-content: start;
+}
+.page-enter > * {
+  grid-column: 2;
+}
+.page-enter > .stage {
+  grid-column: 1 / -1;
+  margin-block-end: 0.75rem;
+}
+.page-enter > :not(.stage) {
+  animation: rise-in 260ms var(--ease) both;
 }
 .skeleton {
   display: block;
@@ -441,4 +506,9 @@ th.num {
 
 [dir='rtl'] .flip-rtl {
   transform: scaleX(-1);
+}
+@media (max-width: 960px) {
+  :root {
+    --gutter: 1rem;
+  }
 }

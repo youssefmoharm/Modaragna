@@ -8,7 +8,7 @@ import { fill } from '@/lib/format';
 import { pick } from '@/lib/pick';
 import type { AttendanceRecord, Course } from '@/lib/types';
 import { Button, ButtonLink, Empty, Input, PageHeader, Panel, Select, Stat, StatGrid, Tag, ui } from '@/components/ui';
-import { Donut } from '@/components/charts/donut';
+import { HallChart } from '@/components/charts/hall-chart';
 import { campusDate } from '@/lib/clock';
 import { AttendanceDots } from '@/components/attendance/dots';
 import s from '../pages.module.css';
@@ -177,7 +177,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           <div className={s.stack}>
           {held > 0 ? (
             <Panel title={t.split}>
-              <Donut
+              <HallChart
                 ariaLabel={t.split}
                 centre={f.percent(here / held)}
                 centreLabel={t.present}

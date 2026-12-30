@@ -5,6 +5,7 @@ import { auth } from './ns/auth';
 import { campus } from './ns/campus';
 import { core } from './ns/core';
 import { dash } from './ns/dash';
+import { hall } from './ns/hall';
 import { insight } from './ns/insight';
 import { instructor } from './ns/instructor';
 import { labs } from './ns/labs';
@@ -26,6 +27,7 @@ export const ar: Messages = {
   ...campus.ar,
   ...core.ar,
   ...dash.ar,
+  ...hall.ar,
   ...insight.ar,
   ...instructor.ar,
   ...labs.ar,
