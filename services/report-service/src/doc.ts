@@ -1,4 +1,5 @@
-import type { ReportType } from '@modaragna/contracts';
+import type { ReportType, Role } from '@modaragna/contracts';
+import { operationsDoc, OPERATIONS_TYPES, type OperationsType } from './doc-operations.js';
 import type { ReportDoc, ReportLang, Table } from './render.js';
 
 const EN = {
@@ -52,6 +53,10 @@ const PRIVACY_AR: Record<string, string> = {
   'course, instructor, title, date, audio/video file': 'المقرر، المحاضر، العنوان، التاريخ، ملف الصوت أو الفيديو',
   'course, instructor, title, date, audio, video or slides file': 'المقرر، المحاضر، العنوان، التاريخ، ملف الصوت أو الفيديو أو الشرائح',
   'user, email, action, result, time, IP address': 'المستخدم، البريد الإلكتروني، الإجراء، النتيجة، الوقت، عنوان IP',
+  Maintenance: 'الصيانة',
+  'title, description, room, reporter, technician, comments, photos of the fault': 'العنوان، الوصف، القاعة، المبلّغ، الفني، التعليقات، صور العطل',
+  'Reporter and technician': 'المبلّغ والفني',
+  'Photos added by the reporter or technician': 'صور يضيفها المبلّغ أو الفني',
   Yes: 'نعم',
   No: 'لا',
   'Student ID': 'رقم الطالب',
@@ -70,14 +75,16 @@ export type ReportData = {
 };
 
 /** The report as titles, notes and tables in one language. The screen, the PDF and the CSV all use it. */
-export function toDoc(type: ReportType, data: ReportData, from: Date | null, to: Date | null, lang: ReportLang = 'en'): ReportDoc {
+export function toDoc(type: ReportType, data: ReportData, from: Date | null, to: Date | null, lang: ReportLang = 'en', viewer: Role = 'administrator'): ReportDoc {
   const m = lang === 'ar' ? AR : EN;
   // Arabic dates are written out: digits joined by hyphens change order in right-to-left text.
   const day = (d: Date) => (lang === 'ar' ? d.toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'long', timeZone: 'UTC' }) : d.toISOString().slice(0, 10));
   const names = (rows: Row[] = []) => (lang === 'ar' ? rows.map((r) => ({ ...r, name: r.nameAr || r.name, area: r.areaAr || r.area })) : rows);
   const num = (key: string, label: string) => ({ key, label, align: 'right' as const });
   const use = [num('avg', m.avg), num('avgPercent', m.avgPercent), num('peak', m.peak), num('peakPercent', m.peakPercent)];
-  const make = (notes: string[], tables: Table[]): ReportDoc => ({ lang, title: m[type], subtitle: from && to ? m.period(day(from), day(to)) : m.current, notes, tables });
+  const subtitle = from && to ? m.period(day(from), day(to)) : m.current;
+  const make = (notes: string[], tables: Table[]): ReportDoc => ({ lang, title: m[type as keyof typeof m] as string, subtitle, notes, tables });
+  if (OPERATIONS_TYPES.includes(type)) return { lang, subtitle, ...operationsDoc(type as OperationsType, data as Record<string, unknown>, lang, viewer) };
 
   if (type === 'utilization')
     return make([m.noteUtilization], [
